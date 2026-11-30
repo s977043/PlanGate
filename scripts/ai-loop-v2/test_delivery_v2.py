@@ -999,16 +999,40 @@ class Phase1BDecisionTests(Phase1BLayerMixin, unittest.TestCase):
             validate_stream(events)
             self.assertEqual(validate_stream_status(events), "ready")
 
-    @unittest.skip("#1623 待ち（H-10 = c）: MAX_DECISION_EVENT_BYTES が limits.py に入った後に外す")
     def test_ev22_decision_event_bytes_rechecked_at_append_only(self):
         import limits
+
         self.assertEqual(RE.MAX_DECISION_EVENT_BYTES, limits.MAX_DECISION_EVENT_BYTES)
-        events = merge_ready_stream().events
-        size = len(RE.canonical_bytes(events[-1]))
-        with mock.patch.object(RE, "MAX_DECISION_EVENT_BYTES", size - 1):
-            with self.assertRaises(EventContractError):
-                validate_append(events[:-1], events[-1])
-            validate_stream(events)
+        stream = merge_ready_prefix()
+        payload = decision_payload(stream.next_seq, ["v1", "pr:conv"], fingerprints=["x"])
+        baseline = raw_event("decision_made", payload, stream.next_seq, stream.ctx)
+        padding = limits.MAX_DECISION_EVENT_BYTES - len(RE.canonical_bytes(baseline))
+        payload["decision"]["failure_fingerprints"] = ["x" * (padding + 1)]
+        boundary = raw_event("decision_made", payload, stream.next_seq, stream.ctx)
+        self.assertEqual(len(RE.canonical_bytes(boundary)), limits.MAX_DECISION_EVENT_BYTES)
+        validate_append(stream.events, boundary)
+
+        payload["decision"]["failure_fingerprints"][0] += "x"
+        oversized = raw_event("decision_made", payload, stream.next_seq, stream.ctx)
+        self.assertEqual(len(RE.canonical_bytes(oversized)), limits.MAX_DECISION_EVENT_BYTES + 1)
+        with self.assertRaisesRegex(EventContractError, "MAX_DECISION_EVENT_BYTES"):
+            validate_append(stream.events, oversized)
+
+        # EV-34: replay of an accepted stream does not apply today's append cap.
+        validate_stream([*stream.events, oversized])
+        self.assertEqual(validate_stream_status([*stream.events, oversized]), "ready")
+
+    def test_worst_case_fixture_matches_real_validator(self):
+        from fixtures import decision_event_worst_case as fixture
+
+        for outcome in (None, "MERGE_READY", "BLOCKED", "HUMAN_ESCALATED"):
+            for artifact in (False, True):
+                if outcome == "MERGE_READY" and not artifact:
+                    continue
+                with self.subTest(outcome=outcome, artifact=artifact):
+                    event = fixture.worst_case_event(outcome, artifact=artifact, input_count=256)
+                    self.assertEqual(RE.validate_event(event), event)
+                    self.assertEqual(RE.canonical_bytes(event), fixture.canonical_bytes(event))
 
 
 class Phase1BReadyTests(Phase1BLayerMixin, unittest.TestCase):

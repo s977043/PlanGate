@@ -16,7 +16,9 @@ import json
 import re
 from typing import Any
 
-from limits import MAX_INPUT_REFS, MAX_REF_CHARS, MAX_REQUIRED_VERIFIERS
+from limits import (
+    MAX_DECISION_EVENT_BYTES, MAX_INPUT_REFS, MAX_REF_CHARS, MAX_REQUIRED_VERIFIERS,
+)
 
 SCHEMA_VERSION = "1"
 ALLOWED_OUTCOMES = {"MERGE_READY", "HUMAN_ESCALATED", "BLOCKED"}
@@ -470,6 +472,8 @@ def _validate_append_only(candidate: dict) -> None:
         decision = event["payload"]["decision"]
         if len(decision["inputs"]) > MAX_INPUT_REFS:
             raise EventContractError("decision inputs exceed MAX_INPUT_REFS")
+        if len(canonical_bytes(event)) > MAX_DECISION_EVENT_BYTES:
+            raise EventContractError("decision event exceeds MAX_DECISION_EVENT_BYTES")
         if decision["input_last_event_seq"] != event["event_seq"] - 1:
             raise EventContractError("input_last_event_seq must be event_seq - 1")
 
