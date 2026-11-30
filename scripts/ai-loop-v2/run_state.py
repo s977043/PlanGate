@@ -184,13 +184,22 @@ class DurableRunStore:
             if old_state["revision"] != expected_revision:
                 events = self.read_events()
                 seq = len(events) + 1
+                # This provisional store increments revision once per successful
+                # transition. Conflict observations do not occupy CAS positions.
+                actual_position = 1 + sum(event["event_type"] != "state_conflict" for event in events)
+                expected_position = actual_position + expected_revision - old_state["revision"]
+                if expected_revision < 0 or not 1 <= expected_position < actual_position:
+                    raise StateConflict(
+                        f"expected {expected_revision}, actual {old_state['revision']}"
+                    )
                 conflict_draft = {
                     "schema_version": "1",
-                    "event_type": "state_conflict_recorded",
+                    "event_type": "state_conflict",
                     "payload": {
                         "expected_revision": expected_revision,
                         "actual_revision": old_state["revision"],
-                        "evidence_ref": f"state-conflict:{old_state['revision']}:{seq}",
+                        "expected_position": expected_position,
+                        "actual_position": actual_position,
                     },
                 }
                 conflict_context = {
