@@ -43,9 +43,10 @@ if [ "$_T93_RC" -eq 0 ] &&
   printf '%s\n' "$_T93_OUT" | awk '
     /^Ran [0-9]+ tests? in / { count = $2; summaries++ }
     /^OK$/ { ok++ }
+    /^OK \(.*(skipped|expected failures)=[1-9][0-9]*([,)])/ { rejected = 1 }
     /^test_ev22_decision_event_bytes_rechecked_at_append_only .* \.\.\. ok$/ { boundary++ }
     /^test_worst_case_fixture_matches_real_validator .* \.\.\. ok$/ { fixture++ }
-    END { exit !(summaries == 1 && count >= 80 && ok == 1 && boundary == 1 && fixture == 1) }
+    END { exit !(summaries == 1 && count >= 80 && ok == 1 && boundary == 1 && fixture == 1 && !rejected) }
   '; then
   printf '%s\n' "$_T93_OUT"
   printf '  [PASS] owner-backed event/state/decision/E2E tests\n'
