@@ -21,12 +21,21 @@ high-risk（受入基準 6 件）
 | 2026-11-30 15:18 | C-2 R3 | Human 回答を前提に是正検証 + Q-005 除外範囲。R-028〜R-035（8 件）。新クラス 2 件で未収束 |
 | 2026-11-30 15:18 | C-2 反映 | Human 回答と R-028〜R-035 を 1 回確定反映。簡易 C-1 再実行: WARN 2 / FAIL 0 |
 | 2026-11-30 15:18 | C-3 待ち | Human が Q-007〜Q-009 に回答し `bin/plangate approve TASK-1673` |
+| 2026-11-30 15:39 | exec | C-3 APPROVED を実測確認し exec 開始 |
+
+## C-3 Gate: APPROVED
+
+- `approvals/c3.json`: `c3_status=APPROVED`・`approved_at=2026-11-30T06:37:33Z`・`plan_hash=sha256:c98b435978cb5212c785e992bb75be8c93a98d78dc4cc6e422b5d01cc728f327`
+- 実測: `shasum -a 256 docs/working/TASK-1673/plan.md` = `c98b4359…f327`（一致。2026-11-30 15:39）
+- 実測（T-02）: `PLANGATE_HOOK_TASK=TASK-1673`・HEAD `a356996b`（origin/main `2ac20bc5` から +2 / -0）
+- 固定範囲（T-01）: `scripts/check-dispatch-preflight.sh`・`tests/extras/ta-120-dispatch-preflight.sh`・`docs/ai/subagent-delegation/dispatch-template.md`（2 行追記）・`docs/working/TASK-1673/**`
 
 ## Human 回答（2026-11-30、チャットで回答。verbatim）
 
 - Q-001〜Q-004: 「推奨どおり」
 - Q-005: 「コマンドパスも除外」（/dev/null・/dev/std{in,out,err} に加え、/bin・/usr/bin などの実行ファイルのパスも既定で除外する。除外の範囲は R3 で検討し、AC-3 の解釈として plan と C-3 記録に書く。範囲が広すぎて AC-3 の検出力を失う箇所があれば Q として残す）
 - Q-006: 「approve 前に R3」
+- Q-007〜Q-009: 推奨どおり（2026-11-30 チャットで回答）
 
 ## AC-3 の解釈（Q-005 / C-3 記録）
 

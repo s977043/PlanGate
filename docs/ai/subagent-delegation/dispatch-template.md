@@ -96,6 +96,8 @@
 | 連番テスト（`tests/extras/ta-NN-*.sh`）の新規作成 | 「新しい `tests/extras/ta-NN-*.sh` を作る委託では、**オーガナイザーが main と open PR の両方で未使用の番号を割り当ててから渡す**。ワーカーは完了前に `sh tests/extras/ta-61-extra-contract.sh` を**単体で**流し、自分のテストの TC-12(a)/(b) が PASS することを報告に含める（2026-10-15 実測: ta-116 が open PR #1574 と衝突した。ローカル harness が ta-100 で止まり、ta-61 の規約違反が CI で初めて出た #1580）」 |
 | 終了時の報告 | 「長時間のテストはフォアグラウンドで実行する。**バックグラウンドの完了通知を待ったままターンを終えない**。終了時は必ず head SHA・検証の exit code・未完了事項を報告する（2026-10-15 実測: #1496 / #1009 のワーカー 2 体が『完了通知を待ちます』で終了し、報告と修正の push が欠落した）」 |
 | ソフト上限                                       | 「Nステップ（目安 15）または概算 Mトークン相当で一旦中断し、進捗を報告する」                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 作業ディレクトリ外を読ませない | 「委託文に作業ディレクトリ（対象 worktree・scratchpad・`/tmp`）の外の絶対パスを書かない。他の worktree・共有 checkout・他 repo をワーカーに読ませない。必要な内容は委託文に貼るか、検査で `--allow-path` に明示した場所に置く」 |
+| 派遣直前の preflight 検査 | 「ターミナル派遣の直前に `sh scripts/check-dispatch-preflight.sh --worktree <abs> --branch <b> --task TASK-NNNN --prompt-file <委託文> --allow-path <scratchpad>` を実行し、rc=0（`[preflight:ok]`）を確認してから渡す。使い方は `--help`。**検知は完全ではない**（symlink 経由・`~/`・相対パス・委託文に字句として現れない参照・PR body だけにある TASK 番号は対象外）。多層防御の 1 層であり、保証の主体は委託文の作成者のレビューと本表の規範」 |
 
 ### 要素7: 出力形式
 
