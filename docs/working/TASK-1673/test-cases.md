@@ -1,6 +1,7 @@
 # TASK-1673 TEST CASES
 
 > 生成日: 2026-11-30（C-2 R1/R2 を 1 回確定反映済み。Refs: R-001〜R-027）
+> 更新: 2026-11-30（Human 回答 Q-001〜Q-006 と C-2 R3 を反映。Refs: R-028〜R-035）
 > 実装先: `tests/extras/ta-120-dispatch-preflight.sh`（CI は `sh tests/run-tests.sh` 経由で実行）
 > 判定規約: `tests/extras/README.md` P-1〜P-10。各 TC は **rc と一意 reason トークンの連言**で判定し（P-1/P-3）、違反 TC には同じ入力軸の対照を置く（P-4）
 > 書法: rc≠0 を期待する TC は `rc=0; out=$(...) || rc=$?`（set -e 互換）。trap 不使用・`register_cleanup`（R-014 / R-015）
@@ -12,9 +13,9 @@
 |----|----|
 | AC-1 | TC-01, TC-02, TC-03, TC-04, TC-05, TC-06 |
 | AC-2 | TC-07, TC-08, TC-09, TC-10, TC-11, TC-12 |
-| AC-3 | TC-13, TC-14, TC-15, TC-16, TC-17, TC-18, TC-19 |
+| AC-3 | TC-13, TC-14, TC-15, TC-16, TC-17, TC-18, TC-19, TC-23, TC-24 |
 | AC-4 | TC-20, TC-21 |
-| AC-5 | M1〜M10（変異注入。`evidence/test-runs/mutation.md`）|
+| AC-5 | M1〜M12（変異注入。`evidence/test-runs/mutation.md`）|
 | AC-6 | TC-22 |
 
 ## テストケース一覧
@@ -45,8 +46,8 @@
 | TC-20 | 基準入力 / 違反 2 検査同時 / 違反 + 検査不能同時 | 3 入力 | rc=0・`[preflight:ok]` / rc=1・両トークン / rc=2・両トークン（集約・2 優先 / R-007） | 正常＋対照 |
 | TC-21 | 必須引数欠落・未知引数 | 不正引数 | rc=2・`[preflight:usage]` | 異常 |
 | TC-22 | `docs/ai/subagent-delegation/dispatch-template.md` | 要素 6 の制約表 | 表ブロック内の行（`|` 始まり）として 2 行があり、うち 1 行が `scripts/check-dispatch-preflight.sh` を参照（P-5: 構造で見る） | 静的 |
-
-> Q-005 の決定前は、`/dev/null` 等のコマンドパスは文言どおり違反として TC-13 系の変種で固定する。決定後に TC を確定する。
+| TC-23 | (a) 除外側: `</dev/null`・`/dev/stderr`・`/dev/tty`・`/dev/fd/3`・`/bin/sh`・`/usr/bin/env`・`/usr/sbin/x`（b）違反側（同じ入力軸の対照）: `/usr/bin/../../Users/x`・`/dev/../Users/x`・`/usr/bin/a/b`・`/usr/bin`・`/dev/fd/x`・`/dev/foo`・`/usr/local/bin/x`・`/opt/homebrew/bin/x` | 基準入力 | (a) `outside-path` を出さない・rc=0 (b) 各々 rc=1・`outside-path`（正規化後判定・直下 1 セグメント・Q-007 推奨 / R-028・R-029・R-033） | 境界・対照 |
+| TC-24 | (a) `/usr/bin/env /Users/x/run.sh`・`/bin/sh -c "cat /Users/x/y"` (b) `"$HOME"/x`・`'~'/x` | 基準入力 | (a) rc=1・`outside-path /Users/x/run.sh` と `/Users/x/y` を出し、`/usr/bin/env`・`/bin/sh` は出さない (b) `outside-path` を出さない（閉じ引用符直後は開始条件外 / R-032・R-035） | 境界 |
 
 ## 変異注入（AC-5 / P-7）
 
@@ -62,6 +63,8 @@
 | M8 | TASK 照合の数字境界を外す（偽陽性側） | TC-10 |
 | M9 | URL スキーム除外を外す（偽陽性側） | TC-16 |
 | M10 | 空ルートを path-check-unavailable にしない | TC-19 |
+| M11 | コマンドパス除外を直下 1 セグメントから配下全部（前方一致）に広げる | TC-23(b) |
+| M12 | コマンドパス除外の照合を字句正規化の前に移す | TC-23(b) |
 
 ## エッジケース
 

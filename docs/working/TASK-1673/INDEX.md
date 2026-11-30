@@ -15,7 +15,7 @@ C-3 待ち
 
 ## 次のアクション
 
-Human が C-3 レビュー（plan.md の Q-001〜Q-006 に回答。C-1 = WARN、C-2 = WARN・未収束）→ APPROVE なら `bin/plangate approve` で c3.json 発行 → exec。high-risk のため autonomous APPROVE 不可。
+Human が `bin/plangate approve TASK-1673`（その前に plan.md の Q-007〜Q-009 に回答。Q-001〜Q-006 は回答済み・反映済み。C-1 = WARN、C-2 = WARN・R3 でも未収束）。high-risk のため autonomous APPROVE 不可。
 
 ## ファイルマップ（読み込み優先度）
 
