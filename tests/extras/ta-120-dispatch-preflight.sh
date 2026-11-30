@@ -317,7 +317,7 @@ t120_assert "TC-17: file:// is checked" 1 "=[preflight:outside-path] /Users/x/y"
 
 for _t120_p in '`/Users/x/y`' '"/Users/x/y"' "'/Users/x/y'" '--o=/Users/x/y' '[l](/Users/x/y)' \
   '(/Users/x/y)' '「/Users/x/y」' '（/Users/x/y）' 'see /Users/x/y。' 'see /Users/x/y,' \
-  'see /Users/x/y.' 'see /Users/x/y、'; do
+  'see /Users/x/y.' 'see /Users/x/y、' 'see /Users/x/y、and' 'see /Users/x/y。次'; do
   t120_prompt "$_t120_p"
   t120_base
   t120_assert "TC-18: delimiter: $_t120_p" 1 "=[preflight:outside-path] /Users/x/y"

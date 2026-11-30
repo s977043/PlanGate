@@ -230,7 +230,7 @@ function isterm(i,    c, c3) {
   c = substr(L, i, 1)
   if (c == " " || c == "\t" || c == "\"" || c == Q || c == BT || c == ")" || c == "]" || c == ">") return 1
   c3 = substr(L, i, 3)
-  return (c3 == RB || c3 == RP)
+  return (c3 == RB || c3 == RP || c3 == KU || c3 == TO)
 }
 function startok(i,    c, d) {
   if (i == 1) return 1
