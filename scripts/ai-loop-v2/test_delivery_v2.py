@@ -1031,8 +1031,19 @@ class Phase1BDecisionTests(Phase1BLayerMixin, unittest.TestCase):
                     continue
                 with self.subTest(outcome=outcome, artifact=artifact):
                     event = fixture.worst_case_event(outcome, artifact=artifact, input_count=256)
+                    decision_keys = set(event["payload"]["decision"])
+                    self.assertEqual(RE.COMMON_ACCEPTED_KEYS, event.keys())
+                    self.assertEqual(RE.EVENT_PAYLOAD_KEYS["decision_made"], event["payload"].keys())
+                    self.assertEqual(RE.DECISION_REQUIRED_KEYS, decision_keys - {"artifact_ref"})
+                    if artifact:
+                        self.assertEqual(RE.DECISION_OPTIONAL_KEYS, decision_keys - RE.DECISION_REQUIRED_KEYS)
                     self.assertEqual(RE.validate_event(event), event)
                     self.assertEqual(RE.canonical_bytes(event), fixture.canonical_bytes(event))
+
+        # The maximum fixture is ASCII. A non-ASCII value distinguishes the
+        # required UTF-8 encoder from JSON with ensure_ascii enabled.
+        event["run_id"] = "RUN-é"
+        self.assertEqual(RE.canonical_bytes(event), fixture.canonical_bytes(event))
 
 
 class Phase1BReadyTests(Phase1BLayerMixin, unittest.TestCase):
