@@ -22,6 +22,46 @@ high-risk（受入基準 6 件）
 | 2026-11-30 15:18 | C-2 反映 | Human 回答と R-028〜R-035 を 1 回確定反映。簡易 C-1 再実行: WARN 2 / FAIL 0 |
 | 2026-11-30 15:18 | C-3 待ち | Human が Q-007〜Q-009 に回答し `bin/plangate approve TASK-1673` |
 | 2026-11-30 15:39 | exec | C-3 APPROVED を実測確認し exec 開始 |
+| 2026-12-01 19:45 | exec | CI 失敗 3 件を是正（`d30227a5`）。Test run 46592184040 ほか 4 件 success |
+| 2026-12-01 19:45 | verify（L-0 / V-1〜V-4） | V-1: 条件付き PASS（settings タスクロック degrade） |
+| 2026-12-01 19:45 | PR 作成済 | handoff 発行・PR #1674 本文更新（Draft のまま） |
+
+## CI 是正（run 46379511458 attempt 2 → `d30227a5`）
+
+| 失敗 | 原因 | 是正 |
+|------|------|------|
+| ta-120 TC-15（`<mktemp>/wt-evil/x`・`<mktemp>/wt/../other/x` が rc=0） | スクリプトは仕様どおり `/tmp`・`/private/tmp` を許可ルートに含む（`scripts/check-dispatch-preflight.sh` l.212）。Linux の `mktemp -d` は `/tmp/tmp.X` を返すため、worktree ルート基準の偽装パスも `/tmp` 配下として許可された。macOS は `$TMPDIR`（`/var/folders/…`）配下のため検出できていた。スクリプトではなく fixture の前提の誤り | 2 例を `/tmp` 外の固定ルート `/nonexistent-t120/wt` で測る（rc=2 は worktree-unavailable 由来、`outside-path` の連言は維持）。対照 TC-14c を追加。TC-06 も同ルートへ |
+| 「ta-62 TC-33」と指示されたもの | 実体は ta-26 の TC-33（CI ログ l.1135 は TA-26 ブロック内）。ta-120 の standalone 分岐に harness 集合 7 変数の unset が無い | ta-118 / ta-119 と同形の unset ブロックを追加 |
+| ta-26 TC-13（standalone rc=1） | TC-13 の子プロセス（standalone ta-26）が同じ TC-33 で FAIL し、サマリが `0 failed` にならなかった。ta-120 起因 | 上記 unset で解消（ローカル standalone 47/0） |
+
+前任の未 commit 差分（+26/-6）は上記の是正そのもので、期待値を緩めていない（偽装パスの `outside-path` 要求は残し、ルートだけ `/tmp` 外へ移した）ため取り込んだ。
+
+### 計画からの変更点
+
+- TC-15 の `<wt>-evil/x`・`<wt>/../other/x` は sandbox worktree ではなく固定の不在ルート `/nonexistent-t120/wt` 基準で測る（意味は同じ: worktree ルートの prefix 偽装・`..` すり抜け）
+
+## ローカル実行（2026-12-01、macOS）
+
+| コマンド | rc | 結果 |
+|---------|----|------|
+| `sh tests/extras/ta-120-dispatch-preflight.sh` | 0 | 73 passed / 0 failed |
+| 同上を `TMPDIR=/tmp`（Linux 相当。scratchpad の wrapper） | 0 | 73 passed / 0 failed |
+| `sh tests/extras/ta-26-plugin-sync.sh` | 0 | 47 passed / 0 failed |
+| `sh tests/extras/ta-62-t26-recurse-env-guard.sh` | 0 | 2 passed / 0 failed |
+| `sh tests/run-tests.sh` | 2 | ローカル環境依存: Codex probe candidate が TMPDIR の symlink を拒否（`output parent path must not traverse symlinks`）、doctor-fix TC-7。いずれも CI（Linux）では PASS。ta-120 / ta-26 / ta-62 は個別実行で代替 |
+
+## V-1 受け入れ検査（test-cases.md 全件突合）
+
+| AC | TC | 判定 | 根拠 |
+|----|----|------|------|
+| AC-1 | TC-01〜TC-06（+02b / 06b） | PASS | TA-120 73/0（ローカル・Linux 相当・CI run 46592184040） |
+| AC-2 | TC-07〜TC-12（+08b / 09a〜c / 11a0〜e） | PASS | 同上 |
+| AC-3 | TC-13〜TC-19・TC-23・TC-24（+14b / 14c / 19b） | PASS | 同上。TC-15 は上記の変更点あり |
+| AC-4 | TC-20・TC-21 | PASS | 同上 |
+| AC-5 | M1〜M12 | PASS | `evidence/test-runs/mutation.md`（killed 12/12、`503adeeb` 時点。本是正は test 側のみでスクリプト不変） |
+| AC-6 | TC-22 | PASS | 同上 |
+
+**総合: 条件付き PASS** — settings タスクロック（`bin/plangate doctor --check-settings`）は未検証（degrade）。worktree に `.claude/settings.json` が無く PASS にできない。適用は Human-owned のため実行・適用していない。
 
 ## C-3 Gate: APPROVED
 
@@ -47,10 +87,12 @@ high-risk（受入基準 6 件）
 
 ## 残タスク
 
-- [ ] C-3（Human）: Q-007〜Q-009 の回答、APPROVE なら `bin/plangate approve TASK-1673`
-- [ ] Q-009 で R4 を選ぶ場合は approve 前に実施
-- [ ] exec（T-01〜）
+- [x] C-3 APPROVED
+- [x] exec・CI 緑（`d30227a5`）
+- [x] V-1（条件付き PASS）・handoff 発行
+- [ ] settings タスクロック: Human が settings を適用し `bin/plangate doctor --check-settings` PASS（Human-owned）
+- [ ] C-4（Human）: PR #1674 の Ready 化・レビュー・merge
 
 ## Claude Code プロンプト（次回）
 
-`docs/working/TASK-1673/INDEX.md` → `current-state.md` → `plan.md` を読み、Q-007〜Q-009 の回答を plan に反映済みか確認してから、APPROVED の c3.json があるときだけ `/ai-dev-workflow TASK-1673 exec` を開始する。
+`docs/working/TASK-1673/handoff.md` を読み、C-4 の指摘があれば exec から対応する。merge・Ready 化・c3.json 変更はしない。

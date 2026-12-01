@@ -1,6 +1,6 @@
 # TASK-1673 INDEX
 
-> 最終更新: 2026-11-30
+> 最終更新: 2026-12-01
 > 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」に従い、
 > plan 完了時に生成し、**以降はフェーズ遷移のたびに更新する**
 > （C-3 承認 / plan 確定反映・再編集 / exec 完了 / V-1 判定確定 / WF-05 発行 / BLOCKED 化・解除）。
@@ -11,11 +11,13 @@
 
 ## 現在のフェーズ
 
-C-3 待ち
+C-4 待ち
+
+V-1 総合判定: 条件付き PASS（settings タスクロック未検証 = degrade）。handoff 発行時点 SHA `d30227a5`。
 
 ## 次のアクション
 
-Human が `bin/plangate approve TASK-1673`（その前に plan.md の Q-007〜Q-009 に回答。Q-001〜Q-006 は回答済み・反映済み。C-1 = WARN、C-2 = WARN・R3 でも未収束）。high-risk のため autonomous APPROVE 不可。
+Human が PR #1674（Draft）をレビュー。settings 適用と `doctor --check-settings` も Human-owned。
 
 ## ファイルマップ（読み込み優先度）
 
@@ -29,7 +31,8 @@ Human が `bin/plangate approve TASK-1673`（その前に plan.md の Q-007〜Q-
 | review-external.md | C-3, review | C-2 結果（R-NNN 監査表） |
 | current-state.md | status, 復旧 | 現在状態スナップショット |
 | decision-log.jsonl | 監査, 振返り | 判断履歴（append-only） |
-| evidence/ | レビュー根拠 | C-2 根拠 |
+| evidence/ | レビュー根拠 | C-2 根拠・変異注入・実環境 1 周 |
+| handoff.md | C-4, 引き継ぎ | WF-05 完了資産 |
 
 ## 変更ファイル一覧（概要）
 
