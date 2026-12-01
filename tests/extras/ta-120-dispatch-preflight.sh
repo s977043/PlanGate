@@ -32,6 +32,12 @@ pg_extra_contract_init ta-120-dispatch-preflight standalone-capable
 
 printf '\n=== TA-120: dispatch preflight check (#1673) ===\n'
 
+if pg_extra_contract_is_standalone; then
+  unset PLANGATE_SKIP_REASON PLANGATE_HOOK_TASK PLANGATE_HOOK_FILE \
+    PLANGATE_BYPASS_HOOK PLANGATE_HOOK_STRICT PG_HARNESS_SOURCED \
+    PLANGATE_ALLOW_MASS_DELETE 2>/dev/null || true
+fi
+
 if [ "$_pg_extra_mode" = harness ]; then
   _T120_ROOT="$(CDPATH= cd -- "$FIXTURES_DIR/../.." && pwd)"
 else
@@ -179,13 +185,15 @@ t120_assert "TC-05: detached HEAD" 1 \
   "=[preflight:branch-mismatch] $_T120_WT expected=feat/x actual=HEAD(detached)"
 t120_git -C "$_T120_WT" checkout -q feat/x >/dev/null 2>&1
 
-t120_prompt "read $_T120_TMP/nope/x and /Users/zz/q"
-t120_run --worktree "$_T120_TMP/nope" --branch feat/x --task TASK-1673 \
+# 不在 worktree は /tmp 外の固定パスにする（mktemp が /tmp 配下だと許可ルート /tmp に吸収され素通りする）
+_T120_NX=/nonexistent-t120/wt
+t120_prompt "read $_T120_NX/x and /Users/zz/q"
+t120_run --worktree "$_T120_NX/" --branch feat/x --task TASK-1673 \
   --prompt-file "$_T120_PF" --allow-path "$_T120_SCR"
 t120_assert "TC-06: missing worktree; checks 2/3 still run on the normalized root" 2 \
-  "=[preflight:worktree-unavailable] $_T120_TMP/nope" \
+  "=[preflight:worktree-unavailable] $_T120_NX" \
   "=[preflight:outside-path] /Users/zz/q" \
-  "![preflight:outside-path] $_T120_TMP/nope/x" \
+  "![preflight:outside-path] $_T120_NX/x" \
   "![preflight:path-check-unavailable]" "![preflight:ok]"
 mkdir -p "$_T120_TMP/plain"
 t120_prompt_base
@@ -299,12 +307,24 @@ t120_assert "TC-14: allowed roots only (TC-13 control)" 0 "![preflight:outside-p
 : >"$_T120_PF"
 t120_base
 t120_assert "TC-14b: empty prompt" 0 "![preflight:outside-path]"
+t120_prompt "edit $_T120_NX/a.txt" "cd $_T120_NX" "ls $_T120_NX/"
+t120_run --worktree "$_T120_NX" --branch feat/x --task TASK-1673 \
+  --prompt-file "$_T120_PF" --allow-path "$_T120_SCR"
+t120_assert "TC-14c: worktree root outside /tmp is allowed (TC-15 control)" 2 \
+  "![preflight:outside-path]" "+[preflight:worktree-unavailable]"
 
-for _t120_p in "/tmpfoo/x" "$_T120_WT-evil/x" "$_T120_WT/../other/x" "/tmp/../Users/x" \
-  "/tmp/.." "//Users/x" "/tmp/./../../Users/x"; do
+for _t120_p in "/tmpfoo/x" "/tmp/../Users/x" "/tmp/.." "//Users/x" "/tmp/./../../Users/x"; do
   t120_prompt "read $_t120_p please"
   t120_base
   t120_assert "TC-15: lexical escape: $_t120_p" 1 "=[preflight:outside-path] $_t120_p"
+done
+# worktree ルート基準の偽装は /tmp 外の固定ルートで測る（rc=2 は worktree-unavailable 由来）
+for _t120_p in "$_T120_NX-evil/x" "$_T120_NX/../other/x"; do
+  t120_prompt "read $_T120_NX/a.txt and $_t120_p please"
+  t120_run --worktree "$_T120_NX" --branch feat/x --task TASK-1673 \
+    --prompt-file "$_T120_PF" --allow-path "$_T120_SCR"
+  t120_assert "TC-15: worktree-root escape: $_t120_p" 2 "=[preflight:outside-path] $_t120_p" \
+    "![preflight:outside-path] $_T120_NX/a.txt" "![preflight:path-check-unavailable]"
 done
 
 t120_prompt "see https://github.com/a/b and http://host/x?r=/Users/q"
