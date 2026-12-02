@@ -1,0 +1,44 @@
+# TASK-1684 セルフレビュー結果（C-1）
+
+> 実施: 2026-12-02 / 対象: pbi-input.md・plan.md・todo.md・test-cases.md（初版）
+
+## サマリー
+
+**判定: WARN**（FAIL 0 / WARN 2 / PASS 他）。WARN はいずれも Human 判断待ちの事項で、plan 内で Questions に上げて exec の前提条件にしている。
+
+## Plan チェック
+
+| ID | 項目 | 判定 | 根拠 |
+|---|---|---|---|
+| C1-PLAN-01 | 受入基準網羅性 | **WARN** | AC-1〜AC-4 は TC に紐付く。AC-3 は字義どおりでは成立しない（base 二重計上）ため Q-1 で Human 判断に上げた。AC-5 は Human 適用後で exec 外 |
+| C1-PLAN-02 | Unknowns 処理 | PASS | Q-1 / U-1 / U-2 を明記、各々の決め方と時点を記載 |
+| C1-PLAN-03 | スコープ制御 | PASS | HO の test.yml は patch 案のみ。ta-61 変更 2 行は漏れ止め（RK-1）として理由付きで In Scope |
+| C1-PLAN-04 | テスト戦略 | PASS | sandbox unit / 実 runner 実測 / 既存契約回帰 / 変異注入 |
+| C1-PLAN-05 | Work Breakdown Output | PASS | S-0〜S-7 に Output と 🚩 |
+| C1-PLAN-06 | 依存関係 | PASS | H-4 ← H-3 の順序（runner が先に main に入る必要）を明記 |
+| C1-PLAN-07 | 動作検証自動化 | PASS | ta-121 + `compare.sh` + `git apply --check` |
+| C1-PLAN-08-AEE | Stop Condition | PASS | 記載あり |
+| C1-PLAN-09-AEE | Replan Triggers 機械値 | PASS | 30 秒 / +60 秒 / 2 回不一致 等 |
+
+## ToDo チェック
+
+| 項目 | 判定 | 根拠 |
+|---|---|---|
+| タスク粒度 | PASS | T-01〜T-14 |
+| depends_on | PASS | 全タスクに記載 |
+| チェックポイント | PASS | 🚩 を RED / GREEN / 照合に配置 |
+| Iron Law（C-3 前に exec しない） | PASS | T-01 ← H-2 |
+| rollback（high-risk 必須） | PASS | 実装タスク全件に記載 |
+
+## TestCases チェック
+
+| 項目 | 判定 | 根拠 |
+|---|---|---|
+| 受入基準との紐付き | PASS | マッピング表 |
+| Edge case 網羅 | **WARN** | 選択 env と `PG_T61_EXEC_ONLY_PROBES` 等 ta-61 knob の併用は未列挙（shard 設計上は併用しないが明記なし）→ C-2 で確認 |
+| 自動化可否 | PASS | 明記 |
+
+## 指摘事項
+
+- S-1: AC-3 の解釈（Q-1）。Human 判断待ち
+- S-2: ta-61 knob 併用ケース。C-2 R1 に送る

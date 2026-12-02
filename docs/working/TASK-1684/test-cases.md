@@ -1,0 +1,76 @@
+# TASK-1684 TEST CASES
+
+## 受入基準 → テストケース マッピング
+
+| AC | テストケース | 種別 |
+|---|---|---|
+| AC-1 未指定で件数一致 | TC-01（sandbox）, TC-I1a / TC-I1b（実 runner） | 自動 / 実測 |
+| AC-2 指定した extras だけ source | TC-02, TC-03, TC-04, TC-07, TC-08 | 自動 |
+| AC-3 shard 合計 = 全件 | TC-I2 | 実測（Q-1 の決定式） |
+| AC-4 matrix 差分 | TC-I3 | 自動（`git apply --check`） |
+| AC-5 適用後の実測 | TC-H1 | Human 適用後に実測 |
+| 非機能（fail-closed / 漏れ止め / 既存契約） | TC-05, TC-06, TC-09, TC-10, TC-11, TC-C1〜C6, TC-R1〜R3 | 自動 |
+
+## テストケース一覧（ta-121 / sandbox）
+
+前提（共通）: ta-72（:95-99）の sandbox パターンを踏襲する。mktemp 配下に runner を cp、`bin/plangate` は `exit 1` スタブ、`tests/fixtures` は symlink、`extras/` にダミー `ta-901-a.sh` / `ta-902-b.sh` / `ta-903-c.sh`（各自 `pass` を 1 増やし固有マーカーを出す）を置く。実 repo には書き込まない。base の合否は判定に使わず、`[extras] >>> <name>` マーカーの集合と選択由来の `[FAIL]` 行で判定する。**全 TC の sandbox 起動で `PG_EXTRAS_INCLUDE` / `PG_EXTRAS_EXCLUDE` を明示値（未指定ケースは空）で与え、`GITHUB_STEP_SUMMARY` は sandbox 内ファイルに向ける**（CI の shard env 継承と実 Summary 汚染の防止 / R-007・R-010）。
+
+| TC | 入力 | 期待出力 |
+|---|---|---|
+| TC-01 | env 未指定 | 3 本すべて source、selection 行なし |
+| TC-02 | `PG_EXTRAS_INCLUDE=ta-902-b.sh` | `ta-902-b.sh` のみ source、selection 行に `1 of 3` |
+| TC-03 | `PG_EXTRAS_EXCLUDE=ta-902-b.sh` | `ta-901-a.sh` / `ta-903-c.sh` のみ |
+| TC-04 | INCLUDE=`ta-901-a.sh ta-902-b.sh`、EXCLUDE=`ta-901-a.sh` | `ta-902-b.sh` のみ |
+| TC-05 | `PG_EXTRAS_INCLUDE=ta-999-nope.sh` | `[FAIL] extras selection: unknown name: ta-999-nope.sh` がちょうど 1 行、`Results:` の fail が env 未指定時（TC-01）より +1（sandbox の base は常に FAIL するため rc は判定に使わない / R-013） |
+| TC-06 | `PG_EXTRAS_EXCLUDE="ta-901-a.sh ta-902-b.sh ta-903-c.sh"` | `[FAIL] extras selection: no extras selected` がちょうど 1 行、fail が TC-01 より +1 |
+| TC-07 | `PG_EXTRAS_INCLUDE=ta-90`（前方一致を狙う） | `unknown name: ta-90` の固定文言行が 1 行（完全一致のみ） |
+| TC-08 | `PG_EXTRAS_INCLUDE=""` / `PG_EXTRAS_EXCLUDE=""` | TC-01 と同じ（空は未指定扱い） |
+| TC-09 | 実 repo の静的検査: (1) runner に選択 env の空代入があり `unset PG_EXTRAS_` が 0 件 (2) ta-61 の子起動 4 箇所（runner を起動する nested 2 箇所 = `sh "$_T61_RUNNER"` を含む行、per-file worker 2 箇所 = `sh "$_w_f"` を含む行）に前置がある（`VAR= ... sh` 形と `env ... VAR= ... sh` 形の両方を受理。ただし前置の位置は「行頭から `_w_to` / `sh` より前」または「`env` と `sh` の間」に限り、`_w_to VAR= sh` のような壊れた位置は不受理 / R-020）。判定は `sh "$_T61_RUNNER"` / `sh "$_w_f"` を含む**非コメント行**の集合で行い、件数が 2 / 2 でなければ FAIL（集合の変化を検出 / R-015）。ta-72・ta-121 は層 1・層 3 で守るため対象外（ta-83 の heredoc 内 YAML は判定パターンに一致しない） | (1)(2) とも成立。列挙件数をログに出す |
+| TC-11 | sandbox runner の子として、env を出力するダミー extras を置き、INCLUDE を指定して起動 | ダミーが見た `PG_EXTRAS_INCLUDE` が空（層 1 の空代入が子に効く） |
+| TC-10 | `GITHUB_STEP_SUMMARY` を sandbox のファイルに向け TC-02 を実行 | summary の `### plangate test suite` 見出しの後に selection 行が 1 行出る。TC-05 の入力でも selection 行と `selection failures: 1` が出る（R-019 / R-021） |
+
+## 実測・回帰（exec 中に実行、evidence に保存）
+
+| TC | 手順 | 期待 |
+|---|---|---|
+| TC-I1a | S-0 と**同じ複製手順**（本 worktree を `cp -R` で scratchpad に複製し、ta-121 を置かず、変更後 runner / ta-61 / README のみ上書き）で env 未指定の全件実行を行い S-0 と比較（EXCLUDE では ta-61 の per-file ループから外れないため、ファイル自体を置かない。両端の条件を揃える / R-016） | pass / fail が S-0 と完全一致（AC-1 / R-008） |
+| TC-I1b | 変更後の全件実行 | 増分 = ta-121 の pass + ta-61 側の ta-121 起因の増分（内訳を実測でログに出す）。fail = 0 |
+| TC-I2 | shard main（EXCLUDE=ta-61）と shard ta-61（INCLUDE=ta-61）を、それぞれ shard env を設定したシェルで実行 | stdout の両 shard の `[base]` 行が一致 / Q-1=A: `pass(main)+pass(ta61)−pass(base) = pass(全件)`、fail 合計 = 0 / Q-1=B: `pass(main)+pass(ta61) = pass(全件)` |
+| TC-I3 | `git apply --check evidence/test-yml-matrix.patch` | rc=0、作業ツリー変更なし |
+| TC-R1 | `ta-61` standalone | TC-14 / TC-15 / TC-28 PASS |
+| TC-R2 | `ta-26` standalone | TC-33 PASS |
+| TC-R3 | `ta-72` を standalone と harness（全件）の両方で実行 | PASS（D-3 の追加行と出力検査が干渉しない / R-004） |
+| TC-H1 | Human 適用後の main の Test workflow | 両 job のログに `[extras] selection:` 行があること（runner 未改修で env が無視される事故の検出 / RK-8）、2 job の所要と遅い方を handoff に記録（10 分未満であることを確認、超えたら別 Issue） |
+
+## Edge Cases
+
+- TC-E2: INCLUDE にパス付き（`tests/extras/ta-901-a.sh`）→ 未知名として FAIL（basename のみ受理）
+- TC-E3: 改行区切りの値 → 空白区切りと同じ扱い（`for` の単語分割）
+
+## ta-121 自身の extras 契約（R-003 / ta-61・ta-26 の既存検査）
+
+| TC | 契約 | 検査元 |
+|---|---|---|
+| TC-C1 | 先頭 20 行に capability marker がちょうど 1 つ | ta-61 TC-09 |
+| TC-C2 | トップレベルに `pg_extra_contract_init ta-121-extras-selection <capability>`（marker と一致） | ta-61 TC-10 |
+| TC-C3 | test-id 番号 121 が一意 | ta-61 TC-20 |
+| TC-C4 | standalone 分岐の unset が runner の unset 集合を包含、trap 不使用・`register_cleanup` 使用 | ta-26 TC-33 / README 規約 |
+| TC-C5 | 書込先は mktemp 配下のみ（ROOT 由来の変数を書込先にしない） | ta-61 TC-34 |
+| TC-C6 | standalone clean 実行で rc=0・`[FAIL]` 0 件、汚染 env 実行で pass 件数が clean と一致 | ta-61 TC-12 / TC-13 / TC-15(loop) |
+
+## 変異注入（素通り検出）
+
+| 変異 | 落ちるべき TC |
+|---|---|
+| フィルタを無効化（常に source） | TC-02 / TC-03 / TC-04 |
+| ゼロ件 fail-closed を除去 | TC-06 |
+| 未知名検査を除去 | TC-05 / TC-07 |
+| 完全一致を前方一致に | TC-07 |
+| ta-61 の前置を除去 | TC-09 |
+| runner の空代入を除去 | TC-09 / TC-11 |
+| 未知名とゼロ件の重なりで両方計上 | TC-05 / TC-07（fail +2 になる） |
+| 選択由来 FAIL の Summary 出力を除去 | TC-10 |
+
+## 自動化可否
+
+TC-01〜TC-11 / TC-E2〜E3 は ta-121 で自動化。TC-C1〜C6 は既存の ta-61 / ta-26 が検査。TC-I1a〜I3 / TC-R1〜R3 は exec の実測（ログを evidence に保存）。TC-H1 は Human 適用後。
