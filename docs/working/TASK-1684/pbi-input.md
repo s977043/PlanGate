@@ -43,13 +43,13 @@ main の必須チェックは ruleset の `Markdown lint` のみ（branch protec
 
 - AC-1: 環境変数を指定しない `sh tests/run-tests.sh` の pass / fail 件数が変更前と一致する
 - AC-2: 環境変数で対象を絞ると、指定した extras だけが source される（テストで確認）
-- AC-3: 2 つの shard の pass 件数の合計が、全件実行の pass 件数と一致する
+- AC-3: 2 つの shard の pass 件数の合計から、両 shard で重複して走る基本テスト（extras より前の部分）の pass 件数を 1 回分引いた値が、全件実行の pass 件数と一致する（Q-1 案 A、Human 決定 2026-12-03。Issue #1684 も同文に更新済み）
 - AC-4: `test.yml` の matrix 化の差分が用意されている（適用は Human）
 - AC-5: 適用後の main で、2 job のうち遅い方の所要時間を実測して記録する
 
 ## Notes from Refinement
 
-- AC-3 は字義どおりだと成立しない構造がある: `run-tests.sh` の base テスト（extras ループ前の CLI テスト）は shard ごとに毎回走るため、単純合計は「全件 + base pass 件数」になる。解釈は plan.md Q-1 で Human 判断に上げる。
+- AC-3 は字義どおりだと成立しない構造がある: `run-tests.sh` の base テスト（extras ループ前の CLI テスト）は shard ごとに毎回走るため、単純合計は「全件 + base pass 件数」になる。解釈は plan.md Q-1 で Human 判断に上げ、案 A（基本テストの pass を 1 回分差し引いて照合）に決定した（2026-12-03）。
 - AC-5 は Human が test.yml を適用して main に入った後でしか測れない。本 PBI の exec 範囲では未完了で残る（handoff の既知課題に載せる）。
 
 ## Estimation Evidence

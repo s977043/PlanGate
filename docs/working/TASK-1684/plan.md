@@ -176,10 +176,7 @@ jobs:
 
 ## Questions / Unknowns
 
-- **Q-1（Human 判断 / C-3 で決める）AC-3 の数え方**: base テストは両 shard で走るので、`pass(main) + pass(ta-61) = pass(全件) + pass(base)` になり、AC-3 は字義どおりには成立しない。選択肢:
-  - **A（推奨）**: AC-3 を「extras 部分の pass 合計 = 全件実行の extras 部分の pass」と読み替え、検証は `pass(main) + pass(ta-61) − pass(base) = pass(全件)` で行う。runner は Step Summary / 標準出力に base pass 件数を出す（D-3 に 1 行追加）。理由: base は 10 秒未満の軽量テストで両 shard に残す方が、どちらの shard でも CLI の基本が壊れていないことを保証できる
-  - B: `PG_RUN_BASE=0` のような base スキップ env をさらに足し、ta-61 shard で base を飛ばす。AC-3 は字義どおり成立するが env が 1 つ増え、ta-61 shard 単独では CLI の基本動作が未検証になる
-  - 判断が出るまで exec に進まない。A を選んだ場合は Issue の AC-3 の文言修正（Human）も要る
+- ~~Q-1~~（**解決済み: 案 A、Human 決定 2026-12-03**）AC-3 の数え方: base テストは両 shard で走るので、`pass(main) + pass(ta-61) = pass(全件) + pass(base)` になる。決定: AC-3 は「2 つの shard の pass 件数の合計から、両 shard で重複して走る基本テスト（extras より前の部分）の pass 件数を 1 回分引いた値が、全件実行の pass 件数と一致する」とし、検証は `pass(main) + pass(ta-61) − pass(base) = pass(全件)` で行う。`pass(base)` は D-3 の `[base]` 行（stdout のみ）から取り、両 shard の `[base]` 行が一致することも照合条件に含める（R-009）。base スキップ env（旧案 B）は足さない。Issue #1684 の AC-3 は Human が同文に更新済み
 - ~~U-1~~（closed / R-004）: ta-121 の sandbox は ta-72（:95-99）のパターンを踏襲する（`bin/plangate` は `exit 1` スタブ、`tests/fixtures` は symlink、runner は cp、base の合否は判定に使わず `[extras] >>>` マーカーと選択由来の `[FAIL]` 行で判定）
 - **U-2**: CI の `ta-61` shard の実時間は ta-61 が base 後の負荷の下で何秒か。AC-5 で Human 適用後に実測する
 
@@ -198,7 +195,7 @@ jobs:
 |---|---|---|---|---|---|
 | S-0 | 変更前ベースライン採取: TC-I1a と同じ複製手順の作業ツリーで `sh tests/run-tests.sh` 全件の `Results:` 行・base pass・extras 件数・ta-61 所要（R-016） | `evidence/test-runs/baseline.log` | agent | 低 | 🚩 Results 行を記録 |
 | S-1 | ta-121 作成（todo T-03 の一覧どおり: TC-01〜TC-11 / TC-E2〜E19）。変更前 runner で FAIL を確認 | `tests/extras/ta-121-extras-selection.sh` | agent | 中 | 🚩 RED 確認 |
-| S-2 | runner 改修（D-6 の処理順で D-1〜D-4 層 1、Q-1 の決定を反映） | `tests/run-tests.sh` | agent | 高 | 🚩 ta-121 GREEN・TC-28 PASS |
+| S-2 | runner 改修（D-6 の処理順で D-1〜D-4 層 1。Q-1 案 A のため `[base]` 行を出し、base スキップ env は足さない） | `tests/run-tests.sh` | agent | 高 | 🚩 ta-121 GREEN・TC-28 PASS |
 | S-3 | ta-61 の子起動 4 箇所（:438 / :445 / :1214 / :1224）に D-4 層 2 | `tests/extras/ta-61-extra-contract.sh` | agent | 中 | 🚩 ta-61 standalone PASS |
 | S-4 | README 追記 | `tests/extras/README.md` | agent | 低 | — |
 | S-5 | matrix 差分案 | `evidence/test-yml-matrix.patch` | agent | 低 | 🚩 `git apply --check` が通る |
@@ -240,7 +237,7 @@ jobs:
 
 ## Stop Condition
 
-- S-6 で AC-1（全件の pass / fail が S-0 と一致）と AC-3（Q-1 の決定式）が成立し、ta-121 / ta-61 / ta-26 が全 PASS、patch が `git apply --check` を通った時点で exec を止め PR（Draft→Ready）に進む
+- S-6 で AC-1（全件の pass / fail が S-0 と一致）と AC-3（`pass(main) + pass(ta-61) − pass(base) = pass(全件)`、両 shard の `[base]` 行が一致）が成立し、ta-121 / ta-61 / ta-26 が全 PASS、patch が `git apply --check` を通った時点で exec を止め PR（Draft→Ready）に進む
 - AC-5 は Human 適用後の作業のため exec の停止条件に含めない
 
 ## Replan Triggers（機械値）

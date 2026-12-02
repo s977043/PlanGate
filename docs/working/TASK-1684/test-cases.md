@@ -6,7 +6,7 @@
 |---|---|---|
 | AC-1 未指定で件数一致 | TC-01（sandbox）, TC-I1a / TC-I1b（実 runner） | 自動 / 実測 |
 | AC-2 指定した extras だけ source | TC-02, TC-03, TC-04, TC-07, TC-08 | 自動 |
-| AC-3 shard 合計 = 全件 | TC-I2 | 実測（Q-1 の決定式） |
+| AC-3 shard 合計 − 基本テスト 1 回分 = 全件 | TC-I2 | 実測（Q-1 案 A） |
 | AC-4 matrix 差分 | TC-I3 | 自動（`git apply --check`） |
 | AC-5 適用後の実測 | TC-H1 | Human 適用後に実測 |
 | 非機能（fail-closed / 漏れ止め / 既存契約） | TC-05, TC-06, TC-09, TC-10, TC-11, TC-C1〜C6, TC-R1〜R3 | 自動 |
@@ -35,7 +35,7 @@
 |---|---|---|
 | TC-I1a | S-0 と**同じ複製手順**（本 worktree を `cp -R` で scratchpad に複製し、ta-121 を置かず、変更後 runner / ta-61 / README のみ上書き）で env 未指定の全件実行を行い S-0 と比較（EXCLUDE では ta-61 の per-file ループから外れないため、ファイル自体を置かない。両端の条件を揃える / R-016） | pass / fail が S-0 と完全一致（AC-1 / R-008） |
 | TC-I1b | 変更後の全件実行 | 増分 = ta-121 の pass + ta-61 側の ta-121 起因の増分（内訳を実測でログに出す）。fail = 0 |
-| TC-I2 | shard main（EXCLUDE=ta-61）と shard ta-61（INCLUDE=ta-61）を、それぞれ shard env を設定したシェルで実行 | stdout の両 shard の `[base]` 行が一致 / Q-1=A: `pass(main)+pass(ta61)−pass(base) = pass(全件)`、fail 合計 = 0 / Q-1=B: `pass(main)+pass(ta61) = pass(全件)` |
+| TC-I2 | shard main（EXCLUDE=ta-61）と shard ta-61（INCLUDE=ta-61）を、それぞれ shard env を設定したシェルで実行 | stdout の両 shard の `[base]` 行が一致 / `pass(main)+pass(ta61)−pass(base) = pass(全件)`（`pass(base)` は `[base]` 行の値）/ fail 合計 = 0（Q-1 案 A） |
 | TC-I3 | `git apply --check evidence/test-yml-matrix.patch` | rc=0、作業ツリー変更なし |
 | TC-R1 | `ta-61` standalone | TC-14 / TC-15 / TC-28 PASS |
 | TC-R2 | `ta-26` standalone | TC-33 PASS |

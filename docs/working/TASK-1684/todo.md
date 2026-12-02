@@ -8,14 +8,14 @@ high-risk（plan.md「Mode判定」）。実装タスクは `rollback:` 必須�
 
 ### 1. 準備
 
-- [ ] T-01 C-3 の Q-1 決定（A / B）を decision-log.jsonl に記録 — owner: agent / depends_on: H-2 / 🚩 / rollback: 不要（記録のみ）
+- [ ] T-01 Q-1 の決定（案 A、Human 決定 2026-12-03）と C-3 の結果を decision-log.jsonl に記録 — owner: agent / depends_on: H-2 / 🚩 / rollback: 不要（記録のみ）
 - [ ] T-02 変更前ベースラインを 2 回採取（`sh tests/run-tests.sh`、`Results:`・base pass・extras 件数）→ `evidence/test-runs/baseline.log` — owner: agent / depends_on: T-01 / 🚩 2 回一致 / rollback: 不要（読取のみ）
 
 ### 2. 実装
 
 - [ ] T-03 `tests/extras/ta-121-extras-selection.sh` を作成（TC-01〜TC-11 / TC-E2〜E19、契約 TC-C1〜C6 を満たす形）、変更前 runner で RED を確認 — owner: agent / depends_on: T-02 / 🚩 RED / rollback: `git rm tests/extras/ta-121-extras-selection.sh`
 - [ ] T-04 sandbox 構成が ta-72 パターン（plan U-1 closed）と一致することを確認し decision-log に記録 — owner: agent / depends_on: T-03 / rollback: 不要
-- [ ] T-05 `tests/run-tests.sh` に D-6 の処理順（手順 0〜9）で D-1〜D-3 と D-4 層 1（読み取り直後の空代入、`unset` は書かない）を実装（Q-1 の決定に応じ `[base]` 行 or base スキップ env） — owner: agent / depends_on: T-03 / 🚩 ta-121 GREEN / rollback: `git checkout origin/main -- tests/run-tests.sh`
+- [ ] T-05 `tests/run-tests.sh` に D-6 の処理順（手順 0〜9）で D-1〜D-3 と D-4 層 1（読み取り直後の空代入、`unset` は書かない）を実装（Q-1 案 A のため `[base]` 行を出す。base スキップ env は足さない） — owner: agent / depends_on: T-03 / 🚩 ta-121 GREEN / rollback: `git checkout origin/main -- tests/run-tests.sh`
 - [ ] T-06 `ta-61` の子起動 4 箇所（:438 / :445 / :1214 / :1224）に `PG_EXTRAS_INCLUDE= PG_EXTRAS_EXCLUDE=` を前置（D-4 層 2） — owner: agent / depends_on: T-05 / 🚩 / rollback: `git checkout origin/main -- tests/extras/ta-61-extra-contract.sh`
 - [ ] T-07 `tests/extras/README.md` に env と規約上の制約（unset 集合に足さない・glob 行固定）を追記し、diff が純追加か確認 — owner: agent / depends_on: T-05 / rollback: `git checkout origin/main -- tests/extras/README.md`
 - [ ] T-08 `evidence/test-yml-matrix.patch` を作成し、作業ツリーを汚さずに `git apply --check` で検証 — owner: agent / depends_on: T-05 / 🚩 / rollback: `git rm` 当該 patch
@@ -35,13 +35,13 @@ high-risk（plan.md「Mode判定」）。実装タスクは `rollback:` 必須�
 ## 👤 Human タスク
 
 - [ ] H-1 ruleset の必須チェックが `Markdown lint` のみであることを確認（job 名変更の影響確認） — C-3 前
-- [ ] H-2 C-3: plan / todo / test-cases / review-self / review-external を確認し、Q-1（AC-3 の数え方）を決めて APPROVED の c3.json を発行 — exec 前ゲート
+- [ ] H-2 C-3: plan / todo / test-cases / review-self / review-external を確認し、APPROVED の c3.json を発行（Q-1 は 2026-12-03 に案 A で決定済み） — exec 前ゲート
 - [ ] H-3 C-4: PR レビュー・merge
 - [ ] H-4 merge 後に `evidence/test-yml-matrix.patch` を `.github/workflows/test.yml` へ適用（HO パス）
-- [ ] H-5 Q-1 = A の場合、Issue #1684 の AC-3 文言を修正
+- [x] H-5 Issue #1684 の AC-3 文言を案 A に修正（Human 実施済み 2026-12-03）
 
 ## ⚠️ 依存関係（Agent ↔ Human）
 
-- T-01 ← H-2（C-3 APPROVED と Q-1 決定）
+- T-01 ← H-2（C-3 APPROVED。Q-1 は決定済み）
 - H-4 ← H-3（runner 変更が main に入ってから matrix を当てる。逆順だと shard env が無視され両 job が全件を回す）
 - AC-5 記録（agent）← H-4 適用後の main 実行

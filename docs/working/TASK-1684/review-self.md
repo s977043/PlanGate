@@ -106,3 +106,15 @@
 | C1-PLAN-08/09 Stop / Replan | PASS | 変更なし |
 
 **判定: WARN**（FAIL 0。WARN は Q-1 の Human 判断待ち 1 件のみ）
+
+## 簡易 C-1 再実行（Q-1 決定の反映後 / 2026-12-03）
+
+| 項目 | 判定 | 根拠 |
+|---|---|---|
+| C1-PLAN-01 受入基準網羅性 | PASS | AC-3 を Issue #1684 の更新後の文言（案 A）に揃え、TC-I2 の照合式を 1 本に確定。AC-1〜AC-5 すべてに TC が対応（AC-5 は Human 適用後の TC-H1） |
+| C1-PLAN-02 Unknowns | PASS | Q-1 解決済み、U-1 は close、U-2（CI 上の実時間）は AC-5 で実測 |
+| C1-PLAN-03 スコープ | PASS | 旧案 B（base スキップ env）を採らないことを明記。変更予定ファイルに増減なし |
+| 節間整合 | PASS | pbi-input / plan（Q-1・S-2・Stop Condition）/ test-cases（マッピング・TC-I2）/ todo（T-01・T-05・H-2・H-5）を同じ決定に揃えた。`pass(base)` の出所は D-3 の `[base]` 行（stdout のみ）で一致 |
+| C1-PLAN-08/09 Stop / Replan | PASS | Stop Condition の AC-3 を決定式に更新 |
+
+**判定: PASS**（FAIL 0 / WARN 0）。C-2 は R9 時点で未収束（新クラス C16）であり、C-1 の判定とは別に Human の判断事項として残る
