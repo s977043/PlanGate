@@ -36,6 +36,7 @@ created_by: AI（C-3 前 draft）
 - `.github/workflows/test.yml` への適用（HO パス。Human が適用）
 - 各テストの高速化・`PG_T61_PARALLEL` 既定値の変更・timeout 値の変更・ruleset 変更
 - テストの削除・スキップ
+- `sh -f tests/run-tests.sh` のようにパス名展開を止めて runner を起動する使い方への対応（現行 runner も :297 の glob を前提にしており、変更前から extras が 1 本も source されない。本 PBI が持ち込む挙動ではない / R-035）
 
 > 実装中にスコープ外の改善・不具合を見つけたら、その場で直さず handoff の V2 候補・既知課題へ分離する。
 
@@ -59,6 +60,9 @@ created_by: AI（C-3 前 draft）
 - 一致は basename の**完全一致**（glob / 前方一致は採らない。`ta-6` が `ta-61` に当たる類の誤選択を防ぐ）
 - 両方指定時: INCLUDE で絞った後に EXCLUDE を引く
 - 未指定・空文字: 現行どおり全件（AC-1）
+- 「指定あり」の定義は**生の値が空文字でないこと**（INCLUDE / EXCLUDE それぞれ）。D-2・D-3・D-6 の「指定あり／退避変数が非空」はすべてこの 1 つの基準（D-6 手順 0 の `_PG_SEL_GIVEN`）を参照する（R-034）
+- 指定ありなのに分割後のトークンが 0 個（空白・タブ・改行だけの値）は**入力エラー**として fail-closed にする。全件実行にも 0 件実行にも倒さない（R-034）
+- 区切りは空白・タブ・改行。それ以外の制御文字（`\r` など）はトークンの一部として残し、照合では一致しないので未知名になる
 
 ### D-2: 該当ゼロと未知名の扱い（fail-closed）
 
@@ -71,29 +75,30 @@ created_by: AI（C-3 前 draft）
 
 ### D-3: 可視化
 
-- 退避変数のどちらかが**非空**のとき（R-026）、extras ループ前に `[extras] selection: include=<...> exclude=<...> → N of M files` を出す。N はループ前に 1 回だけ作る「選択済みリスト」の件数（下の D-6 / R-025）
-- 退避変数（D-6 手順 3）のどちらかが**非空のときだけ**、既存の Summary ブロック内（`### plangate test suite` 見出しの後）に selection 行と `selection failures: N` を書く。fail 時も書く（shard の取り違えや typo を CI 画面で判別できるように / R-019・R-021）。sandbox runner には層 1 で空が渡るため書かれない（R-012）
+- `_PG_SEL_GIVEN=1`（D-1 の「指定あり」/ R-026・R-034）のとき、extras ループ前に `[extras] selection: include=<...> exclude=<...> → N of M files` を出す。N はループ前に 1 回だけ作る「選択済みリスト」の件数（下の D-6 / R-025）
+- `_PG_SEL_GIVEN=1` のときだけ、既存の Summary ブロック内（`### plangate test suite` 見出しの後）に selection 行と `selection failures: N` を書く。fail 時も書く（shard の取り違えや typo を CI 画面で判別できるように / R-019・R-021）。sandbox runner には層 1 で空が渡るため書かれない（R-012）
 - `[base] pass=N fail=M` を **stdout のみ**に 1 行出す。値は `_PG_RUN_BASE_FAIL` 取得（:247）の直後・未知名検査より前の `pass` / `fail`（選択由来 FAIL を base に混ぜない / R-022）（Q-1 案 A の差引基準値 / R-009）。Summary には出さない（ta-72 の sandbox が base 全滅の偽行を実 Summary に混ぜるため / R-012）。既存行の書式は変えない（R-004）
 - 選択由来の FAIL は固定文言 `[FAIL] extras selection: unknown name: <name>` / `[FAIL] extras selection: no extras selected` で出す（R-013）
 - 既存の `extras: N files, Ws wall` はそのまま（N は source した件数）
 
 ### D-6: runner 内の処理順（順序の正本 / R-025。各規定の内容は D-1〜D-4 と併せて読み、D-6 に書かれていない規定を無効にしない / R-028）
 
+0. runner 冒頭（既存 :20 の `unset` 行の直後。`unset` には足さない）で `_PG_SEL_INCLUDE="${PG_EXTRAS_INCLUDE:-}"` / `_PG_SEL_EXCLUDE="${PG_EXTRAS_EXCLUDE:-}"` に退避し（runner は `set -eu`）、直後に `PG_EXTRAS_INCLUDE=` / `PG_EXTRAS_EXCLUDE=` と空代入（層 1。base テストの子 `bin/plangate` にも渡さない / R-038）。`_PG_SEL_GIVEN` = 退避値のどちらかが空文字でないとき 1（D-1 の「指定あり」/ R-034）
 1. base テスト（既存、変更なし）
 2. `_PG_RUN_BASE_FAIL=$fail`（既存 :247）の直後に `[base] pass=$pass fail=$fail` を stdout へ
-3. `_PG_SEL_INCLUDE="${PG_EXTRAS_INCLUDE:-}"` / `_PG_SEL_EXCLUDE="${PG_EXTRAS_EXCLUDE:-}"` に退避し（runner は `set -eu`）、直後に `PG_EXTRAS_INCLUDE=` / `PG_EXTRAS_EXCLUDE=` と空代入（層 1）。続けて **`set -f` の区間で**退避値を空白・タブ・改行で単語分割し、トークン列を作る（パス名展開させない。区間の終わりで `set +f` / R-027）。同じトークン列を空白 1 個で連結した表示文字列を 1 回だけ作る（R-029）
+3. `_PG_SEL_GIVEN=1` のとき、退避値を空白・タブ・改行で単語分割してトークン列を作る。分割は**サブシェル `$(set -f; ...)` の中で行い、親シェルの `-f` / `+f` 状態に触れない**（パス名展開させない / R-027。戻し漏れ・早期終了時の復帰を構造的に無くす / R-035）。同じトークン列から表示文字列を 1 回だけ作る: 空白 1 個で連結し、制御文字は `?` に置換する（照合には置換前のトークンを使う / R-029・R-037）。指定ありの側でトークンが 0 個なら `[FAIL] extras selection: empty value: INCLUDE`（または `EXCLUDE`）を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**（R-034）
 4. 候補集合を作る: 既存と同じ `"$EXTRAS_DIR"/ta-*.sh` の glob のうち `[ -f ]` を満たすものの basename。M = 候補集合の件数（R-031）
-5. 退避変数が非空なら未知名検査: トークンが候補集合に完全一致しなければ `[FAIL] extras selection: unknown name: <token>` を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**（R-028）。glob 文字を含むトークンは候補集合に一致しないので未知名になる
-6. 候補集合から**選択済みリストを 1 回だけ作る**（INCLUDE で絞り、EXCLUDE を引く。フィルタの唯一の実装）。退避変数が非空なら `[extras] selection: include=<表示文字列> exclude=<表示文字列> → N of M files`（N = リスト件数）を 1 行で出す
+5. `_PG_SEL_GIVEN=1` なら未知名検査: トークンが候補集合のどれとも `[ "$t" = "$c" ]` で一致しなければ `[FAIL] extras selection: unknown name: <表示用トークン>` を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**（R-028）。比較は `[ "$t" = "$c" ]` の文字列比較に限り、`case` パターン・`[[ ]]`・`grep` 正規表現は使わない（glob / 正規表現として一致させない / R-036）。glob 文字を含むトークンは一致しないので未知名になる
+6. 候補集合から**選択済みリストを 1 回だけ作る**（INCLUDE で絞り、EXCLUDE を引く。比較方法は手順 5 と同じ。フィルタの唯一の実装）。`_PG_SEL_GIVEN=1` なら `[extras] selection: include=<表示文字列> exclude=<表示文字列> → N of M files`（N = リスト件数）を 1 行で出す。値は常に `printf '%s'` の引数で渡し、書式文字列に埋め込まない（R-037）
 7. extras ループ: 既存の `for extra in "$EXTRAS_DIR"/ta-*.sh` 行は残し（TC-28）、`[ -f ]` の直後・進行マーカー・watchdog 状態更新・計時より前で「選択済みリストに無ければ `continue`」とする（リスト参照のみで、フィルタ条件を再計算しない）
-8. `fi`（既存 :329）の後: 退避変数が非空・未知名 0 件・`_PG_RUN_COUNT` = 0 なら `[FAIL] extras selection: no extras selected` を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**
-9. Summary ブロック内（見出しの後）に手順 6 と同じ selection 行と `selection failures: $_PG_SEL_FAIL`（退避変数が非空のときのみ）
+8. `fi`（既存 :329）の後: `_PG_SEL_GIVEN=1`・手順 3 と 5 の FAIL が 0 件・`_PG_RUN_COUNT` = 0 なら `[FAIL] extras selection: no extras selected` を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**（同じ原因の二重計上を避ける / R-018）
+9. Summary ブロック内（見出しの後）に手順 6 と同じ表示文字列による selection 行と `selection failures: $_PG_SEL_FAIL`（`_PG_SEL_GIVEN=1` のときのみ）。表示文字列はインラインコードで囲み、Markdown・HTML として解釈させない（R-037）
 
 ### D-4: 子プロセスへの漏れ止め（R-001 / R-007 反映）
 
 CI の step `env:` で渡した値は runner の子すべてに継承される。runner を起動する子は ta-61 の nested 呼び出し（:1214 TC-14 / :1224 TC-15）だけでなく、**sandbox に runner を複製して起動する extras（ta-72、新規 ta-121）**がある。ta-61 の per-file standalone ループ経由でもこれらは起動される。漏れると sandbox 側で未知名 / 0 件 FAIL になる。
 
-- 層 1（主）: runner は選択 env を内部変数に読み取った**直後に** `PG_EXTRAS_INCLUDE=` / `PG_EXTRAS_EXCLUDE=` と空代入する。子には空が渡り D-1 で未指定扱いになる。`unset` は使わない（Global Constraints）
+- 層 1（主）: runner は冒頭（D-6 手順 0、base テストより前）で選択 env を内部変数に読み取った**直後に** `PG_EXTRAS_INCLUDE=` / `PG_EXTRAS_EXCLUDE=` と空代入する。子には空が渡り D-1 で未指定扱いになる。`unset` は使わない（Global Constraints）
 - 層 2: ta-61 の子起動 4 箇所（nested :1214 / :1224、per-file worker :438 / :445）に `PG_EXTRAS_INCLUDE= PG_EXTRAS_EXCLUDE=` を前置（ta-61 を standalone で直接起動したときは runner を経ないため層 1 が効かず、per-file 子の ta-72 の sandbox に漏れる / R-014）。`env $(...) ... sh` 形の箇所は `env` の引数側に置く
 - 層 3: ta-121 の sandbox 起動は全 TC で両 env と `GITHUB_STEP_SUMMARY` を明示指定する（R-010）
 - 検査: TC-09 で `tests/extras/` 内の runner 起動箇所を全数列挙し、層 1 の空代入が runner にあることと層 2 の前置を静的に確認する
