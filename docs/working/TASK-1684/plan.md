@@ -66,15 +66,27 @@ created_by: AI（C-3 前 draft）
 - 選択の結果 source 件数が 0 → `[FAIL]` を 1 件計上（「0 件 source・0 failed」で緑になる素通りを防ぐ）
 - いずれも `fail` カウンタ経由で最終 `exit 1` に至る（既存の終了経路を使う）
 - 未知名が 1 件以上あるときはゼロ件 FAIL を出さない（同じ原因の二重計上を避ける / R-018）
-- 置き場所: 未知名検査は `_PG_RUN_BASE_FAIL=$fail`（:247）の**後**・ループの前。ゼロ件判定はループ後に `_PG_RUN_COUNT` で行い、フィルタのロジックを事前計算で二重に持たない。選択由来の FAIL 件数は `_PG_SEL_FAIL` として別に数える（base failures / failing extras のどちらにも混ぜない / R-019）
+- 判定条件の参照先: D-2 / D-3 の「選択 env が設定／非空」はすべて、層 1 で空代入する**前に退避した内部変数**（`_PG_SEL_INCLUDE` / `_PG_SEL_EXCLUDE`）で判定する。空代入後の env を参照しない（R-023）
+- 置き場所: 未知名検査は `_PG_RUN_BASE_FAIL=$fail`（:247）の**後**・ループの前。ゼロ件判定は `if [ -d "$EXTRAS_DIR" ]` ブロックの `fi`（:329）の後・`Results:` 出力の前に `_PG_RUN_COUNT` で行い（extras ディレクトリが無い場合も判定を通す / R-024）。フィルタ条件の実装は D-6 の「選択済みリスト」1 本だけにし、ループ内で再計算しない（R-025）。選択由来の FAIL 件数は `_PG_SEL_FAIL` として別に数える（base failures / failing extras のどちらにも混ぜない / R-019）
 
 ### D-3: 可視化
 
-- 選択 env が設定されているとき、extras ループ前に `[extras] selection: include=<...> exclude=<...> → N of M files` を出す
+- 退避変数のどちらかが**非空**のとき（R-026）、extras ループ前に `[extras] selection: include=<...> exclude=<...> → N of M files` を出す。N はループ前に 1 回だけ作る「選択済みリスト」の件数（下の D-6 / R-025）
 - 選択 env が**非空のときだけ**、既存の Summary ブロック内（`### plangate test suite` 見出しの後）に selection 行と `selection failures: N` を書く。fail 時も書く（shard の取り違えや typo を CI 画面で判別できるように / R-019・R-021）。sandbox runner には層 1 で空が渡るため書かれない（R-012）
-- extras ループの前に `[base] pass=N fail=M` を **stdout のみ**に 1 行出す（Q-1 案 A の差引基準値 / R-009）。Summary には出さない（ta-72 の sandbox が base 全滅の偽行を実 Summary に混ぜるため / R-012）。既存行の書式は変えない（R-004）
+- `[base] pass=N fail=M` を **stdout のみ**に 1 行出す。値は `_PG_RUN_BASE_FAIL` 取得（:247）の直後・未知名検査より前の `pass` / `fail`（選択由来 FAIL を base に混ぜない / R-022）（Q-1 案 A の差引基準値 / R-009）。Summary には出さない（ta-72 の sandbox が base 全滅の偽行を実 Summary に混ぜるため / R-012）。既存行の書式は変えない（R-004）
 - 選択由来の FAIL は固定文言 `[FAIL] extras selection: unknown name: <name>` / `[FAIL] extras selection: no extras selected` で出す（R-013）
 - 既存の `extras: N files, Ws wall` はそのまま（N は source した件数）
+
+### D-6: runner 内の処理順（D-2〜D-4 の正本。節同士が食い違ったらこちらが優先 / R-025）
+
+1. base テスト（既存、変更なし）
+2. `_PG_RUN_BASE_FAIL=$fail`（既存 :247）の直後に `[base] pass=$pass fail=$fail` を stdout へ
+3. `_PG_SEL_INCLUDE` / `_PG_SEL_EXCLUDE` に env を退避し、直後に `PG_EXTRAS_INCLUDE=` / `PG_EXTRAS_EXCLUDE=` と空代入（層 1）
+4. 退避変数が非空なら、未知名検査（`[FAIL] extras selection: unknown name: <name>`、`_PG_SEL_FAIL` に加算）
+5. `"$EXTRAS_DIR"/ta-*.sh` の glob から**選択済みリストを 1 回だけ作る**（フィルタの唯一の実装）。退避変数が非空なら selection 行（N = リスト件数）を出す
+6. extras ループ: 既存の `for extra in "$EXTRAS_DIR"/ta-*.sh` 行は残し（TC-28）、ループ内で「選択済みリストに無ければ `continue`」とする（リスト参照のみで、フィルタ条件を再計算しない）
+7. `fi`（既存 :329）の後: 退避変数が非空・未知名 0 件・`_PG_RUN_COUNT` = 0 なら `[FAIL] extras selection: no extras selected`
+8. Summary ブロック内（見出しの後）に selection 行と `selection failures: $_PG_SEL_FAIL`（退避変数が非空のときのみ）
 
 ### D-4: 子プロセスへの漏れ止め（R-001 / R-007 反映）
 

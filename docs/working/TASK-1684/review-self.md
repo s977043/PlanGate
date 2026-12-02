@@ -42,3 +42,17 @@
 
 - S-1: AC-3 の解釈（Q-1）。Human 判断待ち
 - S-2: ta-61 knob 併用ケース。C-2 R1 に送る
+
+## 簡易 C-1 再実行（C-2 R1〜R5 反映後 / 2026-12-02）
+
+| 項目 | 判定 | 根拠 |
+|---|---|---|
+| C1-PLAN-01 受入基準網羅性 | **WARN**（据え置き） | AC-3 の Q-1 は Human 判断待ち。AC-1 照合は 2 段化（TC-I1a/I1b） |
+| C1-PLAN-02 Unknowns | PASS | U-1 は close、Q-1 / U-2 残 |
+| C1-PLAN-03 スコープ | PASS | ta-61 の変更は 4 箇所の前置に拡大（理由: R-014）。HO パス編集なし |
+| C1-PLAN-04 テスト戦略 | PASS | 契約 TC-C1〜C6・回帰 TC-R3・変異 7 種を追加 |
+| C1-PLAN-07 動作検証自動化 | PASS | |
+| 節間整合 | PASS | 処理順を D-6 に集約し、D-2 / D-3 の記述を D-6 に合わせた |
+| TestCases Edge case（前回 WARN S-2） | PASS | ta-61 knob 併用は TC-09 の静的検査と D-4 層 2 で扱う（shard は ta-61 knob を設定しない） |
+
+**判定: WARN**（FAIL 0。WARN は Q-1 の Human 判断待ち 1 件のみ）
