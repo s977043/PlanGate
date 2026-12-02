@@ -72,21 +72,22 @@ created_by: AI（C-3 前 draft）
 ### D-3: 可視化
 
 - 退避変数のどちらかが**非空**のとき（R-026）、extras ループ前に `[extras] selection: include=<...> exclude=<...> → N of M files` を出す。N はループ前に 1 回だけ作る「選択済みリスト」の件数（下の D-6 / R-025）
-- 選択 env が**非空のときだけ**、既存の Summary ブロック内（`### plangate test suite` 見出しの後）に selection 行と `selection failures: N` を書く。fail 時も書く（shard の取り違えや typo を CI 画面で判別できるように / R-019・R-021）。sandbox runner には層 1 で空が渡るため書かれない（R-012）
+- 退避変数（D-6 手順 3）のどちらかが**非空のときだけ**、既存の Summary ブロック内（`### plangate test suite` 見出しの後）に selection 行と `selection failures: N` を書く。fail 時も書く（shard の取り違えや typo を CI 画面で判別できるように / R-019・R-021）。sandbox runner には層 1 で空が渡るため書かれない（R-012）
 - `[base] pass=N fail=M` を **stdout のみ**に 1 行出す。値は `_PG_RUN_BASE_FAIL` 取得（:247）の直後・未知名検査より前の `pass` / `fail`（選択由来 FAIL を base に混ぜない / R-022）（Q-1 案 A の差引基準値 / R-009）。Summary には出さない（ta-72 の sandbox が base 全滅の偽行を実 Summary に混ぜるため / R-012）。既存行の書式は変えない（R-004）
 - 選択由来の FAIL は固定文言 `[FAIL] extras selection: unknown name: <name>` / `[FAIL] extras selection: no extras selected` で出す（R-013）
 - 既存の `extras: N files, Ws wall` はそのまま（N は source した件数）
 
-### D-6: runner 内の処理順（D-2〜D-4 の正本。節同士が食い違ったらこちらが優先 / R-025）
+### D-6: runner 内の処理順（順序の正本 / R-025。各規定の内容は D-1〜D-4 と併せて読み、D-6 に書かれていない規定を無効にしない / R-028）
 
 1. base テスト（既存、変更なし）
 2. `_PG_RUN_BASE_FAIL=$fail`（既存 :247）の直後に `[base] pass=$pass fail=$fail` を stdout へ
-3. `_PG_SEL_INCLUDE` / `_PG_SEL_EXCLUDE` に env を退避し、直後に `PG_EXTRAS_INCLUDE=` / `PG_EXTRAS_EXCLUDE=` と空代入（層 1）
-4. 退避変数が非空なら、未知名検査（`[FAIL] extras selection: unknown name: <name>`、`_PG_SEL_FAIL` に加算）
-5. `"$EXTRAS_DIR"/ta-*.sh` の glob から**選択済みリストを 1 回だけ作る**（フィルタの唯一の実装）。退避変数が非空なら selection 行（N = リスト件数）を出す
-6. extras ループ: 既存の `for extra in "$EXTRAS_DIR"/ta-*.sh` 行は残し（TC-28）、ループ内で「選択済みリストに無ければ `continue`」とする（リスト参照のみで、フィルタ条件を再計算しない）
-7. `fi`（既存 :329）の後: 退避変数が非空・未知名 0 件・`_PG_RUN_COUNT` = 0 なら `[FAIL] extras selection: no extras selected`
-8. Summary ブロック内（見出しの後）に selection 行と `selection failures: $_PG_SEL_FAIL`（退避変数が非空のときのみ）
+3. `_PG_SEL_INCLUDE="${PG_EXTRAS_INCLUDE:-}"` / `_PG_SEL_EXCLUDE="${PG_EXTRAS_EXCLUDE:-}"` に退避し（runner は `set -eu`）、直後に `PG_EXTRAS_INCLUDE=` / `PG_EXTRAS_EXCLUDE=` と空代入（層 1）。続けて **`set -f` の区間で**退避値を空白・タブ・改行で単語分割し、トークン列を作る（パス名展開させない。区間の終わりで `set +f` / R-027）。同じトークン列を空白 1 個で連結した表示文字列を 1 回だけ作る（R-029）
+4. 候補集合を作る: 既存と同じ `"$EXTRAS_DIR"/ta-*.sh` の glob のうち `[ -f ]` を満たすものの basename。M = 候補集合の件数（R-031）
+5. 退避変数が非空なら未知名検査: トークンが候補集合に完全一致しなければ `[FAIL] extras selection: unknown name: <token>` を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**（R-028）。glob 文字を含むトークンは候補集合に一致しないので未知名になる
+6. 候補集合から**選択済みリストを 1 回だけ作る**（INCLUDE で絞り、EXCLUDE を引く。フィルタの唯一の実装）。退避変数が非空なら `[extras] selection: include=<表示文字列> exclude=<表示文字列> → N of M files`（N = リスト件数）を 1 行で出す
+7. extras ループ: 既存の `for extra in "$EXTRAS_DIR"/ta-*.sh` 行は残し（TC-28）、`[ -f ]` の直後・進行マーカー・watchdog 状態更新・計時より前で「選択済みリストに無ければ `continue`」とする（リスト参照のみで、フィルタ条件を再計算しない）
+8. `fi`（既存 :329）の後: 退避変数が非空・未知名 0 件・`_PG_RUN_COUNT` = 0 なら `[FAIL] extras selection: no extras selected` を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**
+9. Summary ブロック内（見出しの後）に手順 6 と同じ selection 行と `selection failures: $_PG_SEL_FAIL`（退避変数が非空のときのみ）
 
 ### D-4: 子プロセスへの漏れ止め（R-001 / R-007 反映）
 
@@ -164,9 +165,9 @@ jobs:
 
 ## Approach Overview
 
-1. runner に D-1〜D-3 を足す（ループ内フィルタ + ループ前の未知名・ゼロ件検査）
+1. runner に D-6 の処理順で D-1〜D-4 層 1 を実装する（未知名検査はループ前、ゼロ件判定は `fi` の後）
 2. ta-121 を TDD で先に書き、変更前 runner で FAIL することを確認してから runner を変える
-3. ta-61 の nested 呼び出し 2 箇所に D-4 を入れる
+3. ta-61 の子起動 4 箇所に D-4 層 2 を入れる
 4. README に env と規約上の制約を書く
 5. matrix 差分案を evidence に置く
 6. 全件・shard 1・shard 2 をローカルで実測し、AC-1 / AC-3 を照合する
@@ -177,8 +178,8 @@ jobs:
 |---|---|---|---|---|---|
 | S-0 | 変更前ベースライン採取: TC-I1a と同じ複製手順の作業ツリーで `sh tests/run-tests.sh` 全件の `Results:` 行・base pass・extras 件数・ta-61 所要（R-016） | `evidence/test-runs/baseline.log` | agent | 低 | 🚩 Results 行を記録 |
 | S-1 | ta-121 作成（TC-01〜TC-10 / TC-E1〜E3）。変更前 runner で FAIL を確認 | `tests/extras/ta-121-extras-selection.sh` | agent | 中 | 🚩 RED 確認 |
-| S-2 | runner 改修（D-1〜D-3、Q-1 の決定を反映） | `tests/run-tests.sh` | agent | 高 | 🚩 ta-121 GREEN・TC-28 PASS |
-| S-3 | ta-61 の nested 呼び出しに D-4 層 2 | `tests/extras/ta-61-extra-contract.sh` | agent | 中 | 🚩 ta-61 standalone PASS |
+| S-2 | runner 改修（D-6 の処理順で D-1〜D-4 層 1、Q-1 の決定を反映） | `tests/run-tests.sh` | agent | 高 | 🚩 ta-121 GREEN・TC-28 PASS |
+| S-3 | ta-61 の子起動 4 箇所（:438 / :445 / :1214 / :1224）に D-4 層 2 | `tests/extras/ta-61-extra-contract.sh` | agent | 中 | 🚩 ta-61 standalone PASS |
 | S-4 | README 追記 | `tests/extras/README.md` | agent | 低 | — |
 | S-5 | matrix 差分案 | `evidence/test-yml-matrix.patch` | agent | 低 | 🚩 `git apply --check` が通る |
 | S-6 | 全件・2 shard の実測と照合（AC-1 / AC-3） | `evidence/test-runs/{full,shard-main,shard-ta61}.log` | agent | 中 | 🚩 件数一致 |

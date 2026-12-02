@@ -56,3 +56,16 @@
 | TestCases Edge case（前回 WARN S-2） | PASS | ta-61 knob 併用は TC-09 の静的検査と D-4 層 2 で扱う（shard は ta-61 knob を設定しない） |
 
 **判定: WARN**（FAIL 0。WARN は Q-1 の Human 判断待ち 1 件のみ）
+
+## 簡易 C-1 再実行（C-2 R6 反映後 / 2026-12-02）
+
+| 項目 | 判定 | 根拠 |
+|---|---|---|
+| C1-PLAN-01 受入基準網羅性 | **WARN**（据え置き） | Q-1（AC-3 の数え方）は Human 未決定のまま残している |
+| C1-PLAN-03 スコープ | PASS | 変更予定ファイルに増減なし。HO パス編集なし |
+| C1-PLAN-04 テスト戦略 | PASS | TC-E4〜E6 と変異 3 種を追加（展開・表示・候補集合） |
+| C1-PLAN-05 Work Breakdown | PASS | Approach / S-2 / S-3 / T-05 を D-6 と D-4 層 2（4 箇所）に揃えた |
+| 節間整合 | PASS | D-6 は「順序の正本」に限定。`fail` 加算を D-6 手順 5・8 に明記し D-2 と一致。D-3 の条件を退避変数に統一 |
+| C1-PLAN-08/09 Stop / Replan | PASS | 変更なし |
+
+**判定: WARN**（FAIL 0。WARN は Q-1 の Human 判断待ち 1 件のみ）

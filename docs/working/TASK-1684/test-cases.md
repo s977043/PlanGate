@@ -45,7 +45,10 @@
 ## Edge Cases
 
 - TC-E2: INCLUDE にパス付き（`tests/extras/ta-901-a.sh`）→ 未知名として FAIL（basename のみ受理）
-- TC-E3: 改行区切りの値 → 空白区切りと同じ扱い（`for` の単語分割）
+- TC-E3: 改行区切りの有効な 2 名（`ta-901-a.sh` と `ta-902-b.sh`）→ 空白区切りと同じ選択結果。stdout と Summary の selection 行がそれぞれ 1 行で、`2 of 3` を含む（R-029）
+- TC-E4: cwd を sandbox の `extras/` にして `PG_EXTRAS_INCLUDE='ta-90*'` → `unknown name: ta-90*` の固定文言行が 1 行、ダミー extras は source されない（パス名展開しない / R-027）
+- TC-E5: cwd を sandbox の `extras/` にして `PG_EXTRAS_EXCLUDE='ta-*.sh'` → 未知名 FAIL 1 行、全件が除外されない（R-027）
+- TC-E6: sandbox の `extras/` に `ta-904-dir.sh` という名前のディレクトリを置き `PG_EXTRAS_INCLUDE=ta-904-dir.sh` → 未知名 FAIL 1 行、`no extras selected` は出ない（候補集合は `[ -f ]` を満たすもののみ / R-031・R-018）
 
 ## ta-121 自身の extras 契約（R-003 / ta-61・ta-26 の既存検査）
 
@@ -70,7 +73,10 @@
 | runner の空代入を除去 | TC-09 / TC-11 |
 | 未知名とゼロ件の重なりで両方計上 | TC-05 / TC-07（fail +2 になる） |
 | 選択由来 FAIL の Summary 出力を除去 | TC-10 |
+| 選択由来 FAIL で `fail` を増やさない（`_PG_SEL_FAIL` のみ加算） | TC-05 / TC-06（`Results:` の fail 差分が 0 になる） |
+| `set -f` を外す | TC-E4 / TC-E5 |
+| 表示文字列を退避値そのままにする | TC-E3 |
 
 ## 自動化可否
 
-TC-01〜TC-11 / TC-E2〜E3 は ta-121 で自動化。TC-C1〜C6 は既存の ta-61 / ta-26 が検査。TC-I1a〜I3 / TC-R1〜R3 は exec の実測（ログを evidence に保存）。TC-H1 は Human 適用後。
+TC-01〜TC-11 / TC-E2〜E6 は ta-121 で自動化。TC-C1〜C6 は既存の ta-61 / ta-26 が検査。TC-I1a〜I3 / TC-R1〜R3 は exec の実測（ログを evidence に保存）。TC-H1 は Human 適用後。

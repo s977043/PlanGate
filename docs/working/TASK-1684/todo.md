@@ -13,16 +13,16 @@ high-risk（plan.md「Mode判定」）。実装タスクは `rollback:` 必須�
 
 ### 2. 実装
 
-- [ ] T-03 `tests/extras/ta-121-extras-selection.sh` を作成（TC-01〜TC-11 / TC-E2〜E3、契約 TC-C1〜C6 を満たす形）、変更前 runner で RED を確認 — owner: agent / depends_on: T-02 / 🚩 RED / rollback: `git rm tests/extras/ta-121-extras-selection.sh`
+- [ ] T-03 `tests/extras/ta-121-extras-selection.sh` を作成（TC-01〜TC-11 / TC-E2〜E6、契約 TC-C1〜C6 を満たす形）、変更前 runner で RED を確認 — owner: agent / depends_on: T-02 / 🚩 RED / rollback: `git rm tests/extras/ta-121-extras-selection.sh`
 - [ ] T-04 sandbox 構成が ta-72 パターン（plan U-1 closed）と一致することを確認し decision-log に記録 — owner: agent / depends_on: T-03 / rollback: 不要
-- [ ] T-05 `tests/run-tests.sh` に D-1〜D-3 と D-4 層 1（読み取り直後の空代入、`unset` は書かない）を実装（Q-1 の決定に応じ `[base]` 行 or base スキップ env） — owner: agent / depends_on: T-03 / 🚩 ta-121 GREEN / rollback: `git checkout origin/main -- tests/run-tests.sh`
+- [ ] T-05 `tests/run-tests.sh` に D-6 の処理順（手順 1〜9）で D-1〜D-3 と D-4 層 1（読み取り直後の空代入、`unset` は書かない）を実装（Q-1 の決定に応じ `[base]` 行 or base スキップ env） — owner: agent / depends_on: T-03 / 🚩 ta-121 GREEN / rollback: `git checkout origin/main -- tests/run-tests.sh`
 - [ ] T-06 `ta-61` の子起動 4 箇所（:438 / :445 / :1214 / :1224）に `PG_EXTRAS_INCLUDE= PG_EXTRAS_EXCLUDE=` を前置（D-4 層 2） — owner: agent / depends_on: T-05 / 🚩 / rollback: `git checkout origin/main -- tests/extras/ta-61-extra-contract.sh`
 - [ ] T-07 `tests/extras/README.md` に env と規約上の制約（unset 集合に足さない・glob 行固定）を追記し、diff が純追加か確認 — owner: agent / depends_on: T-05 / rollback: `git checkout origin/main -- tests/extras/README.md`
 - [ ] T-08 `evidence/test-yml-matrix.patch` を作成し、作業ツリーを汚さずに `git apply --check` で検証 — owner: agent / depends_on: T-05 / 🚩 / rollback: `git rm` 当該 patch
 
 ### 3. 検証
 
-- [ ] T-09 ta-121 の変異注入（フィルタ無効化 / ゼロ件検査除去 / 完全一致→前方一致）を scratchpad の複製で行い、各変異で FAIL を確認 — owner: agent / depends_on: T-05 / rollback: 不要（複製上）
+- [ ] T-09 ta-121 の変異注入（test-cases.md「変異注入」表の全行）を scratchpad の複製で行い、各変異で FAIL を確認 — owner: agent / depends_on: T-05 / rollback: 不要（複製上）
 - [ ] T-10 `ta-61`・`ta-26`・`ta-72` を standalone で実行（TC-R1〜R3） — owner: agent / depends_on: T-06 / 🚩 / rollback: 不要
 - [ ] T-11 TC-I1a（ta-121 なし複製で S-0 と完全一致）・TC-I1b（全件の増分内訳）・TC-I2（shard env を設定したシェルで 2 shard、`[base]` 一致）を実行し `evidence/test-runs/` に保存 — owner: agent / depends_on: T-10 / 🚩 / rollback: 不要
 - [ ] T-12 Replan Triggers の機械値（ta-121 ≤ 30 秒・ta-61 shard wall ≤ S-0 の ta-61 所要 + 60 秒・全件 wall ≤ S-0 + 60 秒）を照合 — owner: agent / depends_on: T-11 / rollback: 不要
