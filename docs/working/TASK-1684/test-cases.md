@@ -24,10 +24,10 @@
 | TC-05 | `PG_EXTRAS_INCLUDE=ta-999-nope.sh` | `[FAIL] extras selection: unknown name: ta-999-nope.sh` がちょうど 1 行、`Results:` の fail が env 未指定時（TC-01）より +1（sandbox の base は常に FAIL するため rc は判定に使わない / R-013） |
 | TC-06 | `PG_EXTRAS_EXCLUDE="ta-901-a.sh ta-902-b.sh ta-903-c.sh"` | `[FAIL] extras selection: no extras selected` がちょうど 1 行、fail が TC-01 より +1 |
 | TC-07 | `PG_EXTRAS_INCLUDE=ta-90`（前方一致を狙う） | `unknown name: ta-90` の固定文言行が 1 行（完全一致のみ） |
-| TC-08 | (a) `PG_EXTRAS_INCLUDE=""` / `PG_EXTRAS_EXCLUDE=""` (b) `PG_EXTRAS_EXCLUDE=' '` (c) `PG_EXTRAS_INCLUDE="$(printf '\t\n')"` | (a) TC-01 と同じ（空文字は未指定、selection 行なし）(b)(c) `[FAIL] extras selection: empty value: EXCLUDE`（(c) は `INCLUDE`）がちょうど 1 行、fail が TC-01 より +1、`no extras selected` は出ない（R-034） |
+| TC-08 | (a) `PG_EXTRAS_INCLUDE=""` / `PG_EXTRAS_EXCLUDE=""` (b) `PG_EXTRAS_EXCLUDE=' '` (c) INCLUDE にタブ 1 文字だけ（`$(printf '\t')`）(d) INCLUDE に改行 1 文字だけ（コマンド置換は末尾の改行を落とすため、クォートしたリテラルの改行で渡す / R-045）(e) INCLUDE に空白だけ | (a) TC-01 と同じ（空文字は未指定、selection 行なし）(b) `empty value: EXCLUDE` がちょうど 1 行、fail が TC-01 より +1、**3 本とも source**（EXCLUDE のトークン 0 個は何も引かない）、selection 行は `3 of 3` (c)(d)(e) `empty value: INCLUDE` がちょうど 1 行、fail が +1、**source 0 本**（INCLUDE のトークン 0 個は積が空）、selection 行は `0 of 3`、`no extras selected` は出ない、Summary に `selection failures: 1`（R-034 / R-039） |
 | TC-09 | 実 repo の静的検査: (1) runner に選択 env の空代入があり `unset PG_EXTRAS_` が 0 件 (2) ta-61 の子起動 4 箇所（runner を起動する nested 2 箇所 = `sh "$_T61_RUNNER"` を含む行、per-file worker 2 箇所 = `sh "$_w_f"` を含む行）に前置がある（`VAR= ... sh` 形と `env ... VAR= ... sh` 形の両方を受理。ただし前置の位置は「行頭から `_w_to` / `sh` より前」または「`env` と `sh` の間」に限り、`_w_to VAR= sh` のような壊れた位置は不受理 / R-020）。判定は `sh "$_T61_RUNNER"` / `sh "$_w_f"` を含む**非コメント行**の集合で行い、件数が 2 / 2 でなければ FAIL（集合の変化を検出 / R-015）。ta-72・ta-121 は層 1・層 3 で守るため対象外（ta-83 の heredoc 内 YAML は判定パターンに一致しない） | (1)(2) とも成立。列挙件数をログに出す |
 | TC-11 | sandbox runner の子として、env を出力するダミー extras を置き、INCLUDE を指定して起動 | ダミーが見た `PG_EXTRAS_INCLUDE` が空（層 1 の空代入が子に効く）。sandbox の `bin/plangate` スタブにも env を記録させ、base テストの子が見た両 env も空（R-038） |
-| TC-10 | `GITHUB_STEP_SUMMARY` を sandbox のファイルに向け TC-02 を実行 | summary の `### plangate test suite` 見出しの後に selection 行が 1 行出る。TC-05 の入力でも selection 行と `selection failures: 1` が出る（R-019 / R-021） |
+| TC-10 | `GITHUB_STEP_SUMMARY` を sandbox のファイルに向け TC-02 を実行 | summary の `### plangate test suite` 見出しの後に selection 行が 1 行と `selection failures: 0` が出る（手順 0 の初期化 / R-040）。TC-05 の入力でも selection 行と `selection failures: 1` が出る（R-019 / R-021） |
 
 ## 実測・回帰（exec 中に実行、evidence に保存）
 
@@ -46,12 +46,19 @@
 
 - TC-E2: INCLUDE にパス付き（`tests/extras/ta-901-a.sh`）→ 未知名として FAIL（basename のみ受理）
 - TC-E3: 改行区切りの有効な 2 名（`ta-901-a.sh` と `ta-902-b.sh`）→ 空白区切りと同じ選択結果。stdout と Summary の selection 行がそれぞれ 1 行で、`2 of 3` を含む（R-029）
-- TC-E4: cwd を sandbox の `extras/` にして `PG_EXTRAS_INCLUDE='ta-90*'` → `unknown name: ta-90*` の固定文言行が 1 行、ダミー extras は source されない（パス名展開しない / R-027）
+- TC-E4: cwd を sandbox の `extras/` にして `PG_EXTRAS_INCLUDE='ta-90*'` → `unknown name: ta-90*` の固定文言行が 1 行、ダミー extras は source されない（パス名展開しない / R-027）。同じ条件で `ta-90?-a.sh` と `ta-90[1]-a.sh` も未知名 1 行・source 0 本（`?` と `[` のパス名展開・パターン一致もしない / R-041）
 - TC-E5: cwd を sandbox の `extras/` にして `PG_EXTRAS_EXCLUDE='ta-*.sh'` → 未知名 FAIL 1 行、全件が除外されない（R-027）
 - TC-E6: sandbox の `extras/` に `ta-904-dir.sh` という名前のディレクトリを置き `PG_EXTRAS_INCLUDE=ta-904-dir.sh` → 未知名 FAIL 1 行、`no extras selected` は出ない（候補集合は `[ -f ]` を満たすもののみ / R-031・R-018）
 - TC-E7: `PG_EXTRAS_INCLUDE=ta-901-a.sh` と `PG_EXTRAS_EXCLUDE=' '` → `empty value: EXCLUDE` の FAIL 1 行。INCLUDE 側は正常に `ta-901-a.sh` だけを source する（片側の入力エラーがもう片側の選択を壊さない / R-034）
 - TC-E8: 通常の `sh` 起動で INCLUDE を指定したとき、分割の後も手順 4 と extras ループの glob が展開され、指定した 1 本が source される（分割をサブシェルに閉じ、親シェルの `-f` 状態が変わらないことの回帰 / R-035）。`sh -f` 起動は Out of Scope のため検査しない
-- TC-E9: `PG_EXTRAS_INCLUDE="$(printf 'ta-901-a.sh\r')"`、`PG_EXTRAS_INCLUDE='ta-%s\x'`、`PG_EXTRAS_INCLUDE='<b>ta-9</b>'` → それぞれ未知名 FAIL 1 行。stdout の未知名行と selection 行で `\r` は `?` に置換され、`%s` `\x` は文字どおり出る。Summary では表示文字列がインラインコードで囲まれる（R-037）
+- TC-E9: `PG_EXTRAS_INCLUDE="$(printf 'ta-901-a.sh\r')"`、`PG_EXTRAS_INCLUDE='ta-%s\x'`、`PG_EXTRAS_INCLUDE='<b>ta-9</b>'` → それぞれ未知名 FAIL 1 行。stdout の未知名行と selection 行で `\r` は `?` に置換され、`%s` `\x` は文字どおり出る。Summary では表示文字列がインラインコードで囲まれる（R-037）。さらに `` PG_EXTRAS_INCLUDE='a`<b>x</b>`' `` → 表示文字列ではバッククォートが `?` になり、Summary のコードスパンが途中で閉じない（R-042）
+- TC-E10: `PG_EXTRAS_INCLUDE='ta-901-a.sh  ta-902-b.sh'`（空白 2 個）と `' ta-901-a.sh ta-902-b.sh '`（先頭・末尾の空白）→ どちらも 2 本 source、FAIL 0、表示は `ta-901-a.sh ta-902-b.sh`
+- TC-E11: `PG_EXTRAS_INCLUDE='ta-901-a.sh ta-999-nope.sh'` → `ta-901-a.sh` だけ source、`unknown name: ta-999-nope.sh` が 1 行、fail +1、`no extras selected` は出ない
+- TC-E12: `PG_EXTRAS_INCLUDE='ta-901-a.sh ta-901-a.sh'` → 1 本を 1 回 source、FAIL 0、`1 of 3`。`'ta-999-nope.sh ta-999-nope.sh'` → 未知名 1 行、fail +1（重複は 1 つにまとめる / R-043）
+- TC-E13: INCLUDE=`ta-901-a.sh ta-902-b.sh`、EXCLUDE=`ta-903-c.sh`（重なりなし）→ 2 本 source、FAIL 0
+- TC-E14: INCLUDE=`ta-901-a.sh ta-902-b.sh`、EXCLUDE=`ta-901-a.sh ta-902-b.sh`（EXCLUDE が全部消す）→ source 0 本、`no extras selected` が 1 行、fail +1
+- TC-E15: 環境変数を設定しない（`env -u PG_EXTRAS_INCLUDE -u PG_EXTRAS_EXCLUDE` で起動）→ TC-01 と同じ。`set -u` で中断しない（R-040）
+- TC-E16: runner 側の静的検査: 選択の処理で `fail` / `_PG_SEL_FAIL` に加算する行がパイプラインの `while` の中に無く、トークンを `for … in $` で再展開する行が無い（R-041）
 
 ## ta-121 自身の extras 契約（R-003 / ta-61・ta-26 の既存検査）
 
@@ -82,8 +89,14 @@
 | 「指定あり」をトークン数で判定する（空白のみを未指定扱いにする） | TC-08 (b)(c) / TC-E7 |
 | 比較を `case "$c" in $t)` のクォートなしパターンにする | TC-E4 / TC-E5 |
 | 値を `printf` の書式文字列に埋め込む | TC-E9 |
+| 親でトークンを `for t in $tokens` で再展開する | TC-E4（`?` / `[` 版）/ TC-E16 |
+| 加算をパイプラインの `while` の中で行う | TC-05 / TC-06（fail 差分が 0 になる）/ TC-E16 |
+| 状態変数の初期化を外す | TC-E15 / TC-10（`selection failures: 0`） |
+| INCLUDE のトークン 0 個を「全件」として扱う | TC-08 (c)(d)(e)（source 3 本になる） |
+| 重複トークンをまとめない | TC-E12（未知名 2 行になる） |
+| 表示文字列でバッククォートを置換しない | TC-E9 |
 | 退避・空代入を base テストの後に置く | TC-11（スタブが値を見る） |
 
 ## 自動化可否
 
-TC-01〜TC-11 / TC-E2〜E9 は ta-121 で自動化。TC-C1〜C6 は既存の ta-61 / ta-26 が検査。TC-I1a〜I3 / TC-R1〜R3 は exec の実測（ログを evidence に保存）。TC-H1 は Human 適用後。
+TC-01〜TC-11 / TC-E2〜E16 は ta-121 で自動化。TC-C1〜C6 は既存の ta-61 / ta-26 が検査。TC-I1a〜I3 / TC-R1〜R3 は exec の実測（ログを evidence に保存）。TC-H1 は Human 適用後。

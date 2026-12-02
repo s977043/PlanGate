@@ -83,16 +83,23 @@ created_by: AI（C-3 前 draft）
 
 ### D-6: runner 内の処理順（順序の正本 / R-025。各規定の内容は D-1〜D-4 と併せて読み、D-6 に書かれていない規定を無効にしない / R-028）
 
-0. runner 冒頭（既存 :20 の `unset` 行の直後。`unset` には足さない）で `_PG_SEL_INCLUDE="${PG_EXTRAS_INCLUDE:-}"` / `_PG_SEL_EXCLUDE="${PG_EXTRAS_EXCLUDE:-}"` に退避し（runner は `set -eu`）、直後に `PG_EXTRAS_INCLUDE=` / `PG_EXTRAS_EXCLUDE=` と空代入（層 1。base テストの子 `bin/plangate` にも渡さない / R-038）。`_PG_SEL_GIVEN` = 退避値のどちらかが空文字でないとき 1（D-1 の「指定あり」/ R-034）
+0. runner 冒頭（既存 :20 の `unset` 行の直後。`unset` には足さない）で `_PG_SEL_INCLUDE="${PG_EXTRAS_INCLUDE:-}"` / `_PG_SEL_EXCLUDE="${PG_EXTRAS_EXCLUDE:-}"` に退避し（runner は `set -eu`）、直後に `PG_EXTRAS_INCLUDE=` / `PG_EXTRAS_EXCLUDE=` と空代入（層 1。base テストの子 `bin/plangate` にも渡さない / R-038）。新設の状態変数は**すべてここで無条件に初期化**する: `_PG_SEL_GIVEN=0` / `_PG_SEL_FAIL=0` / `_PG_SEL_LIST=` / `_PG_SEL_DISP_IN=` / `_PG_SEL_DISP_EX=`（`set -u` 下で、代入されない分岐の変数を後から参照して中断しないように / R-040）。続けて退避値のどちらかが空文字でなければ `_PG_SEL_GIVEN=1`（D-1 の「指定あり」/ R-034）
 1. base テスト（既存、変更なし）
 2. `_PG_RUN_BASE_FAIL=$fail`（既存 :247）の直後に `[base] pass=$pass fail=$fail` を stdout へ
-3. `_PG_SEL_GIVEN=1` のとき、退避値を空白・タブ・改行で単語分割してトークン列を作る。分割は**サブシェル `$(set -f; ...)` の中で行い、親シェルの `-f` / `+f` 状態に触れない**（パス名展開させない / R-027。戻し漏れ・早期終了時の復帰を構造的に無くす / R-035）。同じトークン列から表示文字列を 1 回だけ作る: 空白 1 個で連結し、制御文字は `?` に置換する（照合には置換前のトークンを使う / R-029・R-037）。指定ありの側でトークンが 0 個なら `[FAIL] extras selection: empty value: INCLUDE`（または `EXCLUDE`）を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**（R-034）
-4. 候補集合を作る: 既存と同じ `"$EXTRAS_DIR"/ta-*.sh` の glob のうち `[ -f ]` を満たすものの basename。M = 候補集合の件数（R-031）
-5. `_PG_SEL_GIVEN=1` なら未知名検査: トークンが候補集合のどれとも `[ "$t" = "$c" ]` で一致しなければ `[FAIL] extras selection: unknown name: <表示用トークン>` を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**（R-028）。比較は `[ "$t" = "$c" ]` の文字列比較に限り、`case` パターン・`[[ ]]`・`grep` 正規表現は使わない（glob / 正規表現として一致させない / R-036）。glob 文字を含むトークンは一致しないので未知名になる
-6. 候補集合から**選択済みリストを 1 回だけ作る**（INCLUDE で絞り、EXCLUDE を引く。比較方法は手順 5 と同じ。フィルタの唯一の実装）。`_PG_SEL_GIVEN=1` なら `[extras] selection: include=<表示文字列> exclude=<表示文字列> → N of M files`（N = リスト件数）を 1 行で出す。値は常に `printf '%s'` の引数で渡し、書式文字列に埋め込まない（R-037）
-7. extras ループ: 既存の `for extra in "$EXTRAS_DIR"/ta-*.sh` 行は残し（TC-28）、`[ -f ]` の直後・進行マーカー・watchdog 状態更新・計時より前で「選択済みリストに無ければ `continue`」とする（リスト参照のみで、フィルタ条件を再計算しない）
+3〜6 は `_PG_SEL_GIVEN=1` のときだけ行い、**1 つのサブシェル `$(set -f; ...)` の中で分割・照合・選択済みリスト作成まで完結させる**（R-041）。親シェルの `-f` / `+f` 状態には触れない（R-027 / R-035）。サブシェルが親に返すのは、改行区切りの**固定形式の行**だけとする: `F <件数>`（選択由来 FAIL の件数）/ `M <表示行>`（出力する FAIL 行・selection 行）/ `S <basename>`（選択済みリストの要素）/ `D <INCLUDE 表示文字列>` `E <EXCLUDE 表示文字列>`。親はこれを `while IFS= read -r` で読み、ループはヒアドキュメント `<<EOF` で与える（パイプラインの `while` は使わない。dash ではパイプラインの右側がサブシェルになり、加算が親に戻らないため）。親で `for t in $tokens` のようにトークンを再展開しない（パス名展開が再発するため）。`fail` と `_PG_SEL_FAIL` への加算は、親が `F` 行の件数で 1 回行う
+
+3. 退避値を空白・タブ・改行で単語分割してトークン列を作る。**重複したトークンは 1 つにまとめる**（未知名の行数・件数も 1 回 / R-043）。表示文字列を側ごとに 1 回だけ作る: 空白 1 個で連結し、制御文字と `` ` `` は `?` に置換する（照合には置換前のトークンを使う / R-029・R-037・R-042）。指定ありの側でトークンが 0 個なら `M [FAIL] extras selection: empty value: INCLUDE`（または `EXCLUDE`）を返し、件数に +1（R-034）
+4. 候補集合を作る: 既存と同じ `"$EXTRAS_DIR"/ta-*.sh` の glob のうち `[ -f ]` を満たすものの basename。M = 候補集合の件数（R-031）。サブシェル内では `set -f` のため、glob の展開はサブシェルに入る前に親で行い、候補集合を引数としてサブシェルに渡す（`set -f` 下でも展開済みの値は変わらない）
+5. 未知名検査: トークンが候補集合のどれとも `[ "$t" = "$c" ]` で一致しなければ `M [FAIL] extras selection: unknown name: <表示用トークン>` を返し、件数に +1（R-028）。比較は `[ "$t" = "$c" ]` の文字列比較に限り、`case` パターン・`[[ ]]`・`grep` 正規表現は使わない（R-036）。glob 文字を含むトークンは一致しないので未知名になる
+6. 候補集合から**選択済みリストを 1 回だけ作る**（フィルタの唯一の実装。比較方法は手順 5 と同じ）。側ごとの扱いを固定する（R-039）:
+   - INCLUDE が指定あり: 候補集合とトークン集合の積を取る。トークンが 0 個なら積は空（0 件）
+   - INCLUDE が指定なし: 候補集合全体
+   - EXCLUDE が指定あり: 上の結果からトークン集合を引く。トークンが 0 個なら何も引かない
+   
+   `M [extras] selection: include=<表示文字列> exclude=<表示文字列> → N of M files`（N = リスト件数）を返す。親は返された表示行を常に `printf '%s\n'` の引数で出し、書式文字列に埋め込まない（R-037）
+7. extras ループ: 既存の `for extra in "$EXTRAS_DIR"/ta-*.sh` 行は残し（TC-28）、`[ -f ]` の直後・進行マーカー・watchdog 状態更新・計時より前で「選択済みリストに無ければ `continue`」とする。`_PG_SEL_GIVEN=0` のときは判定自体を行わない。リストとの照合は `_PG_SEL_LIST` をヒアドキュメントで `while IFS= read -r` に与え、`[ "$name" = "$e" ]` の完全一致に限る（`case "$list" in *"$name"*` のような部分一致は使わない / R-044）。フィルタ条件は再計算しない
 8. `fi`（既存 :329）の後: `_PG_SEL_GIVEN=1`・手順 3 と 5 の FAIL が 0 件・`_PG_RUN_COUNT` = 0 なら `[FAIL] extras selection: no extras selected` を出し、**`fail` と `_PG_SEL_FAIL` の両方を +1**（同じ原因の二重計上を避ける / R-018）
-9. Summary ブロック内（見出しの後）に手順 6 と同じ表示文字列による selection 行と `selection failures: $_PG_SEL_FAIL`（`_PG_SEL_GIVEN=1` のときのみ）。表示文字列はインラインコードで囲み、Markdown・HTML として解釈させない（R-037）
+9. Summary ブロック内（見出しの後）に手順 6 と同じ表示文字列による selection 行と `selection failures: $_PG_SEL_FAIL`（`_PG_SEL_GIVEN=1` のときのみ）。表示文字列はインラインコードで囲み、Markdown・HTML として解釈させない（R-037）。表示文字列からは手順 3 で `` ` `` を除いてあるので、コードスパンが途中で閉じない（R-042）。`selection failures` は手順 0 で 0 に初期化済みなので、正常指定時は `selection failures: 0` と出る（R-040）
 
 ### D-4: 子プロセスへの漏れ止め（R-001 / R-007 反映）
 
@@ -182,7 +189,7 @@ jobs:
 | Step | 内容 | Output | Owner | Risk | 🚩 |
 |---|---|---|---|---|---|
 | S-0 | 変更前ベースライン採取: TC-I1a と同じ複製手順の作業ツリーで `sh tests/run-tests.sh` 全件の `Results:` 行・base pass・extras 件数・ta-61 所要（R-016） | `evidence/test-runs/baseline.log` | agent | 低 | 🚩 Results 行を記録 |
-| S-1 | ta-121 作成（TC-01〜TC-10 / TC-E1〜E3）。変更前 runner で FAIL を確認 | `tests/extras/ta-121-extras-selection.sh` | agent | 中 | 🚩 RED 確認 |
+| S-1 | ta-121 作成（todo T-03 の一覧どおり: TC-01〜TC-11 / TC-E2〜E16）。変更前 runner で FAIL を確認 | `tests/extras/ta-121-extras-selection.sh` | agent | 中 | 🚩 RED 確認 |
 | S-2 | runner 改修（D-6 の処理順で D-1〜D-4 層 1、Q-1 の決定を反映） | `tests/run-tests.sh` | agent | 高 | 🚩 ta-121 GREEN・TC-28 PASS |
 | S-3 | ta-61 の子起動 4 箇所（:438 / :445 / :1214 / :1224）に D-4 層 2 | `tests/extras/ta-61-extra-contract.sh` | agent | 中 | 🚩 ta-61 standalone PASS |
 | S-4 | README 追記 | `tests/extras/README.md` | agent | 低 | — |
