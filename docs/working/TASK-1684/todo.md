@@ -13,7 +13,7 @@ high-risk（plan.md「Mode判定」）。実装タスクは `rollback:` 必須�
 
 ### 2. 実装
 
-- [ ] T-03 `tests/extras/ta-121-extras-selection.sh` を作成（TC-01〜TC-11 / TC-E2〜E16、契約 TC-C1〜C6 を満たす形）、変更前 runner で RED を確認 — owner: agent / depends_on: T-02 / 🚩 RED / rollback: `git rm tests/extras/ta-121-extras-selection.sh`
+- [ ] T-03 `tests/extras/ta-121-extras-selection.sh` を作成（TC-01〜TC-11 / TC-E2〜E19、契約 TC-C1〜C6 を満たす形）、変更前 runner で RED を確認 — owner: agent / depends_on: T-02 / 🚩 RED / rollback: `git rm tests/extras/ta-121-extras-selection.sh`
 - [ ] T-04 sandbox 構成が ta-72 パターン（plan U-1 closed）と一致することを確認し decision-log に記録 — owner: agent / depends_on: T-03 / rollback: 不要
 - [ ] T-05 `tests/run-tests.sh` に D-6 の処理順（手順 0〜9）で D-1〜D-3 と D-4 層 1（読み取り直後の空代入、`unset` は書かない）を実装（Q-1 の決定に応じ `[base]` 行 or base スキップ env） — owner: agent / depends_on: T-03 / 🚩 ta-121 GREEN / rollback: `git checkout origin/main -- tests/run-tests.sh`
 - [ ] T-06 `ta-61` の子起動 4 箇所（:438 / :445 / :1214 / :1224）に `PG_EXTRAS_INCLUDE= PG_EXTRAS_EXCLUDE=` を前置（D-4 層 2） — owner: agent / depends_on: T-05 / 🚩 / rollback: `git checkout origin/main -- tests/extras/ta-61-extra-contract.sh`

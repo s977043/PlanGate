@@ -59,6 +59,9 @@
 - TC-E14: INCLUDE=`ta-901-a.sh ta-902-b.sh`、EXCLUDE=`ta-901-a.sh ta-902-b.sh`（EXCLUDE が全部消す）→ source 0 本、`no extras selected` が 1 行、fail +1
 - TC-E15: 環境変数を設定しない（`env -u PG_EXTRAS_INCLUDE -u PG_EXTRAS_EXCLUDE` で起動）→ TC-01 と同じ。`set -u` で中断しない（R-040）
 - TC-E16: runner 側の静的検査: 選択の処理で `fail` / `_PG_SEL_FAIL` に加算する行がパイプラインの `while` の中に無く、トークンを `for … in $` で再展開する行が無い（R-041）
+- TC-E17（親子間プロトコル / R-051）: sandbox に複製した runner の子処理だけを書き換えた mutant を 3 種作り、それぞれ INCLUDE=`ta-901-a.sh` で起動する。(a) 子が `F` 行を出さない (b) 子が `S` 行を出した後に `exit 3` する (c) 子が規定外のタグ `X foo` を出す → いずれも `[FAIL] extras selection: internal protocol error` がちょうど 1 行、fail が TC-02 より +1、**source 0 本**、`Results:` 行と Summary は出る（runner が `set -e` で中断しない）
+- TC-E18: sandbox の `extras/` に改行を含む名前のダミー（`ta-905-` 改行 `x.sh`）を置き、EXCLUDE=`ta-903-c.sh` で起動 → `candidate name contains newline` が 1 行、fail +1、そのファイルは source されない、ほかの 2 本は source（R-055）
+- TC-E19: 正常指定（TC-02）の後、runner の位置パラメータ `$#` が起動時と同じであることを、ダミー extras が `$#` を出力して確認する（R-052）
 
 ## ta-121 自身の extras 契約（R-003 / ta-61・ta-26 の既存検査）
 
@@ -96,7 +99,12 @@
 | 重複トークンをまとめない | TC-E12（未知名 2 行になる） |
 | 表示文字列でバッククォートを置換しない | TC-E9 |
 | 退避・空代入を base テストの後に置く | TC-11（スタブが値を見る） |
+| コマンド置換の終了コードを捕まえない（`set -e` で中断）/ 捕まえても無視する | TC-E17 (b)（`Results:` が出ない / source 1 本になる） |
+| `F` 行の欠落を加算 0 として通す | TC-E17 (a) |
+| 規定外タグを読み飛ばす | TC-E17 (c) |
+| 改行を含む候補を検査しない | TC-E18 |
+| glob の展開を親で `set --` して行う | TC-E19 |
 
 ## 自動化可否
 
-TC-01〜TC-11 / TC-E2〜E16 は ta-121 で自動化。TC-C1〜C6 は既存の ta-61 / ta-26 が検査。TC-I1a〜I3 / TC-R1〜R3 は exec の実測（ログを evidence に保存）。TC-H1 は Human 適用後。
+TC-01〜TC-11 / TC-E2〜E19 は ta-121 で自動化。TC-C1〜C6 は既存の ta-61 / ta-26 が検査。TC-I1a〜I3 / TC-R1〜R3 は exec の実測（ログを evidence に保存）。TC-H1 は Human 適用後。
