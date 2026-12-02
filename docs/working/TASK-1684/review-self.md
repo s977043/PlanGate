@@ -118,3 +118,16 @@
 | C1-PLAN-08/09 Stop / Replan | PASS | Stop Condition の AC-3 を決定式に更新 |
 
 **判定: PASS**（FAIL 0 / WARN 0）。C-2 は R9 時点で未収束（新クラス C16）であり、C-1 の判定とは別に Human の判断事項として残る
+
+## 簡易 C-1 再実行（C-2 打ち切りの反映後 / 2026-12-03）
+
+| 項目 | 判定 | 根拠 |
+|---|---|---|
+| C1-PLAN-01 受入基準網羅性 | PASS | 変更なし（AC-1〜AC-5 に TC が対応） |
+| C1-PLAN-03 スコープ | PASS | 変更予定ファイルに増減なし。HO パス編集なし |
+| C1-PLAN-04 テスト戦略 | PASS | exec の最初の工程（ta-121 先行で RED → C11〜C16 のクラス別ケースを bash / dash で実行 → 変異注入）を todo T-03〜T-03c と test-cases「クラス別の実測」に入れた。片方のシェルだけで GREEN としない規定あり |
+| 節間整合 | PASS | review-external「C-2 の打ち切り」/ plan「残存脅威モデル」/ todo / test-cases の参照先が一致。T-09 は T-03c の再実行に整理し重複なし |
+| C1-PLAN-08/09 Stop / Replan | PASS | Replan Triggers に「bash と dash で結果が分かれる」「D-6 の規定どおりに書けない・動かない」を追加 |
+| 打ち切りの記録（§7-quater） | PASS | 完全性を主張しない旨、残存脅威モデル（守るもの / 守らないもの）、多層防御の 1 層であること、保証の主体を plan に記載 |
+
+**判定: PASS**（FAIL 0 / WARN 0）
