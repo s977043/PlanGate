@@ -1,6 +1,16 @@
 # Skip-Decision-Log Batch Acknowledge CLI (#301 / TASK-0110)
 
+> **種別**: 規範（Human 運用手順）
+> **効力**: あり（上流リポジトリの CI「SKIP_REASON 追認」が未追認を FAIL にする）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: EH-3 の no-task 経路で `PLANGATE_SKIP_REASON` を使って記録された skip を、Human が一括で追認する手順。AI は `--dry-run` まで、`--apply` は Human が実行する。
+>
 > Human オペレーション正本。AI は dry-run + script 整備までを担当、`--apply` は Human が実行。
+>
+> **旧ツール `scripts/acknowledge-skip-log.sh` は使わない**（非推奨）。同じ目的のスクリプトだが、
+> 引数を省略すると特定ユーザー名を既定値として書き込み、JSON を読み書きし直すため、
+> 本書の設計原則（R-002 raw-line-preserving / R-003 `--acknowledged-by` 必須 / R-005 EH-3_SKIP 優先）に反する。
+> スクリプト側の廃止は別 PBI で扱う。
 
 ## 目的
 
@@ -10,7 +20,8 @@ CI required "SKIP_REASON 追認" (`scripts/check-skip-acknowledged.sh`) を PASS
 
 ## 背景 / 実害
 
-本セッション (2026-05-26〜27) で **PR #376 (TASK-0108) と PR #383 (TASK-0117)** で `skip-decision-log.jsonl` が untracked のまま `git add -A` に巻き込まれる事例が複数回発生。
+未追認の skip は、EH-3 の no-task 経路（`PLANGATE_SKIP_REASON` 設定時。[`hook-enforcement.md`](./hook-enforcement.md) の EH-3 節「`PLANGATE_HOOK_TASK` 未設定セッションの正規経路」の経路 B）で記録され、CI が人間の追認を要求する。
+2026-05-26〜27 には **PR #376 (TASK-0108) と PR #383 (TASK-0117)** で `skip-decision-log.jsonl` が untracked のまま `git add -A` に巻き込まれる事例が複数回発生。
 
 未追認 entry を含む状態でファイルが commit されると、CI "SKIP_REASON 追認" が fail し PR を通せない。本 CLI は構造的解消手段。
 
@@ -52,7 +63,7 @@ python3 scripts/batch-acknowledge-skip-decisions.py --dry-run
 
 ```sh
 # 必ず PR ブランチ上で実行 (main 直接編集不可、INC-2026-05-26-001 P-3 / TASK-0115 参照)
-git checkout exec/task-XXXX
+git checkout feature/TASK-XXXX
 python3 scripts/batch-acknowledge-skip-decisions.py --apply --acknowledged-by s977043
 ```
 
