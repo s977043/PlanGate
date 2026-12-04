@@ -1,17 +1,15 @@
 # Hook Enforcement — runtime で強制すべき不変条件
 
-> **Status**: v5（**Implementation: 10/10 hooks Done — #169 完走** — #157 で 3 hook、#169 セッション A で 2 / B で 3 / C で 2 = 計 10 hook、3 mode 設計）
-> **Hook 数の現状（v8.7.0 以降）**: 本書は **v8.5.0 時点の 10/10 hooks** スナップショット。
-> v8.6.0 で **EH-8**（`check-metrics-privacy.sh`、metrics privacy 強制）、
-> v8.7.0 で **EH-9**（`check-delegation-commit-boundary.sh`、TASK-0073 F2）を追加し、
-> 現状は **EH-1〜EH-9 + EHS-1〜EHS-3 = 12/12**（+ **EH-12 / EH-13**（追加分・別記、下記注記参照））。本書本文の表は v8.5.0 構成のまま
-> 維持し、追加分の詳細はそれぞれの実装 PR / CHANGELOG / `bin/plangate doctor` 出力を参照。
+> **種別**: 規範
+> **効力**: 一部（hook ごとに既定の挙動が違う。EH-1 / EH-2 / EH-6 は既定 warn、EH-3 の HO・no-task 経路 / EH-9 / EH-12 / EH-13 は既定 block。CLI 層は `bin/plangate` 実行時のみ。§0.2 の表が正本）
+> **対象読者**: 上流リポジトリの運用者（plugin 配布物に hook は含まれない）
+> **要約**: どの hook が、どの経路で、既定で何をするか（warn / block）を定める。hook の件数・既定挙動・配線状態は §0.1 と §0.2 の表から読み、本文に件数を書かない。
 >
-> **EH-12（追加・配線は Human apply 待ち）**: protected branch 上の破壊的 git 操作
-> block（`check-git-destructive.sh`）。**hook 本体（非 HO の `scripts/` 直下）は
-> 実装・テスト済み**だが、PreToolUse 配線は
-> `scripts/apply-eh-git-destructive-guard.sh --apply`（**Human-owned**）の実行後に
-> 有効化される。番号は **EH-10 / EH-11 が既に予約済み**（#760 PostToolUse 軽量品質
+> **EH-12（配線済み）**: protected branch 上の破壊的 git 操作
+> block（`check-git-destructive.sh`）。hook 本体は非 HO の `scripts/` 直下にあり、
+> PreToolUse `Bash` matcher への配線は `.claude/settings.example.json` に反映済み
+> （配線スクリプト: `scripts/apply-eh-git-destructive-guard.sh`、適用は Human-owned）。
+> 番号は **EH-10 / EH-11 が既に予約済み**（#760 PostToolUse 軽量品質
 > チェック / #762 Stop 軽量 verify の「候補」名として
 > [`.claude/settings.example.json`](../../.claude/settings.example.json) のコメントで使用、
 > かつ EH-10 は [`docs/rfc/ai-self-set-gate-hook-enforcement.md`](../rfc/ai-self-set-gate-hook-enforcement.md)
@@ -23,15 +21,14 @@
 > （#760 / #762）と衝突していたため、TASK-1023 G-6（Human 裁定 2026-08-10）で
 > 衝突しない最小の空き番号 **EH-13** へ改番した。
 
-> **実装と物理配線の区別（2026-06-10 棚卸し / 2026-06-27 更新）**: 12/12 は
-> 「スクリプト実装 + 単体テスト済み」を指す。**発火経路（settings.json /
-> .codex/hooks.json / CI / bin/plangate）への物理配線は 11/12**（PreToolUse/CI 配線 6
-> + `bin/plangate` CLI 配線 5 = EH-4 / EH-5 / EHS-1 / EHS-2 / EHS-3。EH-7 のみ
-> doctor 可視化 + 手動推奨）。残る配線の完全化は
+> **実装と物理配線の区別**: 「スクリプト実装 + 単体テスト済み」と
+> 「発火経路（settings.json / CI / bin/plangate）への物理配線済み」は別物である。
+> hook ごとの配線状態は下表と §0.1 の表を正本とし、件数は表から読む（本書に件数を書かない）。
+> EH-7 のみ doctor 可視化 + 手動推奨で、配線の完全化は
 > [#500 Wiring Integrity Enforcement](https://github.com/s977043/plangate/issues/500)
 > （仕様策定済み）の実装範囲。
 >
-> ⚠️ **上記の「物理配線」は Claude Code 側（`.claude/settings*.json`）を数えた値であり、
+> ⚠️ **下表の「配線済み」は Claude Code 側（`.claude/settings*.json`）を数えたものであり、
 > `.codex/hooks.json` を配線済みとして数えてはならない（#1078 実測 2026-08-13）**:
 > `.codex/hooks.json` は top-level の仕様外キーにより **JSON 全体が parse 拒否**され、
 > **Codex 側の hook 登録は 0 件**（`hooks/list` 実測）。**EH-1/2/3/6/9 は Codex
@@ -51,13 +48,13 @@
 >
 > | 配線状態 | Hook | 発火経路 |
 > |---------|------|---------|
-> | ✅ 配線済み（6） | EH-1 / EH-2 / EH-3 / EH-6 / EH-9 | Claude PreToolUse ~~+ Codex hooks.json~~（**Codex 側は登録 0 件・未発火 / #1078**） |
+> | ✅ 配線済み | EH-1 / EH-2 / EH-3 / EH-6 / EH-9 / EH-12 / EH-13 | Claude PreToolUse（matcher は §0.1）~~+ Codex hooks.json~~（**Codex 側は登録 0 件・未発火 / #1078**） |
 > | | EH-8 | CI（metrics-privacy.yml）+ doctor + codex-guarded |
-> | ✅ CLI 配線（5、apply 後） | EH-4 / EH-5 | `bin/plangate verify` —EH-4: V-1 前 strict / EH-5: V-1 後 warn（TASK-0143） |
+> | ✅ CLI 配線（apply 後） | EH-4 / EH-5 | `bin/plangate verify` —EH-4: V-1 前 strict / EH-5: V-1 後 warn（TASK-0143） |
 > | | EHS-1 | `bin/plangate verify` —V-3 不合格時に `validation_bias=strict` で block（TASK-0145 増分1） |
 > | | EHS-3 | `bin/plangate verify` —V-1 FAIL 時に fix-loop increment + `validation_bias=strict` で上限超過 block（TASK-0146 増分2） |
 > | | EHS-2 | `bin/plangate handoff --verify` —handoff.md 6 要素不足を `validation_bias=strict` で block（TASK-0146 増分3） |
-> | ⏳ doctor 可視化のみ（1） | EH-7 | `bin/plangate doctor` CLI Hook Wiring セクション + 手動推奨（#500 後続） |
+> | ⏳ doctor 可視化のみ | EH-7 | `bin/plangate doctor` CLI Hook Wiring セクション + 手動推奨（#500 後続） |
 
 > 関連: [`responsibility-boundary.md`](./responsibility-boundary.md) / [`tool-policy.md`](./tool-policy.md) / [`model-profiles.md`](./model-profiles.md)
 > 実装: [`scripts/hooks/check-plan-exists.sh`](../../scripts/hooks/check-plan-exists.sh) / [`check-c3-approval.sh`](../../scripts/hooks/check-c3-approval.sh) / [`check-plan-hash.sh`](../../scripts/hooks/check-plan-hash.sh) / [`check-test-cases.sh`](../../scripts/hooks/check-test-cases.sh) / [`check-verification-evidence.sh`](../../scripts/hooks/check-verification-evidence.sh) / [`check-forbidden-files.sh`](../../scripts/hooks/check-forbidden-files.sh) / [`check-merge-approvals.sh`](../../scripts/hooks/check-merge-approvals.sh) / [`check-v3-review.sh`](../../scripts/hooks/check-v3-review.sh) / [`check-handoff-elements.sh`](../../scripts/hooks/check-handoff-elements.sh) / [`check-fix-loop.sh`](../../scripts/hooks/check-fix-loop.sh)
@@ -78,11 +75,11 @@
 
 | 層 | 強制 | 発火契機 | CLI を使わない運用での実態 |
 |----|------|---------|--------------------------|
-| **A. Claude PreToolUse**（自動・bypass 不能）| EH-1 / EH-2 / EH-3 / EH-6 / EH-9 + **EH-13**（承認トークン直書き block / TASK-0123・TASK-1023）+ **EH-12**（apply 後）| **hook ごとに matcher が異なる**（下記 §0.1）。EH-1 / EH-2 / EH-3 / EH-6 は `Edit\|Write` のみ、EH-9 / EH-12 は `Bash` のみ、EH-13 は両方 | ✅ **配線された matcher 経路でのみ**常時発火（別経路は非発火 / #1104）|
+| **A. Claude PreToolUse**（自動発火。**既定で block するかは hook ごとに違う**。§0.2）| EH-1 / EH-2 / EH-3 / EH-6 / EH-9 + **EH-13**（承認トークン直書き block / TASK-0123・TASK-1023）+ **EH-12** | **hook ごとに matcher が異なる**（下記 §0.1）。EH-1 / EH-2 / EH-3 / EH-6 は `Edit\|Write` のみ、EH-9 / EH-12 は `Bash` のみ、EH-13 は両方 | ✅ **配線された matcher 経路でのみ**常時発火（別経路は非発火 / #1104）。発火しても EH-1 / EH-2 / EH-6 は既定 warn で止めない |
 | **B. CI**（自動・bypass 不能）| EH-8（metrics privacy）/ settings drift / schema-validate / skip-ack / pr-issue-link | PR / push | ✅ 常時発火 |
 | **C. CLI**（`bin/plangate` 実行時のみ）| EH-4 / EH-5 / **EHS-1 / EHS-2 / EHS-3** | `verify` / `handoff --verify` を**実行したときだけ** | 🔴 **休眠**（CLI 未実行なら不発） |
 | **D. 外部設定**| EH-7（マージ 2 段階レビュー）| main へのマージ | 🔶 GitHub branch protection 設定に依存（Human-owned admin）|
-| **E. Codex hooks**| EH-3 / check-script-basename | Codex セッション中の apply_patch / Bash 等 | （Claude Code 運用では非該当）|
+| **E. Codex hooks**| （記述上は EH-3 / check-script-basename 等）| Codex セッション中の apply_patch / Bash 等 | 🔴 **現状は登録 0 件で発火しない**（`.codex/hooks.json` が parse 拒否 / #1078。正本: [`settings-wiring-contract.md`](./settings-wiring-contract.md) §Codex CLI parity）|
 
 ### 0.1 matcher 別の適用範囲（#1104 / 実測 2026-08-15・`origin/main` = `dfaeebb`）
 
@@ -91,7 +88,7 @@
 > 配線の正本は `.claude/settings.json` の `hooks` 配列（**HO 対象・Human-owned**。本書は
 > その写しであり、乖離した場合は `settings.json` が正）。
 
-`.claude/settings.json` に配線済みの hook は **11 件**。matcher 内訳は以下（実測）。
+`.claude/settings.json` に配線済みの hook の matcher 内訳は以下（実測。件数は本表から読む）。
 tracked な [`.claude/settings.example.json`](../../.claude/settings.example.json) も
 **同一の matcher 集合**（実測一致）であり、本ギャップは導入先にもそのまま配布される:
 
@@ -162,10 +159,61 @@ PR #1267 が `.claude/settings.example.json` の `Bash` matcher へ `check-plan-
   `docs/working/_audit/skip-decision-log.jsonl` にも `hook-events.log` にも痕跡が残らない。
   **申告されなければ検出されない**（層 B の CI が PR 差分として捕捉するのが唯一の後段防壁）。
 
+### 0.2 hook ごとの既定挙動（warn / block の正本）
+
+> 「hook が発火する」と「操作が止まる」は別である。**発火しても既定では warning だけ出して
+> 通す hook がある。** 各 hook の既定挙動は下表を正本とする（スクリプト本体の実装から転記）。
+> [`versioning-stability-policy.md`](./versioning-stability-policy.md) §2.2 の「既定挙動」は本表の「既定（env なし）」列を指す。
+
+| Hook | 層 / matcher | 判定の前提 | 既定（env なし）| `PLANGATE_HOOK_STRICT=1` | `PLANGATE_BYPASS_HOOK=1` |
+|------|-------------|-----------|----------------|--------------------------|--------------------------|
+| EH-1 plan 存在 | A / `Edit\|Write` | TASK を解決できたとき（env / 引数 / `file_path` の `TASK-NNNN`）。解決できなければ SKIP | **warn**（`continue:true`。編集は通る）| block（`continue:false`）| 常時 allow |
+| EH-2 C-3 承認 | A / `Edit\|Write` | 同上 | **warn**（`continue:true`。編集は通る）| block（`continue:false`）| 常時 allow |
+| EH-3 HO パス | A / `Edit\|Write` | TASK 文脈の有無に依らない | **block**（exit 2）| block | 常時 allow |
+| EH-3 no-task 経路 | A / `Edit\|Write` | `PLANGATE_HOOK_TASK` 未設定 | plan.md は **block**（初回作成の例外は下記 EH-3 節）。非 plan は doc-light / メンテ窓 / `PLANGATE_SKIP_REASON` のいずれかが無ければ **block**（exit 2）| 一律 block | 常時 allow |
+| EH-3 plan_hash 照合 | A / `Edit\|Write` | TASK 文脈あり・c3.json に `plan_hash` あり | **warn**（不一致でも exit 0）| exit 1（注）| 常時 allow |
+| EH-3b | A / `Bash` | — | 何も守らない（`BASH_LANE_NOOP`。§0.1「#1267 の実測」）| — | — |
+| EH-6 forbidden_files | A / `Edit\|Write` | 子 PBI YAML あり | **warn** | block（`continue:false`）| 常時 allow |
+| EH-9 委譲境界 | A / `Bash` | `PLANGATE_DELEGATION_NOCOMMIT=1` の文脈のみ | **block** | block | 常時 allow |
+| EH-12 破壊的 git | A / `Bash` | current branch が `main` / `master` のときのみ | **block** | block | 常時 allow |
+| EH-13 承認トークン | A / `Edit\|Write` + `Bash` | 承認トークンのパスへの書込み | **block**（exit 2）| block | **効かない**（BYPASS を参照しない）|
+| EH-4 / EH-5 / EHS-1〜3 | C / `bin/plangate` | CLI 実行時のみ。EHS は `validation_bias=strict` 時のみ | hook ごとに §3 / §4 の配線欄に従う | — | 常時 pass |
+| EH-8 | B / CI | PR / push | CI の判定に従う | — | — |
+
+> **注（EH-3 plan_hash 照合の STRICT 時）**: スクリプトは exit 1 を返す。Claude Code の PreToolUse で
+> 操作を止める契約は exit 2 であり（[`approval-token-guard.md`](./approval-token-guard.md) の EH-13 は
+> この理由で exit 2 に揃えた）、exit 1 では編集は止まらない。STRICT でも plan_hash 不一致を
+> PreToolUse で止められると読まないこと。是正は `scripts/hooks/check-plan-hash.sh`（HO）側の変更が要る。
+
+hook の発火経路を図にすると次のとおり（本節と §0.1・§0 の表の要約。新しい規範は足さない）。
+
+```mermaid
+flowchart LR
+  T["AI のツール呼び出し"] --> M{"matcher"}
+  M -->|"Edit / Write"| EW["EH-1 / EH-2 / EH-6<br/>既定 warn・STRICT で block"]
+  M -->|"Edit / Write"| EH3["EH-3<br/>HO・no-task は既定 block<br/>plan_hash 不一致は既定 warn"]
+  M -->|"Edit / Write と Bash"| EH13["EH-13<br/>既定 block・BYPASS 不可"]
+  M -->|"Bash"| BB["EH-9 / EH-12<br/>条件該当時は既定 block"]
+  M -->|"Bash"| EH3B["EH-3b<br/>何も守らない（#1104）"]
+  EW --> LOG["hook-events.log"]
+  EH3 --> LOG
+  EH3 --> SKIP["skip-decision-log.jsonl<br/>（SKIP_REASON・doc-light 等）"]
+  EH13 --> LOG
+  BB --> LOG
+  CLI["bin/plangate verify / handoff --verify"] --> C["EH-4 / EH-5 / EHS-1〜3<br/>CLI 実行時のみ"]
+  GIT["git commit / push"] --> G["pre-commit / pre-push<br/>（導入時のみ）"]
+  PR["PR / push"] --> CI["CI: EH-8・settings drift・skip-ack"]
+  SKIP --> CI
+  CI --> BP["branch protection・C-4 Human"]
+  G --> BP
+```
+
 ### 含意
 
-- **承認境界（plan 未作成 / C-3 未承認 / plan_hash 改竄 / scope 逸脱）は、
-  `Edit` / `Write` tool 経由であれば CLI を使わなくても強制**される（層 A）。
+- **承認境界の hook（plan 未作成 / C-3 未承認 / plan_hash 改竄 / scope 逸脱）は、
+  `Edit` / `Write` tool 経由であれば CLI を使わなくても発火**する（層 A）。
+  ただし **既定で止めるのは EH-3 の HO・no-task 経路だけ**で、plan 未作成（EH-1）/ C-3 未承認（EH-2）/
+  plan_hash 不一致（EH-3）/ scope 逸脱（EH-6）は既定では warning を出して通す（§0.2）。
   **`Bash` tool 経由の書き込みには配線されておらず強制されない**（§0.1 / #1104）。
   委譲境界（EH-9）は逆に `Bash` matcher にのみ配線されている。
 - **検証品質ゲート（EH-4 / EH-5 / EHS-1 / EHS-2 / EHS-3）は CLI 駆動が前提**。
@@ -187,17 +235,19 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
 > **本節の「block」はすべて配線された matcher 経路での話**（§0.1）。
 > EH-1 / EH-2 / EH-3 / EH-6 は `Edit|Write` のみ、EH-9 / EH-12 は `Bash` のみ、
 > EH-13 は両方に配線されている。**未配線の経路からは同じ操作でも block されない（#1104）**。
+> また **既定で block するかは hook ごとに違う**（§0.2）。EH-1 / EH-2 / EH-6 は既定 warn で、
+> block するのは `PLANGATE_HOOK_STRICT=1` のときだけである。
 
 ### EH-1: plan.md なし production code 編集ブロック
 
-- **トリガー**: `docs/working/TASK-XXXX/plan.md` が存在しない状態で、production code（CLAUDE.md / AGENTS.md / `docs/ai/` / `.claude/` / `bin/` / `schemas/` / `plugin/` 等）を編集しようとした
-- **対応**: Hook が即 block。「plan.md を作成してください」とユーザーに通知
+- **トリガー**: `docs/working/TASK-XXXX/plan.md` が存在しない状態で、production code（CLAUDE.md / AGENTS.md / `docs/ai/` / `.claude/` / `bin/` / `schemas/` / `plugin/` 等）を編集しようとした。TASK を解決できない（env / 引数 / 対象パスに `TASK-NNNN` が無い）ときは SKIP
+- **対応**: **既定は warning のみで編集は通る**。`PLANGATE_HOOK_STRICT=1` のときだけ block し、「plan.md を作成してください」と通知する。`PLANGATE_BYPASS_HOOK=1` で常時 allow
 - **基盤**: Iron Law #1（C-3 承認前 production 編集禁止）+ #5（承認済 plan との整合性）
 
 ### EH-2: C-3 承認なし exec ブロック
 
-- **トリガー**: `approvals/c3.json` の `c3_status: APPROVED` がない、または存在しない状態で `exec` フェーズに進もうとした
-- **対応**: Hook が即 block。Child C-3 ゲートを促す
+- **トリガー**: `approvals/c3.json` の `c3_status: APPROVED` がない、または存在しない状態で編集しようとした（TASK の解決は EH-1 と同じ。解決できなければ SKIP）
+- **対応**: **既定は warning のみで編集は通る**。`PLANGATE_HOOK_STRICT=1` のときだけ block し、C-3 ゲートを促す。`PLANGATE_BYPASS_HOOK=1` で常時 allow
 - **基盤**: Iron Law #1（C-3 承認前 production 編集禁止）
 
 ### EH-3: plan_hash 改竄検知
@@ -208,9 +258,9 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
 > と意味一致）へ変更。不正 JSON / 非 object / prefix 不一致の c3.json は
 > 承認記録として**信用せず空＝SKIP**（旧 sed は不正でも plan_hash を抽出し
 > 比較続行＝不正記録を承認境界の根拠にしていた）。**承認境界はより厳格化
-> ＝安全側**。正常系（PASS）・改竄検知（BLOCK）の挙動は不変（回帰なし）。
+> ＝安全側**。正常系（PASS）・改竄検知（VIOLATION 記録。既定 warn / STRICT exit 1）の挙動は不変（回帰なし）。
 
-- **対応**: Hook が次の operation を block。再承認を要求
+- **対応**: **既定は warning のみ**（不一致でも exit 0）。`PLANGATE_HOOK_STRICT=1` では exit 1 を返し再承認を要求するが、PreToolUse で止める契約は exit 2 のため、Claude Code 上では編集は止まらない（§0.2 の注）。HO パスと no-task 経路の block（exit 2）は plan_hash 照合とは別の分岐で、既定で効く（下記）
 - **基盤**: Iron Law #5（承認済 plan と実装差分の整合性）
 
 > **Hardening Override（HO）12 カテゴリの block（`Edit|Write` 経路限定 / #1089 是正済み・`9043536`）**
@@ -246,7 +296,7 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
 >   3. **FS エイリアス（firmlink / シンボリックリンク）による別表記到達
 >      — 追跡 issue [#1264](https://github.com/s977043/plangate/issues/1264)**
 >   4. **worktree 配下の HO ファイル**（`_ho_key` が `REPO_ROOT` 前置きに固定され、
->      `.claude/worktrees/*/CLAUDE.md` や root 外 worktree の HO パスは 9 パターンに当たらない
+>      `.claude/worktrees/*/CLAUDE.md` や root 外 worktree の HO パスは HO パターンに当たらない
 >      — 追跡 issue [#1277](https://github.com/s977043/plangate/issues/1277)。PR #1271 の River Review で実測、
 >      #1101 適用前後で同じ rc=0 = 既存ギャップ）**
 >   5. **repo 外パスの block（false positive）と symlink 経由の HO 到達（false negative）
@@ -304,7 +354,7 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
 >
 >   **2 の実測（旧記述の訂正）**: 旧版はこの残存を **4 ケース**と書いていたが**過少**だった。
 >   #1101 の実測では変換クラスは **7 種**（`..` 往復 / `//` / `/./` / 先頭 `./` / 大小文字 /
->   末尾空白 / repo root 跨ぎの絶対パス）あり、**HO 12 カテゴリ 20 パターンすべて**に対して
+>   末尾空白 / repo root 跨ぎの絶対パス）あり、**HO 12 カテゴリのすべてのパターン**に対して
 >   適用できる（`.md` の表記揺れに限らず、`..` 経由で CLI 本体 `bin/plangate` の HO も
 >   迂回できる。実測 rc=0）。
 >
@@ -395,19 +445,19 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
 ### EH-4: test-cases.md なし V-1 ブロック
 
 - **トリガー**: V-1（受入検査）を試みたが `test-cases.md` が存在しない
-- **対応**: Hook が即 block
+- **対応**: `bin/plangate verify` の V-1 前で呼ばれ、strict で block（§0 層 C。CLI を回さなければ発火しない）
 - **基盤**: Iron Law #3（検証証拠なし完了禁止）
 
 ### EH-5: 検証ログなし PR 作成ブロック
 
 - **トリガー**: `evidence/verification.md` または同等のログがないまま子 PR を作成しようとした
-- **対応**: Hook が PR 作成を block
+- **対応**: `bin/plangate verify` の V-1 後で呼ばれ、warn（TASK-0143。§0 層 C）。block は `PLANGATE_HOOK_STRICT=1` で直接呼んだときのみ
 - **基盤**: Iron Law #3（検証証拠なし完了禁止）
 
 ### EH-6: scope 外ファイル編集検知
 
 - **トリガー**: 子 PBI YAML の `forbidden_files` に該当するファイルを編集
-- **対応**: Hook が即停止
+- **対応**: **既定は warning のみ**。`PLANGATE_HOOK_STRICT=1` のときだけ停止（`continue:false`）
 - **基盤**: Iron Law #2（PBI 外 scope 追加禁止）
 
 ### EH-7: 2 段階レビューなしマージブロック（推奨）
@@ -435,13 +485,13 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
   [`scripts/apply-eh-git-destructive-guard.sh`](../../scripts/apply-eh-git-destructive-guard.sh)）
 - **単一ソース**: `scripts/hooks/` へ**複製しない**。`.claude/settings*.json` から
   `scripts/check-git-destructive.sh` を直接参照する。`scripts/hooks/` は tracked
-  （17 ファイル）なので複製すると同一内容の tracked ファイルが 2 つ並び、両者の
+  なので複製すると同一内容の tracked ファイルが 2 つ並び、両者の
   drift を検出する CI も存在しない（#956 の commit 済み drift と同一構造）。
   同方式の先例: [`scripts/check-approval-token-write.sh`](../../scripts/check-approval-token-write.sh)
   / `scripts/gh-pin-account.sh`（いずれも `scripts/` 直下から settings が直参照）。
   副次効果として apply が触る HO は `settings.json` / `settings.example.json` の
   2 ファイルだけになる
-- **配線**: PreToolUse `matcher: "Bash"`（apply 後）。信頼境界は EH-9 と同じく
+- **配線**: PreToolUse `matcher: "Bash"`（配線済み）。信頼境界は EH-9 と同じく
   **stdin JSON `tool_input.command` が正本**、env `PLANGATE_HOOK_CMD` は CLI テスト専用
 - **複数行コマンドの扱い（重要）**: Bash tool の command は複数行になりうる。
   抽出時に **`head -1` を挟んではならない**（`jq -r` は JSON の `\n` を実改行へ
@@ -525,7 +575,7 @@ fallback + stderr 警告。
 CI へ EHS-1 / EHS-2 を移植して CLI 非依存で常時強制する案は TASK-0148 で検討（EHS-3 は
 CLI プロセス計数のため CLI 維持）。
 
-## 4. 実装（#157 で 3 hook + #169 で 7 hook = 計 10 hook、すべて完了）
+## 4. 実装（#157 / #169 以降の各 PR）
 
 | Hook | 種別 | 実装 | 由来 |
 |------|------|------|------|
@@ -541,17 +591,17 @@ CLI プロセス計数のため CLI 維持）。
 | EHS-3（fix loop 上限超過）| CLI（V-1 fix loop 内で increment / check）| [`scripts/hooks/check-fix-loop.sh`](../../scripts/hooks/check-fix-loop.sh) | #157 / TASK-0048 |
 | **EH-9**（委譲 commit/push 境界検知）| PreToolUse hook（Bash 前）| [`scripts/hooks/check-delegation-commit-boundary.sh`](../../scripts/hooks/check-delegation-commit-boundary.sh) | #239 問題2 / TASK-0073 |
 | **auth-preflight**（exec 前 認証三点検証）| CLI（exec 前で呼び出し）| [`scripts/hooks/check-auth-preflight.sh`](../../scripts/hooks/check-auth-preflight.sh) | #239 問題3 / TASK-0073 |
-| **EH-12**（protected branch 上の破壊的 git 操作 block）| PreToolUse hook（Bash 前・**Human apply 後に有効**）| [`scripts/check-git-destructive.sh`](../../scripts/check-git-destructive.sh)（HO 外・単一ソース）+ 配線 [`scripts/apply-eh-git-destructive-guard.sh`](../../scripts/apply-eh-git-destructive-guard.sh) | 2026-08-02 main 上 `reset --hard` 実害 |
+| **EH-12**（protected branch 上の破壊的 git 操作 block）| PreToolUse hook（Bash 前・配線済み）| [`scripts/check-git-destructive.sh`](../../scripts/check-git-destructive.sh)（HO 外・単一ソース）+ 配線 [`scripts/apply-eh-git-destructive-guard.sh`](../../scripts/apply-eh-git-destructive-guard.sh) | 2026-08-02 main 上 `reset --hard` 実害 |
 
-**残未実装**: なし（10/10 完了）。EH-7 の GitHub branch protection 自動連携は別 PBI 候補。
+EH-8（metrics privacy）と EH-13（承認トークン直書き block、[`approval-token-guard.md`](./approval-token-guard.md)）は上表に載せていない。各 hook の既定挙動は §0.2 を正本とする。EH-7 の GitHub branch protection 自動連携は別 PBI 候補。
 
 ### 4.1 3 モード設計
 
 | モード | 環境変数 | 挙動 |
 |-------|---------|------|
-| **default**（推奨初期値）| なし | 違反検出時は warning のみ、continue:true（block しない）。誤検出時の作業妨害を最小化 |
-| **strict** | `PLANGATE_HOOK_STRICT=1` | 違反検出時に block / exit 1。本番運用 / CI 等で有効化 |
-| **bypass** | `PLANGATE_BYPASS_HOOK=1` | 常時 pass。緊急対応 / 既知の例外時のみ使用、監査 log に必ず記録 |
+| **default**（推奨初期値）| なし | EH-1 / EH-2 / EH-6 などは違反検出時に warning のみ、continue:true（block しない）。誤検出時の作業妨害を最小化。**ただし EH-3 の HO・no-task 経路 / EH-9 / EH-12 / EH-13 は default でも block する**（§0.2） |
+| **strict** | `PLANGATE_HOOK_STRICT=1` | 違反検出時に block（`continue:false` または exit 2。EH-3 plan_hash 照合のみ exit 1 で、PreToolUse では止まらない / §0.2 の注）。本番運用 / CI 等で有効化 |
+| **bypass** | `PLANGATE_BYPASS_HOOK=1` | 常時 pass。緊急対応 / 既知の例外時のみ使用、監査 log に必ず記録。**EH-13 は bypass を参照しない** |
 
 ### 4.2 監査ログ
 
@@ -573,12 +623,12 @@ CLI プロセス計数のため CLI 維持）。
 
 ### 4.4 テスト
 
-- 単体: `sh tests/hooks/run-tests.sh` → **42 件 PASS**（#157 で 12 + #169 セッション A で +9 + B で +12 + C で +9）
+- 単体: `sh tests/hooks/run-tests.sh`（件数は実行結果を見る）
 - 統合: `sh tests/run-tests.sh` の TA-06 で hook 子テストを呼び出し
 
-### 4.5 全 10 hook 完了（#169 完走）
+### 4.5 #169 の完了
 
-**Issue #169 完了**。10/10 hooks 実装済（CLI / PreToolUse 構成）。残課題は GitHub branch protection 自動連携（EH-7 の上位拡張、外部 GitHub API 操作を伴うため別 PBI）。
+**Issue #169 完了**（CLI / PreToolUse 構成）。残課題は GitHub branch protection 自動連携（EH-7 の上位拡張、外部 GitHub API 操作を伴うため別 PBI）。
 
 ## 5. 既存 `.claude/settings.json` hooks との関係
 
