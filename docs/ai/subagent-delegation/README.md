@@ -1,6 +1,10 @@
 # サブエージェント委譲プロトコル — 正本 README
 
-> **Status**: Specification（v1）
+> **種別**: 規範（入口）＋ 設計（配置 ADR）
+> **効力**: あり（規範として運用。hook による機械強制はない。Specification v1）
+> **対象読者**: 上流リポジトリの運用者（本ディレクトリは plugin へ同期されない）
+> **要約**: オーケストレータがサブエージェントへ委譲するときの標準プロトコルの入口。配置 ADR・オーケストレータ責務・委譲の流れの図・索引を持ち、契約本体は各ファイルに譲る。
+>
 > 親: [#710](https://github.com/s977043/plangate/issues/710) サブエージェント委譲プロトコルをPlanGate運用に組み込む
 > 本ファイルが対応する子 Issue: [#711](https://github.com/s977043/plangate/issues/711)（配置 ADR）
 > 併設ファイルが対応する子 Issue: [#712](https://github.com/s977043/plangate/issues/712)〜[#716](https://github.com/s977043/plangate/issues/716)（§4 索引を参照）
@@ -100,26 +104,27 @@ Agent）へ調査・レビュー・実装を委譲する際の**標準プロト�
   `.claude/skills/codex-multi-agent` を参照する（[`plangate-flow-integration.md`](./plangate-flow-integration.md)
   から接続）。
 
-### 2.6 HO wiring 対象（本プロトコルからの参照導線・非直接編集）
+### 2.6 参照導線（適用済み）
 
-以下は Hardening Override（HO）対象パスであり、本プロトコルの正本ファイル自体は
-これらを**直接編集しない**。参照導線の追加は
-`scripts/apply-subagent-delegation-wiring.sh`（非 HO・dry-run 適用スクリプト）に
-隔離し、[`ho-change-workflow.md`](../ho-change-workflow.md) の標準フロー
-（仕様 docs + apply script を同一 PR に置き、HO 実ファイルは含めない → Human が
-`--dry-run` 確認後に適用）に従う。
+本プロトコルへの参照導線は、下表のとおり**すでに入っている**。再適用は不要。
+HO ファイルの 4 行は `scripts/apply-subagent-delegation-wiring.sh` を Human が
+適用した差分で、PR [#835](https://github.com/s977043/plangate/pull/835)
+（2026-07-12）でコミットされた。導線を変えるときは
+[`ho-change-workflow.md`](../ho-change-workflow.md) の標準フロー（仕様 docs +
+apply script を同一 PR に置き、HO 実ファイルは含めない → Human が `--dry-run`
+確認後に適用）に従う。
 
-| 参照導線                 | 対象 HO ファイル                             | 内容                                                                                                                                                                               |
-| ------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ★非 HO・最優先           | [`project-rules.md`](../project-rules.md) §G | 委譲プロトコル正本への参照を 1 行追加（直接編集可、apply-script 不要）。CLAUDE.md / AGENTS.md はこの表を継承するため主導線になる                                                   |
-| HO・apply-script 必須    | `.claude/rules/orchestrator-mode.md`         | 「既存ルールとの関係」表に demarcation 行を追加（親子 PBI Gate = 本ルール正本 / サブエージェント派遣プロンプト契約層 = `docs/ai/subagent-delegation/` と矛盾させない棲み分け明記） |
-| HO・apply-script 推奨    | `.claude/rules/responsibility-classes.md`    | 「既存ルール対応」表に、オーケストレータの受け入れ確認・派遣プロンプト作成 = AI-owned／P0 要判断承認 = Human-owned の責務帰属行を追加                                              |
-| HO・apply-script（任意） | `CLAUDE.md`                                  | 「Claude Code 固有参照」節に正本 1 行（discoverability 補強目的。`project-rules.md` §G 継承で足りるため省略可）                                                                    |
-| HO・apply-script（任意） | `AGENTS.md`                                  | CLAUDE.md と対の 1 行（Codex parity。省略可）                                                                                                                                      |
+| 対象ファイル                                 | 種別 | 状態                                      | 内容                                                                                                 |
+| -------------------------------------------- | ---- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [`project-rules.md`](../project-rules.md) §G | 非 HO | 適用済み（#723、2026-07-05）              | 委譲プロトコル正本への参照 1 行。CLAUDE.md / AGENTS.md はこの表を継承するため主導線になる            |
+| `.claude/rules/orchestrator-mode.md`         | HO   | 適用済み（#835、Human 適用）              | 「既存ルールとの関係」表の棲み分け行（親子 PBI Gate と派遣プロンプト契約層を矛盾させない）           |
+| `.claude/rules/responsibility-classes.md`    | HO   | 適用済み（#835、Human 適用）              | 「既存ルール対応」表の責務帰属行（派遣プロンプト作成・受け入れ確認 = AI-owned／P0 承認 = Human-owned） |
+| `CLAUDE.md`                                  | HO   | 適用済み（#835、Human 適用）              | 「Claude Code 固有参照」節の正本 1 行                                                                |
+| `AGENTS.md`                                  | HO   | 適用済み（#835、Human 適用）              | CLAUDE.md と対の 1 行（Codex parity）                                                                |
 
-非 HO の追加導線として `README.md` 主要ドキュメント一覧表・
-[`docs/orchestrator-mode.md`](../../orchestrator-mode.md) の棲み分け節にも直接追記
-できる（HO 12 カテゴリ非該当のため apply-script 不要）。
+非 HO の追加導線（ルート `README.md` の主要ドキュメント一覧表、
+[`docs/orchestrator-mode.md`](../../orchestrator-mode.md) の棲み分け節）は
+未追記で、HO 対象外のため apply script なしで追記できる。
 
 ## 3. オーケストレータ責務（#710 方針 1 の転記）
 
@@ -131,6 +136,30 @@ Agent）へ調査・レビュー・実装を委譲する際の**標準プロト�
 - 最低限の受け入れ確認（下記チェックリスト）
 - 要判断事項の P0 / P1 / P2 順のユーザー確認（→ [`outcome-contract.md`](./outcome-contract.md)）
 - 同一サブエージェントへの `SendMessage` 追指示
+
+次の図は、上の責務と下の受け入れ確認を 1 回の委譲の時系列に並べたもの。
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant O as Orchestrator
+  participant S as Subagent
+  O->>O: 派遣プロンプトを作る（必須 8 要素 / dispatch-template.md）
+  O->>S: Agent 起動
+  S->>S: 作業（行動規範 / behavior-norms.md）
+  S-->>O: 報告（最終行に OUTCOME）
+  O->>O: 受け入れ確認 5 項目（outcome-contract.md §6）
+  alt OUTCOME: success
+    O-->>U: 結果を返す
+  else OUTCOME: partial / failure
+    O->>S: 必要に応じて SendMessage で追指示（4-D / plangate-flow-integration.md #5）
+  end
+  opt 要判断事項 P0 がある
+    O->>U: P0 → P1 → P2 の順に確認
+    U-->>O: 判断
+    O->>S: SendMessage で追指示（4-D）
+  end
+```
 
 ただし、**ユーザーへ返す前に**以下だけ確認する（丸呑み禁止 / #710 注意点）。
 
@@ -157,9 +186,6 @@ Agent）へ調査・レビュー・実装を委譲する際の**標準プロト�
 | [`behavior-norms.md`](./behavior-norms.md)                         | [#714](https://github.com/s977043/plangate/issues/714) | サブエージェント行動規範（軽量版 / フル版）                                   |
 | [`plangate-flow-integration.md`](./plangate-flow-integration.md) | [#715](https://github.com/s977043/plangate/issues/715) | Plan → Review → Approval → Execution への委譲プロトコル接続                   |
 | [`examples.md`](./examples.md)                                   | [#716](https://github.com/s977043/plangate/issues/716) | サンプル派遣プロンプト・OUTCOME 出力例・検証手順                              |
-
-> 各子 Issue は独立した並行タスクとして作業される想定のため、上記リンク先が
-> 一時的に未作成の場合がある。最終的に全ファイルが揃った時点で本索引が完成する。
 
 ## 5. 非ゴール（既存運用との不変確認 / #710 受け入れ条件「既存 PlanGate 運用と矛盾しない」）
 
