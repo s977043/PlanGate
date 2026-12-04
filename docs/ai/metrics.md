@@ -1,5 +1,10 @@
 # Metrics v1 — Operational Guide
 
+> **種別**: ガイド
+> **効力**: あり（opt-in。`bin/plangate metrics` を呼んだときのみ動く。CLI は上流リポジトリの clone 時のみ）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: TASK の成果物と hook ログから workflow event を `events.ndjson` に集め、TASK 別・mode 別に集計する手順。
+>
 > **Status**: v1
 > **Review cadence**: On change
 > **Owner**: Engineering / Governance
@@ -21,6 +26,47 @@ PlanGate workflow event を構造化 metrics として保存・集計可能に�
 | `scripts/metrics_reporter.py` | events.ndjson から TASK 別 / aggregate summary を生成 |
 | `bin/plangate metrics` | 上記のラッパ CLI |
 | `docs/working/_metrics/events.ndjson` | append-only metrics log（**.gitignore 対象、commit 禁止**）|
+
+### 2.1 metrics・振り返りのデータフロー
+
+次の図は、本書（metrics）と [`keep-rate.md`](./keep-rate.md) / [`eval-runner.md`](./eval-runner.md) / [`reporting.md`](./reporting.md) / [`retro-phase.md`](./retro-phase.md) / [`seeds-hygiene.md`](./seeds-hygiene.md) に分かれて書かれているデータの流れを 1 枚にまとめたもの。各ノードの詳細は各文書が正本。
+
+```mermaid
+flowchart LR
+  ART["TASK artifact<br/>pbi-input / plan / c3.json / handoff 等"]
+  HEL["_audit/hook-events.log"]
+  GIT["git log"]
+
+  subgraph M["metrics（本書）"]
+    COL["metrics_collector.py<br/>--collect"]
+    EV[("events.ndjson<br/>gitignore・EH-8")]
+    REP["metrics_reporter.py<br/>--report / --validate"]
+    OUT["TASK 別・aggregate・by_mode<br/>handoff §7（--markdown-section）"]
+  end
+
+  ART --> COL
+  HEL --> COL
+  GIT --> COL
+  COL --> EV --> REP --> OUT
+
+  ART --> EVR["eval-runner<br/>eval-result.json"]
+  ART --> KR["keep-rate<br/>keep-rate-result.json"]
+  GIT --> KR
+
+  subgraph R["期間集計（reporting.md）"]
+    PR["plangate report<br/>--from / --to"]
+    RPT["_reports/report-*.md"]
+  end
+
+  ART --> PR
+  HEL --> PR
+  EVR --> PR
+  KR -. 任意入力 .-> PR
+  PR --> RPT --> RT["retrospective-template<br/>KPT → PBI 候補（人間判断）"]
+
+  ART -. "WF-06 retro（opt-in・人間 confirm）" .-> SEEDS["improvement-seeds.md<br/>追記専用"]
+  SEEDS -. "seeds hygiene（仕様のみ）" .-> DIG["digest"]
+```
 
 ## 3. 使い方
 
@@ -98,6 +144,10 @@ git が無い / commit が見つからない場合は silent に skip。
 出力例（aggregate text）：
 
 ```text
+## By mode (H-3)
+- **light**: V-1 12/14 PASS (85.71%) / C-3 APPROVED=10 / hook_violations=2
+- **standard**: V-1 5/5 PASS (100.0%) / C-3 APPROVED=5 / hook_violations=0
+```
 
 ### 3.6 整合性検証（v8.6.0 PR5 / H-1）
 
@@ -128,14 +178,14 @@ ts >= 指定 ISO 日時の event のみで集計する。`YYYY-MM-DD` 略記時�
 bin/plangate doctor --json
 # {
 #   "scope": "v8.6.0 Metrics & Privacy",
-#   "checks": [...16 件...],
+#   "checks": [...],
 #   "failures": 0,
 #   "warnings": 0,
 #   "passed": true
 # }
 ```
 
-CI 統合用。v8.6.0 metrics & privacy セクション 16 check の結果を JSON で返す。`failures > 0` で exit 1。
+CI 統合用。v8.6.0 metrics & privacy セクションの各 check の結果を JSON で返す。`failures > 0` で exit 1。
 
 ### 3.8 tool_error の記録方針（#203 PBI-HI-010）
 
@@ -149,11 +199,6 @@ category は [tool-error-taxonomy.md](./tool-error-taxonomy.md) §2 の enum
 ```sh
 echo '{"schema_version":"1.1","ts":"2026-05-17T00:00:00Z","task_id":"TASK-XXXX","event":"tool_error","tool_error_category":"edit_patch_failure","tool_name":"Edit","phase":"D"}' \
   >> "$EVENTS_LOG"
-```
-
-## By mode (H-3)
-- **light**: V-1 12/14 PASS (85.71%) / C-3 APPROVED=10 / hook_violations=2
-- **standard**: V-1 5/5 PASS (100.0%) / C-3 APPROVED=5 / hook_violations=0
 ```
 
 ## 4. Privacy
@@ -180,12 +225,10 @@ echo '{"schema_version":"1.1","ts":"2026-05-17T00:00:00Z","task_id":"TASK-XXXX",
 
 ## 5. Schema 検証
 
+§3.6 の `bin/plangate metrics --validate` を使う（`events.ndjson` 全行を `schemas/plangate-event.schema.json` で検証する）。
+
 ```bash
-python3 -c "import json,jsonschema,sys; \
-  schema=json.load(open('schemas/plangate-event.schema.json')); \
-  events=[json.loads(l) for l in open('docs/working/_metrics/events.ndjson') if l.strip()]; \
-  [jsonschema.validate(e,schema) for e in events]; \
-  print(f'{len(events)} events valid')"
+bin/plangate metrics --validate
 ```
 
 ## 6. Baseline 比較
@@ -222,7 +265,7 @@ baseline と metrics summary を組み合わせると、改善前後の差分が
 ## 9. 関連
 
 - [Issue #195 PBI-HI-001 Metrics v1](https://github.com/s977043/plangate/issues/195)
-- [docs/ai/metrics-privacy.md](./metrics-privacy.md) — §3 Allowed / §4 Forbidden / privacy 強制 3 層
+- [docs/ai/metrics-privacy.md](./metrics-privacy.md) — §3 Allowed / §4 Forbidden / §10 違反検出（privacy 強制の層）
 - [docs/ai/eval-baselines/2026-05-04-baseline.md](./eval-baselines/2026-05-04-baseline.md) — 比較起点 baseline
 - [docs/ai/harness-improvement-roadmap.md](./harness-improvement-roadmap.md) — Phase 1 (#195) を含むロードマップ
 - [docs/ai/issue-governance.md](./issue-governance.md) — Issue / Label / Milestone Governance（v8.6.0 governance trio の一角）
