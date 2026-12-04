@@ -619,7 +619,7 @@ EH-8（metrics privacy）と EH-13（承認トークン直書き block、[`appro
 
 **apply を実行する Human が**、settings を apply する前に `git status --porcelain` が空であることを確認したうえで **共有 checkout を patched hook を含む ref（main）へ**切り替える（未コミット変更がある共有 checkout を AI が切り替えない）。settings だけ先に apply すると旧 hook + Bash 配線で no-task の全 Bash が停止する（2026-09-05 実害）。apply 後は `grep -c BASH_LANE_NOOP scripts/hooks/check-plan-hash.sh` が 1 以上であることを確認する（apply 手順の正本は [`settings-wiring-contract.md`](settings-wiring-contract.md)「検証・適用」）。
 
-**CLI 配線（TASK-0143 / apply-script 適用後）**: EH-4 は `plangate verify` V-1 前（strict=1）、EH-5 は V-1 後（warn）で発火。EH-7 / EHS-1 / EHS-2 / EHS-3 は引き続き手動呼び出し。
+**CLI 配線（TASK-0143 / apply-script 適用後）**: EH-4 は `plangate verify` V-1 前（strict=1）、EH-5 は V-1 後（warn）で発火。EHS-1 / EHS-2 / EHS-3 は `verify` / `handoff --verify` に配線済み（§0 冒頭の表、TASK-0145〜0147）。EH-7 は `bin/plangate` が merge 前の手動実行を案内するだけで、自動では発火しない。
 
 ### 4.4 テスト
 
