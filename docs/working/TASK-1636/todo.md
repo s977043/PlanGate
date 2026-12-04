@@ -29,7 +29,7 @@
 
 ### 2. テスト（RED）
 
-- [ ] T-03: `setUp` の realpath 化、docstring 修正、`run_installer(rc=, expect=)` への置き換え
+- [ ] T-03: `setUp` の realpath 化、docstring 修正、`run_installer(rc=, expect=)` への置き換え。`test_legacy_manifest_never_authorizes_deletion` の撤去の期待を rc=1 + E-2 に変える（Q-2 の決定。`plan.md` Task 1 Step 2b）
   - Owner: agent
   - depends_on: T-02
   - files: `tests/test_installer_ownership.py`
@@ -41,7 +41,7 @@
   - files: `tests/test_installer_ownership.py`
   - rollback: `git checkout -- tests/test_installer_ownership.py`
   - 🚩 チェックポイント: なし
-- [ ] T-05: TC-10〜16、TC-22〜24、TC-E02、TC-E04 を追加し、legacy テストの if/else を除く
+- [ ] T-05: TC-10〜16、TC-22〜25、TC-E02、TC-E04 を追加し、legacy テストの if/else を除く
   - Owner: agent
   - depends_on: T-04
   - files: `tests/test_installer_ownership.py`
@@ -62,19 +62,19 @@
   - files: `install.sh`
   - rollback: 当該 commit を `git revert`
   - 🚩 チェックポイント: TC-01〜09、TC-E01、TC-E03 が GREEN
-- [ ] T-08: v1 ガードと撤去の文言
+- [ ] T-08: `--force` の v1 ガード（E-1）、`--force` なし導入の警告（W-A）、撤去の rc≠0（E-2 / E-3）、共存時の案内（W-B）
   - Owner: agent
   - depends_on: T-07
   - files: `install.sh`
   - rollback: 当該 commit を `git revert`
-  - 🚩 チェックポイント: TC-10〜13、TC-E02、TC-E04 が GREEN
+  - 🚩 チェックポイント: TC-10〜13、TC-25、TC-E02、TC-E04 が GREEN。Q-6 が W-A + W-B 以外で回答されていたら、着手前に plan の差分改訂と再承認に戻す
 - [ ] T-09: 移行手順の節を追加する
   - Owner: agent
   - depends_on: T-08
   - files: `docs/plangate-plugin-migration.md`
   - rollback: 当該 commit を `git revert`
   - 🚩 チェックポイント: TC-14、TC-22 が GREEN（TC-22 の件数表示は T-10 の後）
-- [ ] T-10: 件数の表示、Python からの案内、`_print_caveats` と `_skip` の削除（Q-5 の判断が前提）
+- [ ] T-10: 件数の表示、Python からの案内、`_print_caveats` と `_skip` の削除（Q-5 で範囲に含めると決定、2026-12-04）
   - Owner: agent
   - depends_on: T-08
   - files: `install.sh`
@@ -95,7 +95,7 @@
   - files: 読取: `tests/test_installer_ownership.py`
   - rollback: 不要（検証のみ）
   - 🚩 チェックポイント: なし
-- [ ] T-13: TC-21（MU-1〜16）をスクラッチパッドのコピーで実行し、結果を保存する
+- [ ] T-13: TC-21（MU-1〜19）をスクラッチパッドのコピーで実行し、結果を保存する
   - Owner: agent
   - depends_on: T-12
   - files: `docs/working/TASK-1636/evidence/verification/`
@@ -143,7 +143,13 @@
   - files: なし
   - rollback: 不要
   - 🚩 チェックポイント: `plan.md` の配置と `.md` 以外の編集の前提
-- [ ] H-01: **C-3 ゲート**（`plan.md` Q-1〜Q-5 の判断を含む）。`bin/plangate approve TASK-1636` を TTY で実行する
+- [ ] H-01: **C-3 ゲート**（`plan.md` Q-1〜Q-6 の判断を含む）。`bin/plangate approve TASK-1636` を TTY で実行する
+  - [x] Q-1: いいえ。`--force` なしは従来どおり通し、`--force` ありは rc≠0 で書き込み前に停止（根拠: 2026-12-04 Human 回答）
+  - [x] Q-2: v1 のみ・manifest なしの撤去は rc≠0。何も消さない点は維持し文言で明示（根拠: 2026-12-04 Human 回答）
+  - [x] Q-3: RiverReview の計画レビューを C-2 として十分とみなす（根拠: 2026-12-04 Human 回答）
+  - [ ] Q-4: 改訂後の AC（`pbi-input.md` AC-05 / AC-06 ほか）の確定
+  - [x] Q-5: 案内の復旧を範囲に含める。AC-07 維持（根拠: 2026-12-04 Human 回答）
+  - [ ] Q-6: Q-1 で残る穴への手当て（W-A + W-B を採るか、W-C か）
   - Owner: human
   - depends_on: T-00
   - files: `docs/working/TASK-1636/approvals/c3.json`

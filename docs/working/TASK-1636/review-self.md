@@ -9,7 +9,7 @@ created_by: orchestrator
 
 # TASK-1636 セルフレビュー結果（C-1）
 
-> レビュー日: 2026-11-05 / 簡易 C-1 再実行: 2026-11-06 02:38（R-001〜R-007 の反映後）
+> レビュー日: 2026-11-05 / 簡易 C-1 再実行: 2026-11-06 02:38（R-001〜R-007 の反映後）、2026-12-04（R-008〜R-011 の反映後。末尾の節）
 > 判定: **PASS** — critical=0, major=0, minor=1（WARN 1 件）
 > 作成者自身のレビューであり、独立性はない。C-2 は代替実施で WARN（`review-external.md`、`plan.md` Q-3）。
 >
@@ -178,7 +178,7 @@ created_by: orchestrator
 ### C1-B1B2-16: B-1確認質問
 - **result**: WARN
 - **category**: plan
-- **finding**: Human への確認質問は未実施。`pbi-input.md` は AI の下書きで、確認は Q-1〜Q-5 として C-3 に送っている。
+- **finding**: Human への確認質問は未実施。`pbi-input.md` は AI の下書きで、確認は Q-1〜Q-5 として C-3 に送っている。（2026-12-04 追記: Q-1 / Q-2 / Q-3 / Q-5 は Human が回答済み。Q-4 と新設の Q-6 が未回答なので WARN を継続）
 - **evidence_ref**: —
 - **impacted_files**: [`docs/working/TASK-1636/pbi-input.md`]
 - **suggested_action**: C-3 で Q-1〜Q-5 を判断する
@@ -212,6 +212,23 @@ created_by: orchestrator
 - **finding**: UI を含まない。
 - **evidence_ref**: —
 - **impacted_files**: []
+
+## 簡易 C-1 再実行（2026-12-04、Human 決定 Q-1 / Q-2 / Q-3 / Q-5 の反映後）
+
+> 対象: `plan.md`、`pbi-input.md`、`test-cases.md`、`todo.md` の改訂（`review-external.md` R-008〜R-011）。Plan 項目（`C1-PLAN-01`〜`07`）のみ。作成者自身のレビューで独立性はない。
+> 判定: **PASS**（WARN 1 件。上記 `C1-B1B2-16` は Q-4 / Q-6 が未回答のため継続）
+
+| check_id | result | finding |
+|---|---|---|
+| C1-PLAN-01 受入基準網羅性 | PASS | 改訂後の AC-05 は Task 3 Step 1 / 3 と TC-10〜12、TC-E02、TC-E04 に、AC-06 は Task 1 Step 2b、Task 3 Step 2 / 4 と TC-13、TC-14、TC-22、TC-25 に対応する。AC-05 の `--force` なし経路（Q-1）と撤去の rc≠0（Q-2）の両方に専用 TC がある |
+| C1-PLAN-02 Unknowns処理 | PASS | Q-1 / Q-2 / Q-3 / Q-5 を決定（2026-12-04、Human）として表に記録した。Q-4 は未回答のまま残した。Q-1 の決定で残る穴（P-06 / CLM-003）を明記し、手当ての選択を Q-6 として Human に残した。W-A / W-B と E-2 / E-3 は未試作であることを Recommended Approach と `review-external.md` に書いた |
+| C1-PLAN-03 スコープ制御 | PASS | 変更ファイルは Files 表の範囲内（`install.sh` と既存テストと移行文書）。新しい CLI オプション、依存、HO パスはない。W-C（共存状態の `--force` も止める）は Q-1 の条件を広げるので AI では採らず Q-6 に回した |
+| C1-PLAN-04 テスト戦略 | PASS | 新しい分岐（W-A、W-B、E-2、E-3）ごとに TC と変異（MU-17〜19）を割り当てた。旧 M2-C を変異 MU-7 として残し、Q-1 の決定からの退行を検出する。TC-10 を `snapshot()` 比較にして MU-8 の検出を TC-10 へ移した |
+| C1-PLAN-05 Work Breakdown Output | PASS | Task 3 の Step と完了条件を改訂後の TC に合わせた。Task 1 に既存テストの期待値変更（Step 2b）を足し、Replan Trigger に当たらない理由を書いた |
+| C1-PLAN-06 依存関係 | PASS | T-08 に「Q-6 が W-A + W-B 以外なら plan の差分改訂と再承認に戻す」チェックポイントを足した。C-3 後の plan 編集が plan_hash を無効にする順序と矛盾しない |
+| C1-PLAN-07 動作検証自動化 | PASS | 追加 TC はすべて `tests/test_installer_ownership.py` で自動化でき、`sh tests/run-tests.sh` の CI 経路に乗る |
+
+**整合の確認**: 決定の記録（`plan.md` Human の決定）、AC（`pbi-input.md`）、TC、todo の H-01 の [x] が一致する。stale な記述（M2-C の採用、MU-1〜16、撤去 rc=0 の維持）が残っていないことを grep で確認した。
 
 ## 自動修正ログ
 

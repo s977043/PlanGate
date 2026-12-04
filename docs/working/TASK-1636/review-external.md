@@ -73,3 +73,36 @@ created_by: orchestrator
 - **Plan Alignment**: 反映は計画の中で完結し、新しい CLI オプションや依存は増えていない。
 - **Evidence Alignment**: R-NNN と TC の対応は `test-cases.md` の Verification Trace にある。
 - **Production Readiness**: v1 利用者の導入の rc が変わる点と撤去の rc は `plan.md` Q-1、Q-2 の Human 判断待ち。
+
+## 追記（2026-12-04）: Human 決定による計画改訂
+
+> 追記専用。上の指摘と監査表は書き換えない。改訂対象は head `58b6f8f9` の計画一式。
+
+### C-2 の十分性（Q-3）
+
+Human が 2026-12-04 に「RiverReview の計画レビューを C-2 として十分とみなす」と回答した。上記の verdict WARN と未充足リスク（レーン未分離、正規ルーティング未適用）は記録として残し、C-2 の追加実施はしない。
+
+### 指摘
+
+| ID | Severity | 指摘 | 出典 |
+|---|---|---|---|
+| R-008 | major | Q-1 の Human 決定（v1 のみ・v2 なしの `--force` なし導入は従来どおり通す。`--force` ありは書き込み前に rc≠0）が計画と逆。採用案を M2-C から M2-B に変え、AC-05 と関連 TC を改める | 2026-12-04 Human 回答（Q-1） |
+| R-009 | major | Q-1 の決定で P-06 / CLM-003 の穴（`--force` なし導入で v2 が生まれ、以後「v2 なし」で見分けられない）が残る。手当てを示し、選択を Human に残す | R-008 の帰結（AI の分析） |
+| R-010 | major | Q-2 の Human 決定（v1 のみ・manifest なしの撤去は rc≠0、何も消さない）が計画と逆。撤去文言、AC-06、TC-13 / TC-22 を改め、manifest なしの撤去の TC を足す。既存テスト `test_legacy_manifest_never_authorizes_deletion` の rc 期待も変わる | 2026-12-04 Human 回答（Q-2） |
+| R-011 | minor | Q-5 の Human 決定（案内の復旧を含める）を計画へ確定として記録する | 2026-12-04 Human 回答（Q-5） |
+
+### 監査表（追記分）
+
+`reflected_in` の commit は本改訂の commit。commit 後に SHA を本表へ追記しない（本表を含む commit は自身の SHA を持てないため。`git log --grep "Refs: R-008"` で特定する）。
+
+| R-NNN | status | reflected_in(commit) | notes |
+|---|---|---|---|
+| R-008 | reflected | 本改訂の commit（`Refs: R-008`） | `plan.md` Human の決定、major-2 比較表、状態と挙動の一覧、Task 3、MU-6〜8。`pbi-input.md` AC-05、CLM-002 / 003 / 007。TC-10〜12、TC-E02 |
+| R-009 | reflected（手当ての選択は Human 待ち） | 本改訂の commit（`Refs: R-009`） | `plan.md`「Q-1 で残る穴と手当て」、Q-6。W-A / W-B を AC-05、TC-11、TC-E04、MU-17 / 19 に反映。W-C を採る場合は差分改訂 |
+| R-010 | reflected | 本改訂の commit（`Refs: R-010`） | `plan.md` E-2 / E-3、Task 1 Step 2b、Task 3、移行手順 Step 6、Backward compatibility。AC-06、CLM-006。TC-13、TC-22、TC-25、MU-18。R-005 は manifest なしの撤去が main と同じ rc=1 に戻ることで解消 |
+| R-011 | reflected | 本改訂の commit（`Refs: R-011`） | `plan.md` Task 4 見出し、`todo.md` T-10 / H-01 |
+
+### 未検証（追記分）
+
+- W-A / W-B と E-2 / E-3 の挙動は未試作。`--force` のガードは P-15 の試作（全導入を止める版）に条件を足した形で、`--force` なしの経路は P-05 / P-06 の実測どおり。exec の RED / GREEN と変異（MU-17〜19）で確認する。
+- 本改訂に対する独立レビューは実施していない（Q-3 の決定により C-2 の追加はしない）。簡易 C-1 は `review-self.md` に追記した。

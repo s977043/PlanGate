@@ -49,7 +49,7 @@ PR #1639（head `e683fd4d`）の所有権保護を保ったまま、symlink を�
 ### In Scope
 
 - major-1: target の正規化と、解決できない symlink の拒否
-- major-2: v1 のみの状態での導入拒否、撤去時の案内、移行手順の文書化
+- major-2: v1 のみの状態での `--force` 導入の拒否、`--force` なし導入の警告、撤去の rc≠0 と案内、移行手順の文書化（Q-1 / Q-2 の決定に従う）
 - 導入結果の表示と案内の復旧: 件数の表示、変更があったときだけの完了案内、実行できる更新・撤去コマンド。未使用の `_print_caveats` と `_skip` の削除（Q-5）
 - minor 5 件（テストの検証強化、legacy テスト、ctime テスト、docstring、TOCTOU の明記）
 
@@ -102,11 +102,19 @@ PR #1639（head `e683fd4d`）の所有権保護を保ったまま、symlink を�
 
 ## Questions / Unknowns
 
-- **Q-1（Human, C-3）**: v1 のみで `--force` なしの導入も rc≠0 にしてよいか。推奨は「はい」（案 M2-C）。だめなら `plan.md` を差分改訂する。
-- **Q-2（Human, C-3）**: 撤去は v1 のみで rc=0 を維持する案でよいか。manifest が何もない撤去も、main は rc=1、本ブランチは rc=0 で、既に挙動が変わっている（R-005）。推奨は両方 rc=0（「何も消さなかった」ことを文言で明示する）。自動化が「撤去できた」と誤認しうる点は残る。
-- **Q-3（Human, C-3）**: RiverReview の計画レビューを C-2 として十分とみなすか（`review-external.md`。verdict は WARN）。担当エージェントは unavailable で、独立の汎用エージェントが代替した。推奨は十分とみなすこと。設計妥当性とコードベース整合のレーンを分けていない点は残る。
-- **Q-4（Human, C-3）**: `pbi-input.md` は AI の下書きなので、AC の確定を C-3 で確認する。
-- **Q-5（Human, C-3, R-006）**: レビュー指摘にない案内の復旧（現 head では呼び出し元がない `_print_caveats` を、件数つきの Python 側の案内に置き換える）を範囲に含めてよいか。推奨は「はい」。v1 利用者の更新経路と major-2 の案内に直結するため。不要なら Task 4 を件数表示だけに減らす。
+### Human の決定（2026-12-04、決定者: Human。チャットでの回答）
+
+| Q | 問い | 決定 | 推奨との関係 | 反映先 |
+|---|---|---|---|---|
+| Q-1 | v1 のみ・v2 なしで `--force` なしの導入も rc≠0 にするか | **いいえ**。`--force` なしは従来どおり通す。`--force` ありは rc≠0 で書き込み前に停止する（rc=0 なのに何も更新しない major-2 は直す） | 推奨（はい / M2-C）と逆 | major-2 の比較表（M2-B 採用）、Task 3、AC-05、TC-10〜12、TC-E02 |
+| Q-2 | 撤去を v1 のみで rc=0 にするか（manifest が何もない撤去も含む） | **rc≠0 にする**。v1 のみ・manifest なしの撤去は rc≠0 で終える。何も消さない点は維持し、文言で明示する | 推奨（両方 rc=0）と逆 | 撤去時の文言、Task 3、AC-06、TC-13、TC-22、TC-25 |
+| Q-3 | RiverReview の計画レビューを C-2 として十分とみなすか | **十分とみなす** | 推奨どおり | `review-external.md` |
+| Q-5 | 案内の復旧（件数表示と Python 側の案内）を範囲に含めるか | **含める**（AC-07 を維持） | 推奨どおり | Task 4（変更なし） |
+
+### 未決の問い
+
+- **Q-4（Human, C-3）**: `pbi-input.md` は AI の下書きなので、AC の確定を C-3 で確認する。上の決定に合わせて AC-05 / AC-06 を改訂した。改訂後の AC を見て Human が回答する。
+- **Q-6（Human, C-3。Q-1 の決定で残る穴への手当て）**: 後述「Q-1 で残る穴と手当て」の W-A + W-B（警告と案内の文言のみ、rc は変えない）を採るか。推奨は「はい」。代替は W-C（v1 と v2 が共存する状態の `--force` も rc≠0）。W-C は Q-1 で決めた「v2 なし」の条件を広げるので、AI では決めない。AC-05 は推奨（W-A + W-B）で書いてある。W-C を採るなら AC-05 と TC-E04 を差分改訂する。
 
 **検証の限界（Human の判断事項ではない）**: Linux の実機実行はローカルでできない。PR の CI（`sh tests/run-tests.sh`）で確認する。macOS は CI がないのでローカル実行の証跡で確認する。
 
@@ -146,24 +154,50 @@ PR #1639（head `e683fd4d`）の所有権保護を保ったまま、symlink を�
 | 案 | Evidence | Complexity Cost | New Abstractions | Current-Need Trace | Verification | Trade-offs | 判定 |
 |---|---|---|---|---|---|---|---|
 | M2-A: 警告して rc=0 | P-05 | 低 | なし | — | — | スクリプトや CI では成功に見えたまま。major-2 の中心が残る | 不採用 |
-| M2-B: `--force` のときだけ rc≠0 | P-05, P-06 | 低 | なし | AC-05 の一部 | — | `--force` なしの導入が v2 を作ると以後は検出できない（P-06） | 不採用 |
-| M2-C: v1 あり・v2 なしの導入は常に rc≠0、書き込み前に停止 | P-15 | 低（2 行 + 文言） | なし | AC-05, AC-06 | TC-10〜13 | P-06 の素通りが起きない。`--force` なしの既存利用者も止まる（Q-1） | **採用** |
+| M2-B: v1 あり・v2 なしの `--force` 導入だけ rc≠0、書き込み前に停止。`--force` なしは従来どおり進め、警告を出す | P-05, P-06, P-15 | 低（ガード 2 行 + 警告 + 文言） | なし | AC-05, AC-06 | TC-10〜13, TC-E02 | major-2（`--force` が rc=0 で何も更新しない）は直る。`--force` なしの既存利用者は止まらない。`--force` なしの導入が v2 を作ると以後「v2 なし」では見分けられない（P-06。下記「Q-1 で残る穴と手当て」） | **採用**（Q-1 の Human 決定、2026-12-04） |
+| M2-C: v1 あり・v2 なしの導入は常に rc≠0、書き込み前に停止 | P-15 | 低（2 行 + 文言） | なし | AC-05, AC-06 | — | P-06 の素通りが起きないが、`--force` なしの既存利用者も止まる | 不採用（Q-1 の Human 決定。当初の推奨案） |
 | M2-D: v1 記載のファイルを自動で所有扱い | #1636 | 中 | なし | なし | — | v1 は導入前のファイルも記録するので #1636 が再発する。既存方針に反する | 不採用 |
 | M2-E: `--adopt-legacy` を追加 | — | 中 | 新オプション | なし | — | 所有を証明できない点は同じ。削除の根拠を CLI で作れてしまう | 不採用 |
 
 **終了コード**: 既存の `fail()` と同じ rc=1。文言で区別できるので専用コードは足さない。
 
-**エラー文（`fail()` 経由）**:
+**状態と挙動の一覧**（v1 = `plangate-manifest.json`、v2 = `plangate-owned-v2.json`。「存在」は `lexists`、v1 の内容は読まない）:
+
+| 状態 | 操作 | rc | 書き込み / 削除 | 出力 |
+|---|---|---|---|---|
+| v1 あり・v2 なし | 導入 `--force`（`--dry-run` の有無によらず） | 1 | 0 件（書き込み前に停止） | エラー文 E-1 |
+| v1 あり・v2 なし | 導入（`--force` なし） | 0（従来どおり） | 従来どおり。既存は `protected existing`、新しい配布ファイルはコピーし v2 を作る。`--dry-run` なら 0 件 | 警告 W-A + summary |
+| v1 あり・v2 なし | 撤去（`--dry-run` の有無によらず） | 1 | 0 件 | エラー文 E-2（移行手順の参照あり） |
+| v1 なし・v2 なし | 撤去（`--dry-run` の有無によらず） | 1 | 0 件 | エラー文 E-3 |
+| v1 あり・v2 あり | 導入 / 撤去 | 従来どおり | 従来どおり（v1 を根拠にしない） | 既存の `legacy manifest retained` 行に移行手順の参照を足す（W-B） |
+| v2 のみ | 導入 / 撤去 | 不変 | 不変 | summary（Task 4） |
+
+**エラー文（`fail()` 経由、stderr、rc=1）**:
 
 ```text
-legacy manifest found (plangate-manifest.json) and no ownership manifest; nothing was changed. See "Migrating from a v1 manifest" in docs/plangate-plugin-migration.md
+E-1: legacy manifest found (plangate-manifest.json) and no ownership manifest; --force cannot update files this installer does not own. Nothing was changed. See "Migrating from a v1 manifest" in docs/plangate-plugin-migration.md
+E-2: no ownership manifest (plangate-owned-v2.json); nothing was removed. Legacy manifest found (plangate-manifest.json): see "Migrating from a v1 manifest" in docs/plangate-plugin-migration.md
+E-3: no ownership manifest (plangate-owned-v2.json); nothing was removed
 ```
 
-**撤去時の文言**（v2 なしで v1 あり。rc=0 を維持）:
+**警告文（rc は変えない）**:
 
 ```text
-[plangate] no verified ownership manifest; all files retained. See "Migrating from a v1 manifest" in docs/plangate-plugin-migration.md
+W-A: [plangate] WARNING: legacy manifest found (plangate-manifest.json) and no ownership manifest; files already present stay protected and will not be updated or removed by this installer. See "Migrating from a v1 manifest" in docs/plangate-plugin-migration.md
+W-B: [plangate] legacy manifest retained; do not use an older installer to uninstall. See "Migrating from a v1 manifest" in docs/plangate-plugin-migration.md
 ```
+
+E-2 / E-3 は撤去分岐の `if not manifest.exists():`（現行 `install.sh:257-259` の rc=0 の行）を置き換える。manifest なしの撤去の rc は main（rc=1）と同じに戻る（R-005 の解消）。
+
+#### Q-1 で残る穴と手当て
+
+- **穴（P-06 / CLM-003）**: v1 のみで `--force` なしの導入をすると、新しい配布ファイルがあれば v2 が作られる。以後は v1 と v2 の共存状態になり、E-1 の条件「v2 なし」に当たらない。共存状態の `--force` は rc=0 で進み、v1 の時代に置かれたファイルは `protected existing` のまま更新されない（v2 の記録にあるファイルだけが更新される）。major-2 と同じ「rc=0 で古いまま」が、共存状態に限って残る。summary の `protected=N`（Task 4）で件数は見えるが、rc では区別できない。
+- **手当て（推奨。Q-6）**:
+  - **W-A**: v1 あり・v2 なしの `--force` なし導入で、v2 が作られる前に警告を出し、移行手順を案内する。穴に入る瞬間に気づける。
+  - **W-B**: 共存状態の導入と撤去で、既存の `legacy manifest retained` 行に移行手順の参照を足す。穴に入った後も毎回気づける。
+  - どちらも文言だけで rc と書き込みは変えないので、Q-1 の決定（`--force` なしは従来どおり通す）と両立する。
+- **代替（Q-6 で Human が選ぶ場合）**: W-C = 共存状態の `--force` も rc≠0 で止める。穴は塞がるが、Q-1 の決定の条件（v2 なし）を広げるので AI では採らない。
+- **残す脅威**: W-A / W-B を採っても、警告を読まない自動化は共存状態の `--force` を成功と扱いうる。
 
 **移行手順（`docs/plangate-plugin-migration.md` の `install.sh を使う` に節を追加）**:
 
@@ -172,9 +206,9 @@ legacy manifest found (plangate-manifest.json) and no ownership manifest; nothin
 3. 各ファイルを、manifest の `version` の tag の配布物と 1 件ずつ比較する（R-003）: `git -C <clone> show "v<version>:plugin/plangate/<相対パス>" | cmp - <導入先のファイル>`。`files` のディレクトリは中のファイルごとに比較する。**cmp が一致したファイルだけ**を手で削除してよい。不一致、tag やファイルが見つからない、判断できないものは残す。空になったディレクトリは `rmdir` で消す。`rm -r` は使わない。
 4. `plangate-manifest.json` を `plangate-manifest.json.bak` に改名する（削除しない）。
 5. `sh <clone>/install.sh --claude --target <導入先の .claude>` を実行する。新しく置いたファイルは v2 で管理される。
-6. 残したファイルは `protected existing` と表示され、**以後 `--force` でも更新されず、撤去もされない**。新しい版が欲しいファイルは、内容を確認して手で削除してから再度導入する。すべて残した場合は `copied=0` で v2 は作られないが、rc=0 で正常である。
+6. 残したファイルは `protected existing` と表示され、**以後 `--force` でも更新されず、撤去もされない**。新しい版が欲しいファイルは、内容を確認して手で削除してから再度導入する。すべて残した場合は `copied=0` で v2 は作られないが、導入は rc=0 で正常である。このとき manifest が何もないので、撤去は E-3 で rc=1 になり何も消さない（Q-2 の決定。P-21 の実測は決定前の rc=0）。
 
-**v1 と v2 が共存する状態**: 通常は発生しない（M2-C 後は v2 を作る前に止まる）。利用者が v1 を戻した場合は従来どおり進み、v1 を根拠にしない。
+**v1 と v2 が共存する状態**: `--force` なしの導入で v2 が作られると発生する（上記「Q-1 で残る穴と手当て」）。利用者が v1 を戻した場合も同じ。どちらも従来どおり進み、v1 を根拠にしない。W-B で移行手順を案内する。
 
 ### 導入結果の表示と案内（R-001 / R-002）
 
@@ -193,15 +227,15 @@ legacy manifest found (plangate-manifest.json) and no ownership manifest; nothin
 
 ### Recommended Approach
 
-M1-A、M2-C、D-A を採用する（M2-C と D-A の範囲は Q-1、Q-5 の Human 判断が前提）。既存の検査と方針を変えずに入口と出口だけ足す形で、P-11〜P-22 の試作で成立を確認した。
+M1-A、M2-B（W-A / W-B つき）、D-A を採用する（M2-B は Q-1、撤去の rc は Q-2、D-A は Q-5 の Human 決定による。W-A / W-B は Q-6 の回答待ち）。既存の検査と方針を変えずに入口と出口だけ足す形で、P-11〜P-22 の試作で成立を確認した。M2-B のガードは P-15 の試作（全導入を止める版）から条件に `force` を足したもので、`--force` なしの経路は現行（P-05 / P-06）のまま。W-A / W-B と E-2 / E-3 は未試作で、exec の RED / GREEN で確認する。
 
 #### Why this is the minimum sufficient design
 
 - Required AC / constraints: AC-01〜AC-07。v1 を所有扱いしない方針
 - New abstractions / interfaces / dependencies: なし
-- Why each is needed now: `realpath` は major-1、事前検査は P-08 の穴、ガードは P-05 と P-06 に対応する
-- Simpler alternative considered: M1-B、M2-B（上表で棄却）
-- Observable behavior / contract / invariant: root より下の symlink を経由しない。v1 を根拠に削除も上書きもしない。止めるときは書き込まない
+- Why each is needed now: `realpath` は major-1、事前検査は P-08 の穴、`--force` のガードは P-05、W-A / W-B は P-06 の穴（Q-1 の決定で残る）、E-2 / E-3 は Q-2 の決定に対応する
+- Simpler alternative considered: M1-B、M2-A（上表で棄却）。M2-C は Human 決定で棄却
+- Observable behavior / contract / invariant: root より下の symlink を経由しない。v1 を根拠に削除も上書きもしない。止めるときは書き込まない。何も消さなかった撤去は rc≠0
 - Verification strategy: fixture の黒箱テスト、旧実装での RED、変異注入
 - Conditional guidance fired: Failure / Compatibility / Security
 - Deferred extensions: macOS CI、自動移行コマンド
@@ -241,6 +275,7 @@ M1-A、M2-C、D-A を採用する（M2-C と D-A の範囲は Q-1、Q-5 の Huma
 
 - [ ] Step 1: `setUp` の root を `Path(os.path.realpath(self.temp.name))` にし、docstring を `tests/test_installer_ownership.py` に直す
 - [ ] Step 2: `ok=False` の呼び出し（行 117, 156, 159, 202, 210, 220, 230）を、期待する rc と理由の検証へ置き換える
+- [ ] Step 2b: `test_legacy_manifest_never_authorizes_deletion`（行 104-111）の撤去の期待を rc=0 から rc=1 + E-2 に変える。「v1 を根拠に削除しない」という意図は変えない（Q-2 の Human 決定による期待値の変更で、Replan Trigger の「既存テストの意図の変更」には当たらない）
 - [ ] Step 3: `test-cases.md` の TC を追加する
 - [ ] Step 4: `e683fd4d` の installer で RED を確認し、ログを保存する
   - command: `git show e683fd4d:install.sh` をスクラッチパッドへ書き出し、`TMPDIR=<実パス> PLANGATE_TEST_INSTALLER=<そのコピー> python3 tests/test_installer_ownership.py -v`
@@ -272,24 +307,25 @@ M1-A、M2-C、D-A を採用する（M2-C と D-A の範囲は Q-1、Q-5 の Huma
 
 ### Task 3: major-2 を実装し、移行手順を書く
 
-**Purpose**: v1 のみの導入を書き込み前に止め、進む道を示す。
+**Purpose**: v1 のみの `--force` 導入を書き込み前に止め、`--force` なしの導入と何も消さない撤去で進む道を示す。
 
 **Change Type / Verification Pattern**: bug fix — RED → fix → GREEN
 
-**Files**: Modify `install.sh`（行 200 周辺、行 258）、`docs/plangate-plugin-migration.md`
+**Files**: Modify `install.sh`（行 197-200 周辺、行 257-259）、`docs/plangate-plugin-migration.md`
 
 **Steps**:
 
-- [ ] Step 1: `if operation == 'install':` の直後で `os.path.lexists(legacy) and not os.path.lexists(manifest)` なら上記の文言で `fail()`
-- [ ] Step 2: 行 258 の撤去文言を、v1 があるときだけ案内を足す形にする
-- [ ] Step 3: 移行手順の節を追加する
-- [ ] Step 4: TC-10〜14、TC-22 を GREEN にする
+- [ ] Step 1: `if operation == 'install':` の直後、最初の書き込み（行 202 の期限切れ処理）より前で、`os.path.lexists(legacy) and not os.path.lexists(manifest)` なら、`force` のとき E-1 で `fail()`、そうでなければ W-A を出して進む
+- [ ] Step 2: 行 257-259 の撤去分岐を、v1 があれば E-2、なければ E-3 で `fail()` する形にする（`--dry-run` でも同じ）
+- [ ] Step 3: 行 198 の `legacy manifest retained` 行に移行手順の参照を足す（W-B。Q-6 の回答で変わりうる）
+- [ ] Step 4: 移行手順の節を追加する。Step 6 に「全件保持のときの撤去は rc=1 で何も消さない」を書く
+- [ ] Step 5: TC-10〜14、TC-22、TC-25、TC-E02、TC-E04 を GREEN にする
 
-**Completion Criteria**: TC-10〜14、TC-22 が GREEN。手順の TC-14 が文書の順序どおりに動く。
+**Completion Criteria**: TC-10〜14、TC-22、TC-25、TC-E02、TC-E04 が GREEN。手順の TC-14 が文書の順序どおりに動く。
 
 **Rollback**: `git revert` で当該 commit を戻す。
 
-### Task 4: 導入結果の表示と案内を実装する（Q-5 の判断が前提）
+### Task 4: 導入結果の表示と案内を実装する（Q-5 で範囲に含めると決定、2026-12-04）
 
 **Purpose**: 何も更新しなかった導入を完了に見せず、実行できるコマンドを案内する。
 
@@ -344,9 +380,9 @@ M1-A、M2-C、D-A を採用する（M2-C と D-A の範囲は Q-1、Q-5 の Huma
 | MU-3 | 導入の `no_symlinks(dest)` を常に真 | TC-03 |
 | MU-4 | `matches()` の `no_symlinks` を削除 | TC-04(a)（親を rename して移動先へ symlink。同じ inode を保つ形でないと生存する。R-004） |
 | MU-5 | `read_records` の symlink 拒否を削除 | TC-05 |
-| MU-6 | v1 ガードを削除 | TC-10, TC-11 |
-| MU-7 | v1 ガードを `force` のときだけに限定 | TC-11 |
-| MU-8 | v1 ガードを導入ループの後へ移動 | TC-11 |
+| MU-6 | v1 ガードを削除 | TC-10, TC-12(a) |
+| MU-7 | v1 ガードから `force` の条件を外す（`--force` なしも止める。旧 M2-C） | TC-11, TC-12(b) |
+| MU-8 | v1 ガードを導入ループの後へ移動 | TC-10（`snapshot()` の不一致） |
 | MU-9 | 比較から `ctime_ns` を除外 | TC-16 |
 | MU-10 | 比較から `dev`、`ino`、`ctime_ns` をまとめて除外（`ino` 単独の除外はコピーで ctime も変わるため検出できない） | TC-07 |
 | MU-11 | manifest のキーを絶対パスにする | TC-06 |
@@ -355,6 +391,9 @@ M1-A、M2-C、D-A を採用する（M2-C と D-A の範囲は Q-1、Q-5 の Huma
 | MU-14 | `reconfigure` を削除 | TC-23 |
 | MU-15 | 印字の `shlex.quote` を除く | TC-15 |
 | MU-16 | 更新コマンドから `--target` を除く | TC-15 |
+| MU-17 | W-A の警告を削除 | TC-11 |
+| MU-18 | 撤去の E-2 / E-3 を rc=0 の表示に戻す | TC-13(a), TC-25 |
+| MU-19 | W-B の移行手順の参照を削除 | TC-E04 |
 
 変異はすべて call site を壊す。各変異の前に、未変異のコピーが GREEN であることを確認して検査器の生存を示す。
 
@@ -384,7 +423,7 @@ M1-A、M2-C、D-A を採用する（M2-C と D-A の範囲は Q-1、Q-5 の Huma
 | 変異 | Task 6 | 全件検出 | `evidence/verification/` |
 | 差分範囲 | `git diff --stat e683fd4d...HEAD` | Files 表の範囲内 | `evidence/verification/` |
 
-**実行不能な検証**: Linux のローカル実行と macOS の CI はない。代替は Q-5 のとおり。
+**実行不能な検証**: Linux のローカル実行と macOS の CI はない。代替は「Questions / Unknowns」の「検証の限界」のとおり。
 
 ### レビューレーン計画
 
@@ -408,7 +447,14 @@ M1-A、M2-C、D-A を採用する（M2-C と D-A の範囲は Q-1、Q-5 の Huma
 - Test expectations: RED と変異の証跡
 - Security: 穴リスト H-1〜H-9 と残存脅威
 - Maintainability: 変更は Python ブロックの入口に集まる
-- Backward compatibility: v1 のみの導入の rc が 0 から 1 に変わる（Q-1）。v2 環境は不変
+- Backward compatibility（Q-1 / Q-2 の Human 決定、2026-12-04）:
+  - v1 のみ・v2 なしの `--force` 導入: rc 0 → 1、書き込み 0 件（現行は rc=0 で既存を更新せず、新しい配布ファイルだけコピーしうる）
+  - v1 のみ・v2 なしの `--force` なし導入: rc と書き込みは不変。W-A の警告と summary 行が増える
+  - v1 のみの撤去: 本ブランチの rc 0 → 1（main は v1 を根拠に削除していた。#1636 の本体）。削除しない点は不変
+  - manifest なしの撤去: 本ブランチの rc 0 → 1。main（rc=1）と同じに戻る（R-005）
+  - v1 と v2 の共存: rc と書き込みは不変。W-B の文言が増える
+  - v2 のみ: rc と書き込みは不変。summary 行と案内が増える（Task 4）
+  - 残る非互換の穴: 共存状態の `--force` は rc=0 で v1 時代のファイルを更新しない（「Q-1 で残る穴と手当て」、Q-6）
 - Operational risk: v1 利用者は移行が要る。手順はファイルを自動で消さない
 
 ### Required Context

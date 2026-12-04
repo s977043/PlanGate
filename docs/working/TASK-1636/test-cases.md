@@ -14,8 +14,8 @@
 | AC-02: root より下の symlink | TC-03, TC-04, TC-05 | symlink の root と組み合わせる |
 | AC-03: 表記と向け替え | TC-06, TC-07 | |
 | AC-04: 解決できない symlink | TC-08, TC-09 | |
-| AC-05: v1 のみの導入 | TC-10, TC-11, TC-12, TC-E02 | |
-| AC-06: v1 を根拠にしない / 移行 | TC-13, TC-14, TC-22 | |
+| AC-05: v1 のみの導入 / 共存 | TC-10, TC-11, TC-12, TC-E02, TC-E04 | 2026-12-04 の Q-1 決定で改訂 |
+| AC-06: v1 を根拠にしない / 撤去 / 移行 | TC-13, TC-14, TC-22, TC-25 | 2026-12-04 の Q-2 決定で改訂 |
 | AC-07: 結果表示と案内 | TC-15, TC-23, TC-24 | |
 | AC-08: テストの弱さ | TC-16, TC-17, TC-18 | |
 | AC-09: 残存脅威の明記 | TC-19 | |
@@ -30,7 +30,10 @@
 | Invariant | INV-02: v1 manifest を所有の根拠にしない。内容も読まない | issue #1636 AC / `install.sh:100-101` | TC-13, TC-E02 |
 | Invariant | INV-03: 止めるときは 1 ファイルも書かない | `install.sh:208`（dry-run の既存方針）、AC-05 | TC-09, TC-12 |
 | Regression | REG-01: major-1 | PR #1639 コメント / `plan.md` P-01〜03 | TC-01, TC-02 |
-| Regression | REG-02: major-2 | PR #1639 コメント / P-05, P-06 | TC-10, TC-11 |
+| Regression | REG-02: major-2 | PR #1639 コメント / P-05, P-06 | TC-10, TC-12(a) |
+| Decision | DEC-01: `--force` なしは通す（Q-1、2026-12-04 Human） | `plan.md` Human の決定 | TC-11, TC-12(b), TC-E02 |
+| Decision | DEC-02: 何も消さない撤去は rc≠0（Q-2、2026-12-04 Human） | `plan.md` Human の決定 | TC-13(a), TC-22, TC-25 |
+| Conditional | H-12: Q-1 で残る穴（共存状態の `--force`） | `plan.md`「Q-1 で残る穴と手当て」 | TC-11, TC-E04 |
 | Conditional | CR-01: Security（dangling の追従） | `plan.md` P-08 | TC-08 |
 | Regression | R-001: 印字コマンドが auto モードで効かない | `review-external.md` | TC-15 |
 | Regression | R-002: 更新 0 件でも完了と出る | `review-external.md` | TC-24 |
@@ -113,33 +116,34 @@
 ### TC-10: v1 のみ + `--force` で止まる
 
 - 対応 AC: AC-05 / Trace ID: REG-02 / 種別: integration / RED: **FAIL**（現状 rc=0）
-- 前提条件: `plangate-manifest.json` と `agents/new.md`（配布物と異なる内容）
-- 入力: `--claude --force --target <dest>`
-- 期待出力: rc=1。`legacy manifest found` と `docs/plangate-plugin-migration.md` を含む。ファイル内容が不変で v2 なし
-- 期待値の出所: 既存実装（P-15）
+- 前提条件: `plangate-manifest.json` と `agents/new.md`（配布物と異なる内容）。導入先にない配布ファイルもある（MU-8 の検出のため）
+- 入力: `--claude --force --target <dest>` の前後で `snapshot()` を取る
+- 期待出力: rc=1。`legacy manifest found`、`--force cannot update` と `docs/plangate-plugin-migration.md` を含む（E-1）。`snapshot()` が前後で一致（新しい配布ファイルもコピーされず、v2 なし）
+- 期待値の出所: 既存実装（P-15）、Q-1 の決定
 
-### TC-11: v1 のみ + `--force` なし + 新しい配布ファイル
+### TC-11: v1 のみ + `--force` なし + 新しい配布ファイル（Q-1 で通す経路）
 
-- 対応 AC: AC-05 / Trace ID: REG-02 / 種別: integration / RED: **FAIL**（現状 v2 を作る）
-- 前提条件: TC-10 に加え、導入先にない配布ファイルがある
+- 対応 AC: AC-05 / Trace ID: DEC-01, H-12 / 種別: integration / RED: **FAIL**（警告がない）
+- 前提条件: TC-10 と同じ fixture（既存 `agents/new.md` は配布物と異なる内容、導入先にない配布ファイルあり）
 - 入力: `--claude --target <dest>`
-- 期待出力: rc=1。v2 なし。新しい配布ファイルがコピーされない
-- 期待値の出所: 既存実装（P-06, P-15）
+- 期待出力: rc=0。`protected existing: agents/new.md` で内容は不変。新しい配布ファイルはコピーされ、v2 に記録される。出力に W-A（`WARNING: legacy manifest found` と `docs/plangate-plugin-migration.md`）を含む。v1 manifest はバイト一致
+- 期待値の出所: 既存実装（P-06。rc と書き込みは現行と同じ）、W-A は `plan.md` Q-6 の推奨
 
 ### TC-12: v1 のみ + `--dry-run`、書き込みゼロ
 
-- 対応 AC: AC-05 / Trace ID: INV-03 / 種別: integration / RED: **FAIL**（現状 rc=0）
-- 入力: `--claude --force --dry-run` の前後で `snapshot()` を取る
-- 期待出力: rc=1。`snapshot()` が前後で一致
-- 期待値の出所: 既存実装（P-15）
+- 対応 AC: AC-05 / Trace ID: INV-03, DEC-01 / 種別: integration / RED: (a) **FAIL**（現状 rc=0）、(b) **FAIL**（警告がない）
+- 入力: (a) `--claude --force --dry-run`、(b) `--claude --dry-run`。それぞれ前後で `snapshot()` を取る
+- 期待出力: (a) rc=1、E-1。(b) rc=0、W-A を含む。どちらも `snapshot()` が前後で一致
+- 期待値の出所: 既存実装（P-15、dry-run の既存方針）、Q-1 の決定
 
 ### TC-13: v1 を根拠に削除しない（legacy テストの確定）
 
-- 対応 AC: AC-06, AC-08 / Trace ID: INV-02 / 種別: integration / RED: **FAIL**（文言の案内）
-- 前提条件: `test_legacy_manifest_followed_by_install_and_uninstall` と同じ fixture
-- 入力: `--claude`、続いて `--uninstall`
-- 期待出力: 導入 rc=1。撤去 rc=0 で `all files retained` と移行手順の参照を含む。ファイルと v1 manifest はバイト一致。if/else を持たない
-- 期待値の出所: 既存実装、AC-06
+- 対応 AC: AC-05, AC-06, AC-08 / Trace ID: INV-02, DEC-02 / 種別: integration / RED: (a) **FAIL**（現状 rc=0）、(b) **FAIL**（警告がない）
+- 前提条件: `test_legacy_manifest_never_authorizes_deletion` / `test_legacy_manifest_followed_by_install_and_uninstall` と同じ fixture（v1 に `agents/existing.md` が載る）
+- 入力: (a) v1 のみで `--uninstall`。(b) v1 のみで `--claude`、続いて `--uninstall`
+- 期待出力: (a) rc=1、E-2（`nothing was removed` と移行手順の参照）。(b) 導入 rc=0、W-A、`protected existing: agents/existing.md`。撤去 rc=0（v2 があるので従来どおり）、v2 に記録されたファイルだけ削除し、`existing.md` は残る。(a)(b) とも `existing.md` と v1 manifest はバイト一致。if/else を持たない
+- 期待値の出所: 既存実装、AC-06、Q-1 / Q-2 の決定
+- 備考: 既存テスト `test_legacy_manifest_never_authorizes_deletion` の撤去の rc 期待は 0 → 1 に変わる（Q-2 による期待値の変更。削除しない意図は維持。`plan.md` Task 1 Step 2b）
 
 ### TC-14: 移行手順をたどる
 
@@ -161,11 +165,19 @@
 
 ### TC-22: 全件保持の移行
 
-- 対応 AC: AC-06 / Trace ID: R-003 / 種別: integration / RED: FAIL（summary がない）
+- 対応 AC: AC-06 / Trace ID: R-003, DEC-02 / 種別: integration / RED: FAIL（summary がない。撤去が rc=0）
 - 前提条件: v1 を `.bak` へ改名済み。`agents/` の全ファイルを利用者が残している（配布物と異なる内容）
 - 入力: `--claude --force --target <dest>`、続いて `--uninstall --target <dest>`
-- 期待出力: 導入 rc=0、`copied=0 updated=0`、案内なし、v2 なし。撤去 rc=0 で全ファイルが残る
-- 期待値の出所: 既存実装（`plan.md` P-21）
+- 期待出力: 導入 rc=0、`copied=0 updated=0`、案内なし、v2 なし。撤去は rc=1 で E-3（`nothing was removed`、移行手順の参照なし）、全ファイルと `.bak` が残る
+- 期待値の出所: 既存実装（`plan.md` P-21。撤去の rc は Q-2 の決定で 0 → 1）
+
+### TC-25: manifest が何もない撤去
+
+- 対応 AC: AC-06 / Trace ID: DEC-02, R-005 / 種別: integration / RED: **FAIL**（現状 rc=0）
+- 前提条件: v1 も v2 もない導入先に利用者のファイル `agents/existing.md`
+- 入力: (a) `--uninstall --target <dest>`、(b) `--uninstall --dry-run --target <dest>`。前後で `snapshot()` を取る
+- 期待出力: どちらも rc=1、E-3（`nothing was removed`）。移行手順の参照を含まない。`snapshot()` が前後で一致
+- 期待値の出所: Q-2 の決定、main の rc=1（`plan.md` P-23）
 
 ### TC-23: ASCII の stdout
 
@@ -220,7 +232,7 @@
 ### TC-21: 変異注入
 
 - 対応 AC: AC-10 / Trace ID: AC-10 / 種別: integration
-- 入力: `plan.md` Task 6 の MU-1〜MU-16
+- 入力: `plan.md` Task 6 の MU-1〜MU-19
 - 期待出力: 全変異で指定の TC が FAIL。未変異のコピーは GREEN
 - 期待値の出所: `plan.md`
 
@@ -236,10 +248,10 @@
 
 ### TC-E02: v1 manifest が壊れている / dangling symlink
 
-- 対応 AC: AC-05 / Trace ID: INV-02 / 種別: integration / 分類: 異常系 / RED: **FAIL**
-- 入力: (a) `plangate-manifest.json` が `{bad`、(b) dangling symlink。`--claude`
-- 期待出力: どちらも rc=1 で `legacy manifest found`。`json` の例外が出ない（内容を読まない）。リンク先が作られない
-- 期待値の出所: 既存実装（`install.sh:197` は `is_symlink` も存在扱い）
+- 対応 AC: AC-05 / Trace ID: INV-02, DEC-01 / 種別: integration / 分類: 異常系 / RED: **FAIL**
+- 入力: (a) `plangate-manifest.json` が `{bad`、(b) dangling symlink。それぞれ `--claude --force` と `--claude`
+- 期待出力: `--force` はどちらも rc=1 で E-1、書き込みなし。`--force` なしはどちらも rc=0 で W-A。いずれも `json` の例外が出ない（内容を読まない）。(b) のリンク先が作られない
+- 期待値の出所: 既存実装（`install.sh:197` は `is_symlink` も存在扱い）、Q-1 の決定
 
 ### TC-E03: target の解決先が配布元
 
@@ -250,11 +262,11 @@
 
 ### TC-E04: v1 と v2 の共存
 
-- 対応 AC: AC-05, AC-06 / Trace ID: INV-02 / 種別: integration / 分類: 境界値 / RED: PASS（是正で壊さないことの固定。対応する変異はない）
-- 前提条件: v2 で導入後に v1 manifest を置く
+- 対応 AC: AC-05, AC-06 / Trace ID: INV-02, H-12 / 種別: integration / 分類: 境界値 / RED: **FAIL**（移行手順の参照がない。rc と書き込みは現行と同じ。MU-19 で FAIL）
+- 前提条件: v2 で導入後に v1 manifest を置く（`--force` なしの導入で v2 が生まれた状態と同じ）
 - 入力: `--claude --force`、`--uninstall`
-- 期待出力: どちらも rc=0、`legacy manifest retained`。v2 に載らないファイルは残り、v1 は不変
-- 期待値の出所: 既存実装（`install.sh:197-198`）
+- 期待出力: どちらも rc=0、`legacy manifest retained` と `docs/plangate-plugin-migration.md` を含む（W-B）。v2 に載らないファイルは残り、v1 は不変
+- 期待値の出所: 既存実装（`install.sh:197-198`）、W-B は `plan.md` Q-6 の推奨。Q-6 で W-C を採る場合は `--force` を rc=1 に差分改訂する
 
 ## Convention Evidence
 
@@ -267,7 +279,7 @@
 
 | テストケース | 自動化 | 理由 / 代替手段 |
 | --- | --- | --- |
-| TC-01〜TC-16, TC-22〜TC-24, TC-E01〜E04 | 可 | `tests/test_installer_ownership.py` |
+| TC-01〜TC-16, TC-22〜TC-25, TC-E01〜E04 | 可 | `tests/test_installer_ownership.py` |
 | TC-17〜TC-19 | grep で可 | 目視部分は V-1 で確認 |
 | TC-20, TC-21 | スクラッチパッドのスクリプトで可 | リポジトリには残さない。ログを evidence に保存 |
 | Linux 実機 | CI のみ | ローカル不可。PR の CI で確認 |
