@@ -1,11 +1,16 @@
 # Plugin 安定性・バージョン同期・カスタマイズ API（正本）
 
+> **種別**: 規範（導入者向け）
+> **効力**: あり（ただし §2 の release archive 方式と §3 の overlay 優先順位が Marketplace 導入時にどう働くかは未実測。plugin README は Marketplace 導入を推奨している）
+> **対象読者**: plugin 導入者
+> **要約**: plugin の各コンポーネントの安定性レベル、バージョン固定の方法、カスタマイズの上書き範囲を定める。plugin 配布物に hook・CLI は含まれず、plugin だけでは承認ゲートの機械的な強制は効かない。
+>
 > `plugin/plangate/` を消費側リポジトリで使うための **正本**。安定性保証
 > レベル / バージョン同期メカニズム（release archive 方式）/ カスタマイズ
 > API / 手動コピー版からの移行を規定する。
 > 関連: [#224](https://github.com/s977043/plangate/issues/224) / TASK-0090 /
 > [`../plangate-plugin-migration.md`](../plangate-plugin-migration.md) /
-> [`versioning-stability-policy.md`](./versioning-stability-policy.md)（#225 / PR #263 マージ済・main 在席）/
+> [`versioning-stability-policy.md`](./versioning-stability-policy.md)（#225）/
 > [`staged-adoption-guide.md`](../staged-adoption-guide.md)
 
 ## 1. Plugin 安定性宣言
@@ -14,7 +19,7 @@
 breaking は major のみ・移行ガイド必須 / Beta=breaking を CHANGELOG
 明記の上 minor 許容 / Experimental=互換保証なし）の正本は
 [versioning-stability-policy.md](./versioning-stability-policy.md) §3
-（#225 / PR #263 マージ済）。本節は同ポリシーが無い環境でも単独で
+（#225）。本節は同ポリシーが無い環境でも単独で
 読めるよう内訳を自己完結で宣言する。
 
 | Plugin コンポーネント | レベル | 互換契約 |
@@ -24,7 +29,11 @@ breaking は major のみ・移行ガイド必須 / Beta=breaking を CHANGELOG
 | `agents/`（同梱エージェントの責務契約） | **Beta** | 責務の非互換変更は明記の上 minor 可 |
 | `skills/`（同梱スキルの入出力契約） | **Beta** | 入出力の非互換変更は明記の上 minor 可 |
 | `rules/`（同梱ルールの規範） | **Beta** | 規範強化は明記の上 minor 可 |
-| `hooks/`（同梱フックの既定挙動） | **Stable** | 既定 block 化は major（[versioning §2.2](./versioning-stability-policy.md)）|
+| `hooks/`（同梱フックの既定挙動） | **Stable**（将来同梱した場合の契約） | **現在は同梱なし**（`plugin/plangate/hooks/` は `.gitkeep` のみ）。既定 block 化は major（[versioning §2.2](./versioning-stability-policy.md)）|
+
+> **plugin だけでは hook による強制は効かない**。承認ゲートを機械的に止める層（EH-* hook・`bin/plangate`）は
+> 上流リポジトリを clone し、settings を適用した環境でのみ動く（[`hook-enforcement.md`](./hook-enforcement.md) /
+> [`settings-wiring-contract.md`](./settings-wiring-contract.md)）。
 
 > Beta コンポーネントの非互換変更は **CHANGELOG に影響度タグ必須**
 > （[versioning-stability-policy.md](./versioning-stability-policy.md) §4）。
