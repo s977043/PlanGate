@@ -1,5 +1,10 @@
 # Approval Token Guard — 運用ガイド（TASK-0123）
 
+> **種別**: 規範（運用ガイド）
+> **効力**: あり（EH-13 は既定で block し、`PLANGATE_BYPASS_HOOK` も効かない。上流リポジトリで settings を適用した環境のみ）
+> **対象読者**: 上流リポジトリの運用者（plugin 導入者は対象外。plugin 配布物に hook は含まれない）
+> **要約**: c3.json・maintenance.json などの承認トークンを AI が書けないようにする EH-13 と、maintenance.json の HMAC 署名検証の運用手順。c3.json は Human が `bin/plangate approve <TASK>` で発行し、AI が生成する経路（旧 `conversation` モード）は廃止した（[`settings-wiring-contract.md`](./settings-wiring-contract.md)「C-3 Approval Mode 設定」）。
+
 承認トークン系ファイルへの AI 直接書き込みを防ぐ二重ガード機構の運用手順。
 
 ## 概要
@@ -7,7 +12,7 @@
 TASK-0123 で導入された2つの防御層:
 
 1. **EH-13 token-guard** (`scripts/check-approval-token-write.sh`): AI が承認ファイルに直接 Write/Edit/Bash するのを block するプリフックス（採番は TASK-1023 G-6 裁定で **EH-13**。stderr プレフィックスは `[EH-13 token-guard] BLOCK:`）
-2. **HMAC 署名検証** (EH-3 拡張): `maintenance.json` が人間によって正規に発行されたことを HMAC-SHA256 署名で検証
+2. **HMAC 署名検証** (EH-3 拡張): `maintenance.json` が人間によって正規に発行されたことを HMAC-SHA256 署名で検証（EH-3 = `scripts/hooks/check-plan-hash.sh`。maintenance.json の検証もこの hook が行う）
 
 ## PLANGATE_MAINTENANCE_KEY の設定
 
@@ -57,29 +62,24 @@ bin/plangate maintenance start --reason "hook 整備" [--paths "scripts/hooks/fo
 - **署名対象**: `hmac_signature` フィールドを除いた JSON を `sort_keys=True` でシリアライズした正規形式文字列
 - **アルゴリズム**: HMAC-SHA256
 - **鍵**: `PLANGATE_MAINTENANCE_KEY` 環境変数
-- **fail-closed 原則**: 鍵が設定されており署名が存在するが不一致の場合 → block。鍵が設定されており署名がない場合 → 通過（後方互換）。
+- **判定表**（鍵が設定されている場合）:
+
+  | 署名 | 判定 |
+  |------|------|
+  | あり・一致 | 通過 |
+  | あり・不一致 | **block**（fail-closed） |
+  | なし | **通過（後方互換。この行は fail-open）** |
+
+  署名なしの maintenance.json が通るのは後方互換のためであり、署名なしを正規の発行とみなす根拠にはならない。
 
 ## hook wiring（Human 操作必須）
 
-`.claude/settings.json` に以下を追加（AI は settings.json を自己改変できないため Human が手動適用）:
-
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Write|Edit|Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh ${CLAUDE_PROJECT_DIR}/scripts/check-approval-token-write.sh"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
+`.claude/settings.json` に、[`.claude/settings.example.json`](../../.claude/settings.example.json) の
+EH-13 の 2 エントリ（`matcher: "Edit|Write"` と `matcher: "Bash"`、いずれも
+`sh ${CLAUDE_PROJECT_DIR}/scripts/check-approval-token-write.sh`）と同じ配線を入れる
+（AI は settings.json を自己改変できないため Human が適用する。適用手順は
+[`settings-wiring-contract.md`](./settings-wiring-contract.md)「検証・適用」）。
+ここに JSON の写しは置かない（写しと example の構造がずれるのを防ぐため）。
 
 > **パスは `${CLAUDE_PROJECT_DIR}` 付きで書くこと**（相対パスにしない）。hook は
 > harness の cwd で起動されるため、`sh scripts/...` と書くと cwd 次第で
@@ -149,7 +149,7 @@ Codex / Cursor のブリッジは **`scripts/hooks/` 配下しか起動できな
 したがって「`scripts/hooks/` 配下にコピーを置かない」という本方針は、
 **EH-13 を Codex / Cursor パリティから恒久的に締め出す**ことを意味する。
 
-現時点で実害はない（`.codex/hooks.json` が wire するのは 5 本で EH-13 を含まず、
+現時点で実害はない（`.codex/hooks.json` に記述されているのは 5 本で EH-13 を含まず、しかも Codex 側の登録は 0 件〔#1078。[`settings-wiring-contract.md`](./settings-wiring-contract.md) §Codex CLI parity〕。
 `cursor-adapter.sh` は hook 不在時に `deny` で fail-closed する）。
 
 **Codex / Cursor で EH-13 を配線したくなった場合は、`scripts/hooks/` へ複製を置くのではなく、

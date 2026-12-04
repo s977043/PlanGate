@@ -1,19 +1,32 @@
 # settings wiring 契約（正本 / TASK-0080 S1）
 
-> `.claude/settings.json` が満たすべき PreToolUse hook wiring の**正本**。
+> **種別**: 規範
+> **効力**: あり（上流リポジトリで `bin/plangate doctor --check-settings` と CI `settings-drift` が検査する。Codex 側の配線は現状 0 件で効いていない / §Codex CLI parity）
+> **対象読者**: 上流リポジトリの運用者（plugin 配布物に settings・hook・CLI は含まれない）
+> **要約**: `.claude/settings.json` が満たすべき PreToolUse hook 配線の正本。`.claude/settings.json` はローカル・untracked で、tracked な `.claude/settings.example.json` が配布用の reference になる。
+>
 > `bin/plangate doctor --check-settings` がこの契約と実体を突合する。
 > 適用は `scripts/apply-claude-settings.sh`（**ユーザー実行**。AI は
 > self-mod ガードで `.claude/settings.json` を編集できないため）。
+> hook ごとの既定挙動（warn / block）は [`hook-enforcement.md`](./hook-enforcement.md) §0.2 を正本とする。
 
-## 必須 PreToolUse hooks（matcher: Edit|Write 系）
+## 必須 PreToolUse hooks
 
-| Hook | command（必須トークン） |
-|------|------------------------|
-| EH-1 plan-exists | `scripts/hooks/check-plan-exists.sh` |
-| EH-2 c3-approval | `scripts/hooks/check-c3-approval.sh` |
-| EH-3 plan-hash | `scripts/hooks/check-plan-hash.sh ${PLANGATE_HOOK_TASK:-} ${PLANGATE_HOOK_FILE:-}` |
-| EH-6 forbidden-files | `scripts/hooks/check-forbidden-files.sh` |
-| EH-9 delegation-commit-boundary | `scripts/hooks/check-delegation-commit-boundary.sh` |
+`scripts/check-settings-wiring.sh`（doctor / CI の検査器）が検査する配線。
+matcher 列は検査器が要求する matcher である。
+
+| Hook | matcher | command（必須トークン） | 欠落時（example / user） |
+|------|---------|------------------------|------------------------|
+| EH-1 plan-exists | `Edit\|Write` | `scripts/hooks/check-plan-exists.sh` | FAIL / FAIL |
+| EH-2 c3-approval | `Edit\|Write` | `scripts/hooks/check-c3-approval.sh` | FAIL / FAIL |
+| EH-3 plan-hash | `Edit\|Write` | `scripts/hooks/check-plan-hash.sh ${PLANGATE_HOOK_TASK:-} ${PLANGATE_HOOK_FILE:-}` | FAIL / FAIL |
+| EH-3b plan-hash（#1104。配線の存在だけを見る。強制力は無い）| `Bash` | `scripts/hooks/check-plan-hash.sh` | FAIL / FAIL |
+| EH-6 forbidden-files | `Edit\|Write` | `scripts/hooks/check-forbidden-files.sh` | FAIL / FAIL |
+| EH-9 delegation-commit-boundary | `Bash` | `scripts/hooks/check-delegation-commit-boundary.sh` | FAIL / FAIL |
+| EH-13 approval-token-write | `Edit` / `Write` / `Bash` をそれぞれ独立に | `scripts/check-approval-token-write.sh` | FAIL / WARN |
+
+EH-12（`scripts/check-git-destructive.sh`、`Bash`）は `.claude/settings.example.json` に配線済みだが、
+上記検査器の検査対象には入っていない。
 
 ### 契約ポイント
 
@@ -35,7 +48,7 @@
 - CI: settings drift check（required）が契約逸脱を fail させる
 
 > ⚠️ **適用スクリプトの副作用（本契約の範囲外）**: `apply-claude-settings.sh`
-> は本契約が定める PreToolUse 6 項目だけでなく、`.claude/settings.example.json`
+> は本契約が定める PreToolUse 項目だけでなく、`.claude/settings.example.json`
 > の **全 hook event**（SessionStart / PostToolUse / Stop を含む）を取り込む。
 > そこには契約外かつ副作用の大きい hook が含まれうる（例: SessionStart の
 > `scripts/gh-pin-account.sh` は `gh auth switch` で**マシン全体の gh CLI
@@ -424,7 +437,7 @@ PostToolUse / Stop）を `.claude/settings*.json` に追加した際に
 ### 責務分界 (継続)
 
 - `.claude/settings.json` / `bin/plangate` / `scripts/hooks/*.sh` 等の Hardening Override 領域を改変するのは依然として **AI 改変不可** (Human-owned)
-- 新規 hook 追加 (`.codex/hooks.json` / `.codex/hooks/*.sh`) は AI-owned (Override 対象外)
+- `.codex/hooks.json` / `.codex/hooks/*.sh` も **Hardening Override 対象**（#1226 以降）。新規 hook の追加を含め、適用は Human-owned（AI は patch / apply スクリプトの作成まで）。HO カテゴリの正本は [`mode-classification.md`](../../.claude/rules/mode-classification.md)「承認境界周辺の変更」
 - 既存 hook 改変は Human-owned
 
 ## Wiring Integrity Enforcement（#500 / 配線整合性の強制・Specification）
@@ -466,7 +479,7 @@ PostToolUse / Stop）を `.claude/settings*.json` に追加した際に
 - `scripts/check-approval-token-write.sh`（c3.json / maintenance.json 等の承認トークンへの
   AI 書込みガード）を **EH-13** として正規採番し、`PreToolUse(Edit|Write)` と
   `PreToolUse(Bash)` に配線する（Bash matcher は TASK-0128 R-002 / 実配線済み。
-  MultiEdit は現行 Claude Code 2.1.226 に tool 自体が存在せず到達経路がない —
+  MultiEdit は TASK-1023 時点（2026-08）の Claude Code 2.1.226 に tool 自体が存在せず到達経路がない —
   TASK-1023 到達性実測 / G-9=(i)）。
 - #420（maintenance.json 発行元検証ギャップ / R-012）と直結。provenance 検証はそちらと協調。
 - **配線方式（重要）**: Claude Code のフック実行環境は env `PLANGATE_HOOK_FILE` を自動 export しないため、`.claude/settings.json` の配線で `${PLANGATE_HOOK_FILE:-}` を **引数として明示的に渡す**（EH-3 と同様）。`check-approval-token-write.sh` は引数 `$1` をターゲットファイルパスの fallback として受け取れるよう実装する（env のみ参照だと Claude Code 環境下でガードがスルーされる）。
@@ -524,31 +537,40 @@ sh scripts/apply-task-0143-eh457-wiring.sh --apply
 
 ## C-3 Approval Mode 設定（EH-3 conversation 経路）— TASK-0144
 
-> Status: Implemented（`scripts/apply-task-0144-c3-mode.sh --apply` 適用後に有効）
+> Status: **AI が c3.json を生成する経路（`conversation` モード）は廃止**（Human 決定 2026-12-04）。
+> c3.json は **Human が承認コマンド `bin/plangate approve <TASK>`（対話 TTY）で発行する**。
+> **AI は c3.json を書かない**。AI による承認トークンへの書込みは EH-13
+> （[`approval-token-guard.md`](./approval-token-guard.md)）が Edit / Write / Bash の全経路で block し、
+> `conversation` モードの例外は持たない。承認コマンドの正本は
+> [`docs/c3-approval-command.md`](../c3-approval-command.md)。
 
-`.plangate.yml` プロジェクト設定で C-3 承認モードを選択できる経路。
+`.plangate.yml` プロジェクト設定で C-3 承認モードを選択できる経路として導入された（TASK-0144）。
+現行の運用は次のとおり。
 
 ### モード定義
 
 | モード | 動作 | `c3.json` の `source` フィールド |
 |--------|------|-------------------------------|
-| `cli`（デフォルト） | `bin/plangate approve <TASK>` で対話的に承認・c3.json 生成 | `"cli"` |
-| `conversation` | 会話内で人間が APPROVE 発話 → AI が exec 前に c3.json を生成 | `"conversation"` |
+| `cli`（デフォルト・現行の唯一の経路） | Human が `bin/plangate approve <TASK>` で対話的に承認し、CLI が c3.json を生成 | `"cli"` |
+| `conversation`（**廃止**） | 旧仕様: 会話内で人間が APPROVE 発話 → AI が c3.json を生成。**AI の c3.json 書込みは EH-13 が block するため使わない**。会話内で承認の意思を示された場合も、AI は Human に `bin/plangate approve <TASK>` の実行を依頼して停止する | （使わない） |
 
-### 設計の核心
+### 設計の経緯（TASK-0144 時点）
 
 - **cmd_exec は変更しない**（R-001/R-002 反映）: c3.json は exec *前* に生成済みである必要がある
-- **EH-3 の責務は「通す」のみ**: `approvals/c3.json` + conversation mode → SKIP (exit 0)。c3.json の中身検証は EH-2 と AI 生成コードに委ねる
-- **自己承認にならない**: 人間が会話内で APPROVE を発話した後に AI が転記する形式（AI が自律的に承認を作るのではない）
+- 旧 `conversation` モードは「人間の発話後に AI が転記する」形式だったが、EH-13 導入（TASK-0123 / TASK-1023）以降は
+  `plangate approve`（TTY）が承認トークン生成の唯一の正規経路である（[`docs/c3-approval-command.md`](../c3-approval-command.md)「多層の唯一経路化」）
 
-### EH-3 conversation 経路（新規）
+### EH-3 conversation 経路（残置・使わない）
 
-`scripts/hooks/check-plan-hash.sh` に追加された判定：
+`scripts/hooks/check-plan-hash.sh` には TASK-0144 で追加された次の判定が残っている：
 
 1. `target_file` が `docs/working/TASK-*/approvals/c3.json` にマッチ
 2. `.plangate.yml` を読んで `c3_approval.mode` を取得
-3. `conversation` の場合 → `EH-3_C3_CONVERSATION_SKIP` をログに記録して `exit 0`（Write を許可）
+3. `conversation` の場合 → `EH-3_C3_CONVERSATION_SKIP` をログに記録して `exit 0`
 4. `cli` の場合 → 既存の maintenance / SKIP_REASON 判定に進む
+
+EH-3 がこの経路で通しても、同じ書込みは EH-13 が block する。分岐の撤去は HO
+（`scripts/hooks/check-plan-hash.sh`）の変更であり、Human 適用が要る。
 
 ### 追加ファイル
 
