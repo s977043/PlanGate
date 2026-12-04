@@ -18,7 +18,7 @@ PR #1639（head `e683fd4d`）の所有権保護を保ったまま、symlink を�
 
 - 背景: 敵対レビューが major 2 件と minor 5 件で NOT_OK（PR #1639 コメント）
 - 関連 Issue: #1636
-- 関連 artifact: `pbi-input.md`（Human 確認待ちの下書き） / `test-cases.md` / `todo.md` / `review-self.md`
+- 関連 artifact: `pbi-input.md`（AC は Q-4 で Human が確定、2026-12-04） / `test-cases.md` / `todo.md` / `review-self.md`
 - Requirement refs: AC-01〜AC-10
 
 ## exec の前提（Human 操作）
@@ -110,11 +110,14 @@ PR #1639（head `e683fd4d`）の所有権保護を保ったまま、symlink を�
 | Q-2 | 撤去を v1 のみで rc=0 にするか（manifest が何もない撤去も含む） | **rc≠0 にする**。v1 のみ・manifest なしの撤去は rc≠0 で終える。何も消さない点は維持し、文言で明示する | 推奨（両方 rc=0）と逆 | 撤去時の文言、Task 3、AC-06、TC-13、TC-22、TC-25 |
 | Q-3 | RiverReview の計画レビューを C-2 として十分とみなすか | **十分とみなす** | 推奨どおり | `review-external.md` |
 | Q-5 | 案内の復旧（件数表示と Python 側の案内）を範囲に含めるか | **含める**（AC-07 を維持） | 推奨どおり | Task 4（変更なし） |
+| Q-4 | `pbi-input.md` の AC（AI の下書き）を確定するか | **確定する**。改訂後の AC-01〜AC-10（AC-05 / AC-06 を含む）を確定 | 推奨どおり | `pbi-input.md` |
+| Q-6 | Q-1 で残る穴への手当て | **W-A + W-B を採用**（警告と案内の文言のみで、rc は変えない）。W-C は採らない | 推奨どおり | 「Q-1 で残る穴と手当て」、AC-05、TC-11、TC-E04 |
+
+Q-4 / Q-6 の回答の原文は「両方推奨どおり」（2026-12-04、Human、チャット）。
 
 ### 未決の問い
 
-- **Q-4（Human, C-3）**: `pbi-input.md` は AI の下書きなので、AC の確定を C-3 で確認する。上の決定に合わせて AC-05 / AC-06 を改訂した。改訂後の AC を見て Human が回答する。
-- **Q-6（Human, C-3。Q-1 の決定で残る穴への手当て）**: 後述「Q-1 で残る穴と手当て」の W-A + W-B（警告と案内の文言のみ、rc は変えない）を採るか。推奨は「はい」。代替は W-C（v1 と v2 が共存する状態の `--force` も rc≠0）。W-C は Q-1 で決めた「v2 なし」の条件を広げるので、AI では決めない。AC-05 は推奨（W-A + W-B）で書いてある。W-C を採るなら AC-05 と TC-E04 を差分改訂する。
+なし（Q-1〜Q-6 はすべて決定済み）。
 
 **検証の限界（Human の判断事項ではない）**: Linux の実機実行はローカルでできない。PR の CI（`sh tests/run-tests.sh`）で確認する。macOS は CI がないのでローカル実行の証跡で確認する。
 
@@ -192,11 +195,11 @@ E-2 / E-3 は撤去分岐の `if not manifest.exists():`（現行 `install.sh:25
 #### Q-1 で残る穴と手当て
 
 - **穴（P-06 / CLM-003）**: v1 のみで `--force` なしの導入をすると、新しい配布ファイルがあれば v2 が作られる。以後は v1 と v2 の共存状態になり、E-1 の条件「v2 なし」に当たらない。共存状態の `--force` は rc=0 で進み、v1 の時代に置かれたファイルは `protected existing` のまま更新されない（v2 の記録にあるファイルだけが更新される）。major-2 と同じ「rc=0 で古いまま」が、共存状態に限って残る。summary の `protected=N`（Task 4）で件数は見えるが、rc では区別できない。
-- **手当て（推奨。Q-6）**:
+- **手当て（採用。Q-6 の Human 決定、2026-12-04）**:
   - **W-A**: v1 あり・v2 なしの `--force` なし導入で、v2 が作られる前に警告を出し、移行手順を案内する。穴に入る瞬間に気づける。
   - **W-B**: 共存状態の導入と撤去で、既存の `legacy manifest retained` 行に移行手順の参照を足す。穴に入った後も毎回気づける。
   - どちらも文言だけで rc と書き込みは変えないので、Q-1 の決定（`--force` なしは従来どおり通す）と両立する。
-- **代替（Q-6 で Human が選ぶ場合）**: W-C = 共存状態の `--force` も rc≠0 で止める。穴は塞がるが、Q-1 の決定の条件（v2 なし）を広げるので AI では採らない。
+- **不採用の代替**: W-C = 共存状態の `--force` も rc≠0 で止める。穴は塞がるが、Q-1 の決定の条件（v2 なし）を広げる。Q-6 の Human 決定（2026-12-04）で不採用。
 - **残す脅威**: W-A / W-B を採っても、警告を読まない自動化は共存状態の `--force` を成功と扱いうる。
 
 **移行手順（`docs/plangate-plugin-migration.md` の `install.sh を使う` に節を追加）**:
@@ -227,7 +230,7 @@ E-2 / E-3 は撤去分岐の `if not manifest.exists():`（現行 `install.sh:25
 
 ### Recommended Approach
 
-M1-A、M2-B（W-A / W-B つき）、D-A を採用する（M2-B は Q-1、撤去の rc は Q-2、D-A は Q-5 の Human 決定による。W-A / W-B は Q-6 の回答待ち）。既存の検査と方針を変えずに入口と出口だけ足す形で、P-11〜P-22 の試作で成立を確認した。M2-B のガードは P-15 の試作（全導入を止める版）から条件に `force` を足したもので、`--force` なしの経路は現行（P-05 / P-06）のまま。W-A / W-B と E-2 / E-3 は未試作で、exec の RED / GREEN で確認する。
+M1-A、M2-B（W-A / W-B つき）、D-A を採用する（M2-B は Q-1、撤去の rc は Q-2、D-A は Q-5、W-A / W-B は Q-6 の Human 決定による）。既存の検査と方針を変えずに入口と出口だけ足す形で、P-11〜P-22 の試作で成立を確認した。M2-B のガードは P-15 の試作（全導入を止める版）から条件に `force` を足したもので、`--force` なしの経路は現行（P-05 / P-06）のまま。W-A / W-B と E-2 / E-3 は未試作で、exec の RED / GREEN で確認する。
 
 #### Why this is the minimum sufficient design
 
@@ -317,7 +320,7 @@ M1-A、M2-B（W-A / W-B つき）、D-A を採用する（M2-B は Q-1、撤去�
 
 - [ ] Step 1: `if operation == 'install':` の直後、最初の書き込み（行 202 の期限切れ処理）より前で、`os.path.lexists(legacy) and not os.path.lexists(manifest)` なら、`force` のとき E-1 で `fail()`、そうでなければ W-A を出して進む
 - [ ] Step 2: 行 257-259 の撤去分岐を、v1 があれば E-2、なければ E-3 で `fail()` する形にする（`--dry-run` でも同じ）
-- [ ] Step 3: 行 198 の `legacy manifest retained` 行に移行手順の参照を足す（W-B。Q-6 の回答で変わりうる）
+- [ ] Step 3: 行 198 の `legacy manifest retained` 行に移行手順の参照を足す（W-B。Q-6 で採用）
 - [ ] Step 4: 移行手順の節を追加する。Step 6 に「全件保持のときの撤去は rc=1 で何も消さない」を書く
 - [ ] Step 5: TC-10〜14、TC-22、TC-25、TC-E02、TC-E04 を GREEN にする
 
@@ -454,7 +457,7 @@ M1-A、M2-B（W-A / W-B つき）、D-A を採用する（M2-B は Q-1、撤去�
   - manifest なしの撤去: 本ブランチの rc 0 → 1。main（rc=1）と同じに戻る（R-005）
   - v1 と v2 の共存: rc と書き込みは不変。W-B の文言が増える
   - v2 のみ: rc と書き込みは不変。summary 行と案内が増える（Task 4）
-  - 残る非互換の穴: 共存状態の `--force` は rc=0 で v1 時代のファイルを更新しない（「Q-1 で残る穴と手当て」、Q-6）
+  - 残る非互換の穴: 共存状態の `--force` は rc=0 で v1 時代のファイルを更新しない（「Q-1 で残る穴と手当て」。Q-6 で W-A + W-B の警告のみと決定）
 - Operational risk: v1 利用者は移行が要る。手順はファイルを自動で消さない
 
 ### Required Context

@@ -13,13 +13,12 @@ C-3 待ち
 
 C-1 判定: PASS（2026-12-04 の簡易 C-1 再実行後。`review-self.md`。WARN は `C1-B1B2-16` の 1 件）。C-2 判定: WARN（`review-external.md`。R-001〜R-011 を計画へ反映済み。Human が 2026-12-04 に C-2 として十分と判断（Q-3））。
 
-Human 決定（2026-12-04）: Q-1 / Q-2 / Q-3 / Q-5 回答済み。未回答: Q-4（改訂後 AC の確定）、Q-6（Q-1 で残る穴への手当て）。
+Human 決定（2026-12-04）: Q-1〜Q-6 すべて回答済み（Q-4 で AC 確定、Q-6 で W-A + W-B 採用）。
 
 ## 次のアクション
 
-1. Human が Q-4（改訂後の `pbi-input.md` AC-05 / AC-06 ほか）と Q-6（`plan.md`「Q-1 で残る穴と手当て」）を確認する。Q-6 が W-A + W-B 以外なら、承認前に plan を差分改訂する。
-2. Human が `bin/plangate approve TASK-1636` を TTY で実行する。c3.json は未発行。
-3. exec に入る。
+1. Human が `bin/plangate approve TASK-1636` を TTY で実行する。c3.json は未発行。
+2. `PLANGATE_HOOK_TASK=TASK-1636` を付けて Claude Code を起動し、`plan_hash` の一致を確認して exec に入る。
 
 ## ファイルマップ（読み込み優先度）
 

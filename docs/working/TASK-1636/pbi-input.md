@@ -1,8 +1,8 @@
 # PBI INPUT PACKAGE: install.sh 所有権修正のレビュー指摘是正（PR #1639）
 
-> **下書き（AI 作成・Human 確認待ち）**: issue #1636 と PR #1639 の敵対レビュー（head `e683fd4d`）から AI が起こした。受入基準と Notes の判断は Human の確認を経ていない。C-3 で確認する（`plan.md` Q-4）。
+> **作成と確定**: issue #1636 と PR #1639 の敵対レビュー（head `e683fd4d`）から AI が起こした。受入基準 AC-01〜AC-10 は 2026-12-04 に Human が確定した（`plan.md` Q-4）。
 >
-> **2026-12-04 改訂**: Human の決定（`plan.md` Q-1 / Q-2 / Q-3 / Q-5）に合わせて AC-05 / AC-06 と CLM-002 / CLM-003 を書き換えた。AC-05 の警告（W-A / W-B）は `plan.md` Q-6 の推奨に基づき、未確定。
+> **2026-12-04 改訂**: Human の決定（`plan.md` Q-1 / Q-2 / Q-3 / Q-5）に合わせて AC-05 / AC-06 と CLM-002 / CLM-003 を書き換えた。AC-05 の警告（W-A / W-B）は `plan.md` Q-6 で Human が採用を決定した（W-C は不採用）。
 
 ## Context / Why
 
@@ -68,7 +68,7 @@ PR #1639 は、導入前からあるファイルを `--uninstall` が削除す�
 ## Notes from Refinement
 
 - 比較と棄却の要約は `plan.md` の Approach Comparison にある。exec の最初に `decision-log.jsonl` へ `alternatives_rejected` として記録する。
-- ~~レビューの改善案「v1 があって v2 が無い場合」だけで `--force` を止めると、`--force` なしの導入が v2 を作って素通りになる（CLM-003）。そのため `--force` に限定しない。~~ → 2026-12-04 の Human 決定（Q-1）で `--force` に限定する。素通りの穴（CLM-003）は残るので、警告で手当てする（`plan.md`「Q-1 で残る穴と手当て」、Q-6）。
+- ~~レビューの改善案「v1 があって v2 が無い場合」だけで `--force` を止めると、`--force` なしの導入が v2 を作って素通りになる（CLM-003）。そのため `--force` に限定しない。~~ → 2026-12-04 の Human 決定（Q-1）で `--force` に限定する。素通りの穴（CLM-003）は残るので、警告で手当てする（`plan.md`「Q-1 で残る穴と手当て」。Q-6 で W-A + W-B を採用）。
 - 撤去は「何も消さなかった」ときに rc≠0 で終える（Q-2）。manifest なしの撤去は main と同じ rc=1 に戻る（CLM-006）。
 
 - RiverReview の計画レビュー R-001〜R-007 を反映した（`review-external.md`）。AC の数は 10 件のまま。

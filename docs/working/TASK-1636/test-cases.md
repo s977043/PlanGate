@@ -127,7 +127,7 @@
 - 前提条件: TC-10 と同じ fixture（既存 `agents/new.md` は配布物と異なる内容、導入先にない配布ファイルあり）
 - 入力: `--claude --target <dest>`
 - 期待出力: rc=0。`protected existing: agents/new.md` で内容は不変。新しい配布ファイルはコピーされ、v2 に記録される。出力に W-A（`WARNING: legacy manifest found` と `docs/plangate-plugin-migration.md`）を含む。v1 manifest はバイト一致
-- 期待値の出所: 既存実装（P-06。rc と書き込みは現行と同じ）、W-A は `plan.md` Q-6 の推奨
+- 期待値の出所: 既存実装（P-06。rc と書き込みは現行と同じ）、W-A は `plan.md` Q-6 の Human 決定
 
 ### TC-12: v1 のみ + `--dry-run`、書き込みゼロ
 
@@ -266,7 +266,7 @@
 - 前提条件: v2 で導入後に v1 manifest を置く（`--force` なしの導入で v2 が生まれた状態と同じ）
 - 入力: `--claude --force`、`--uninstall`
 - 期待出力: どちらも rc=0、`legacy manifest retained` と `docs/plangate-plugin-migration.md` を含む（W-B）。v2 に載らないファイルは残り、v1 は不変
-- 期待値の出所: 既存実装（`install.sh:197-198`）、W-B は `plan.md` Q-6 の推奨。Q-6 で W-C を採る場合は `--force` を rc=1 に差分改訂する
+- 期待値の出所: 既存実装（`install.sh:197-198`）、W-B は `plan.md` Q-6 の Human 決定（W-C は不採用なので `--force` は rc=0 のまま）
 
 ## Convention Evidence
 

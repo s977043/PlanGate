@@ -16,14 +16,12 @@
 
 ## ブロッカー
 
-- C-3 未承認。`approvals/c3.json` は未発行
-- Q-4（改訂後 AC の確定）と Q-6（Q-1 で残る穴への手当て）が未回答
+- C-3 未承認。`approvals/c3.json` は未発行（Q-1〜Q-6 は 2026-12-04 にすべて回答済み）
 
 ## 次のアクション
 
-1. Human: Q-4（`pbi-input.md` AC-05 / AC-06 ほか）と Q-6 を確認する
-2. Human: `bin/plangate approve TASK-1636` を実行する
-3. Agent: `plan_hash` の一致を確認して exec に入る
+1. Human: `bin/plangate approve TASK-1636` を実行する
+2. `PLANGATE_HOOK_TASK=TASK-1636` を付けて Claude Code を起動し、Agent が `plan_hash` の一致を確認して exec に入る
 
 ## 計画からの乖離
 

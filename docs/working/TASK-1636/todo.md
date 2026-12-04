@@ -67,8 +67,7 @@
   - depends_on: T-07
   - files: `install.sh`
   - rollback: 当該 commit を `git revert`
-  - 🚩 チェックポイント: TC-10〜13、TC-25、TC-E02、TC-E04 が GREEN。Q-6 が W-A + W-B 以外で回答されていたら、着手前に plan の差分改訂と再承認に戻す
-- [ ] T-09: 移行手順の節を追加する
+  - 🚩 チェックポイント: TC-10〜13、TC-25、TC-E02、TC-E04 が GREEN- [ ] T-09: 移行手順の節を追加する
   - Owner: agent
   - depends_on: T-08
   - files: `docs/plangate-plugin-migration.md`
@@ -147,9 +146,9 @@
   - [x] Q-1: いいえ。`--force` なしは従来どおり通し、`--force` ありは rc≠0 で書き込み前に停止（根拠: 2026-12-04 Human 回答）
   - [x] Q-2: v1 のみ・manifest なしの撤去は rc≠0。何も消さない点は維持し文言で明示（根拠: 2026-12-04 Human 回答）
   - [x] Q-3: RiverReview の計画レビューを C-2 として十分とみなす（根拠: 2026-12-04 Human 回答）
-  - [ ] Q-4: 改訂後の AC（`pbi-input.md` AC-05 / AC-06 ほか）の確定
+  - [x] Q-4: 改訂後の AC（`pbi-input.md` AC-01〜AC-10）を確定（根拠: 2026-12-04 Human 回答「両方推奨どおり」）
   - [x] Q-5: 案内の復旧を範囲に含める。AC-07 維持（根拠: 2026-12-04 Human 回答）
-  - [ ] Q-6: Q-1 で残る穴への手当て（W-A + W-B を採るか、W-C か）
+  - [x] Q-6: W-A + W-B を採用（警告と案内の文言のみ、rc は変えない）。W-C は不採用（根拠: 2026-12-04 Human 回答「両方推奨どおり」）
   - Owner: human
   - depends_on: T-00
   - files: `docs/working/TASK-1636/approvals/c3.json`

@@ -178,7 +178,7 @@ created_by: orchestrator
 ### C1-B1B2-16: B-1確認質問
 - **result**: WARN
 - **category**: plan
-- **finding**: Human への確認質問は未実施。`pbi-input.md` は AI の下書きで、確認は Q-1〜Q-5 として C-3 に送っている。（2026-12-04 追記: Q-1 / Q-2 / Q-3 / Q-5 は Human が回答済み。Q-4 と新設の Q-6 が未回答なので WARN を継続）
+- **finding**: Human への確認質問は未実施。`pbi-input.md` は AI の下書きで、確認は Q-1〜Q-5 として C-3 に送っている。（2026-12-04 追記: Q-1 / Q-2 / Q-3 / Q-5 は Human が回答済み。Q-4 と新設の Q-6 が未回答なので WARN を継続）（2026-12-04 追記 2: Q-4 / Q-6 も Human が回答済み。確認質問は C-3 前に解消した）
 - **evidence_ref**: —
 - **impacted_files**: [`docs/working/TASK-1636/pbi-input.md`]
 - **suggested_action**: C-3 で Q-1〜Q-5 を判断する

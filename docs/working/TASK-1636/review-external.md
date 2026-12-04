@@ -106,3 +106,16 @@ Human が 2026-12-04 に「RiverReview の計画レビューを C-2 として十
 
 - W-A / W-B と E-2 / E-3 の挙動は未試作。`--force` のガードは P-15 の試作（全導入を止める版）に条件を足した形で、`--force` なしの経路は P-05 / P-06 の実測どおり。exec の RED / GREEN と変異（MU-17〜19）で確認する。
 - 本改訂に対する独立レビューは実施していない（Q-3 の決定により C-2 の追加はしない）。簡易 C-1 は `review-self.md` に追記した。
+
+## 追記（2026-12-04）: Q-4 / Q-6 の Human 決定
+
+> 追記専用。上の記録は書き換えない。Human の回答の原文は「両方推奨どおり」（チャット）。
+
+| ID | Severity | 指摘 | 出典 |
+|---|---|---|---|
+| R-012 | minor | Q-4（AC の確定）と Q-6（W-A + W-B の採用、W-C 不採用）の決定を計画へ確定として記録する。挙動の変更はない（改訂済みの AC-05 / AC-06 と TC はすでに推奨案で書かれていた） | 2026-12-04 Human 回答（Q-4 / Q-6） |
+
+| R-NNN | status | reflected_in(commit) | notes |
+|---|---|---|---|
+| R-009 | reflected（手当ての選択も確定） | 本追記の commit（`Refs: R-012`） | Q-6 で W-A + W-B を採用。上の「Human 待ち」は解消 |
+| R-012 | reflected | 本追記の commit（`Refs: R-012`） | `plan.md` 決定表・「Q-1 で残る穴と手当て」・Recommended Approach、`pbi-input.md` 冒頭注記、`todo.md` H-01 / T-08、`test-cases.md` TC-11 / TC-E04 の出所、`INDEX.md`、`current-state.md` |
