@@ -13,6 +13,8 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 BLOCKED
 
+> **2026-12-04 追記**: exec 開始済み（PR #1672）。独立レビューの指摘を是正し、Model B のモジュール配置が Q-1（走査範囲）の Human 判断待ち。詳細は `status.md`
+
 > **2026-10-23 追記（C-3 APPROVED）**: Human が `bin/plangate approve` で C-3 を承認した（`approvals/c3.json`、2026-10-23T00:19:01Z、`plan_hash` = `sha256:f02d69cf…`。照合済みで、plan Rev は PR #1606 の merge 後の版）。c3.json は承認に使った worktree に untracked で保管されている。exec は blocker 待ち（`blocker`: #1391 が consumable でない・`scripts/ai-loop-v2/limits.py` が main に無い・#1329 preflight が未通過 / `owner`: #1391・#1393 の担当と Human / `unblock_condition`: todo Preflight の条件をすべて満たす）
 
 > **2026-11-02 追記（事実更新）**: `scripts/ai-loop-v2/limits.py` は PR #1622（merge commit `46685615`、2026-10-29T16:19:12Z）で main に入った。2026-10-23 追記（C-3 APPROVED）の blocker のうち「`limits.py` が main に無い」は解消した（この追記で上書き。元の記述は履歴として残す）

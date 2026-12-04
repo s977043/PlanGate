@@ -20,13 +20,14 @@ import json
 import os
 from pathlib import Path
 
-from run_event import finalize_event, validate_append, validate_event
+from run_event import EventContractError, finalize_event, validate_append, validate_event
 
 ALLOWED_STATES = {
     "PLANNING", "PLAN_VERIFYING", "EXECUTING", "VERIFYING", "DIAGNOSING",
     "REPAIRING", "REPLANNING", "PR_CONVERGING", "WAITING_HUMAN",
     "WAITING_EXTERNAL",
 }
+OWNER_EVENT_TYPES = {"state_transitioned", "state_conflict"}
 ALLOWED_TRANSITIONS = {
     "PLANNING": {"PLAN_VERIFYING"},
     "PLAN_VERIFYING": {"PLAN_VERIFYING", "EXECUTING", "WAITING_HUMAN"},
@@ -42,6 +43,10 @@ ALLOWED_TRANSITIONS = {
 
 
 class StateConflict(RuntimeError):
+    pass
+
+
+class InvalidExpectedRevision(RuntimeError):
     pass
 
 
@@ -174,6 +179,10 @@ class DurableRunStore:
         policy_verdict=None,
         test_fail_after=None,
     ):
+        if type(expected_revision) is not int or expected_revision < 0:
+            raise EventContractError("expected_revision")
+        if not isinstance(draft, dict) or draft.get("event_type") in OWNER_EVENT_TYPES:
+            raise EventContractError("state event types are produced by the store")
         if new_state_name not in ALLOWED_STATES:
             raise StateStoreError("invalid lifecycle state")
         lock = self._lock()
@@ -181,6 +190,10 @@ class DurableRunStore:
             if self.tx_path.exists():
                 self._apply_tx(json.loads(self.tx_path.read_text(encoding="utf-8")))
             old_state = self.read_state()
+            if expected_revision > old_state["revision"]:
+                raise InvalidExpectedRevision(
+                    f"expected {expected_revision}, actual {old_state['revision']}"
+                )
             if old_state["revision"] != expected_revision:
                 events = self.read_events()
                 seq = len(events) + 1
@@ -188,7 +201,7 @@ class DurableRunStore:
                 # transition. Conflict observations do not occupy CAS positions.
                 actual_position = 1 + sum(event["event_type"] != "state_conflict" for event in events)
                 expected_position = actual_position + expected_revision - old_state["revision"]
-                if expected_revision < 0 or not 1 <= expected_position < actual_position:
+                if expected_position < 1:
                     raise StateConflict(
                         f"expected {expected_revision}, actual {old_state['revision']}"
                     )

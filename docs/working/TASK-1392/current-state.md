@@ -1,6 +1,8 @@
 # TASK-1392 Current State
 
-> 更新: 2026-10-23
+> 更新: 2026-12-04
+
+> **2026-12-04 時点**: フェーズ BLOCKED。exec の最初の差分（PR #1672）と独立レビューの是正は完了。Model B のモジュール配置が Q-1（ST-25 / ST-26 の走査範囲、`status.md`）の Human 判断待ち。以下は 2026-10-23 時点の記録。
 
 ## フェーズ: BLOCKED
 ## 進捗: C-3 APPROVED（2026-10-23T00:19:01Z、plan_hash `sha256:f02d69cf…`）/ exec は前提待ち
