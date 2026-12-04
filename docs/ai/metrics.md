@@ -61,11 +61,11 @@ flowchart LR
   ART --> PR
   HEL --> PR
   EVR --> PR
-  KR -. 任意入力 .-> PR
+  KR -.->|"任意入力"| PR
   PR --> RPT --> RT["retrospective-template<br/>KPT → PBI 候補（人間判断）"]
 
-  ART -. "WF-06 retro（opt-in・人間 confirm）" .-> SEEDS["improvement-seeds.md<br/>追記専用"]
-  SEEDS -. "seeds hygiene（仕様のみ）" .-> DIG["digest"]
+  ART -.->|"WF-06 retro（opt-in・人間 confirm）"| SEEDS["improvement-seeds.md<br/>追記専用"]
+  SEEDS -.->|"seeds hygiene（仕様のみ）"| DIG["digest"]
 ```
 
 ## 3. 使い方
