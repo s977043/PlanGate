@@ -1,14 +1,20 @@
 # HO パス変更の標準フロー（仕様 + apply 分割）
 
+> **種別**: 規範（手順）
+> **効力**: あり
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: HO パスの変更を「AI が仕様 docs と apply スクリプトを作り PR にする」「Human が `--dry-run` で確認して `--apply` する」に分ける手順。HO の適用は Human 固定で、AI は `--dry-run` とパッチ提示まで。
+>
 > 非HO 正本。責務4分類（[`responsibility-classes.md`](../../.claude/rules/responsibility-classes.md)
 > 「HO 実適用は Human」）の **how** を定義する。出自: #505 ギャップ3
 > （PR #501-504 セッションの振り返りで確立した実務パターンの手順化）。
 
 ## 背景
 
-AI は Hardening Override (HO) パスを**直接編集できない**（HO 常時 block）。対象は
-`.claude/rules/` / `.claude/agents/` / `.claude/commands/` / `CLAUDE.md` / `AGENTS.md` /
-`bin/plangate` / `scripts/hooks/` / `schemas/*.schema.json` / `.github/workflows/`。
+AI は Hardening Override (HO) パスを**直接編集できない**（HO 常時 block）。HO 対象は
+12 カテゴリで、正本は [`mode-classification.md`](../../.claude/rules/mode-classification.md)
+「承認境界周辺の変更」（実装上の正本は下記「関連」の `case` ブロック）。本書には一覧を写さない
+（写しは欠落・陳腐化するため）。
 
 一方、これらの変更も**設計・検証・PR 準備は AI が担える**（責務4分類: AI-owned =
 実装・検証・PR 準備 / Human-owned = HO 実適用）。本書はその分割フローを定める。
@@ -33,16 +39,19 @@ HO パスの変更を伴う PBI は以下に分割する:
 
 | PBI | 非HO 成果物 | HO 適用先 |
 |-----|-----------|----------|
-| #496 doc-light | `apply-mode-classification-doc-light.sh` | `.claude/rules/mode-classification.md` |
-| #505 gap1 | `apply-responsibility-classes-branch-base.sh` | `.claude/rules/responsibility-classes.md` |
+| #1101 HO 正規化 | `scripts/apply-1101-ho-normalization.sh` | `scripts/hooks/check-plan-hash.sh` |
+| #496 doc-light | `apply-mode-classification-doc-light.sh`（適用後、#778 で削除済み） | `.claude/rules/mode-classification.md` |
+| #505 gap1 | `apply-responsibility-classes-branch-base.sh`（適用後、#778 で削除済み） | `.claude/rules/responsibility-classes.md` |
 | #500 wiring | `settings-wiring-contract.md` 仕様 + 4 段階 PBI | `scripts/hooks/` / `bin/plangate` 等 |
 
 ## 禁止事項
 
-- AI が apply スクリプトを **`--dry-run` なしで実行してはならない**。self-mod guard
-  違反となり HO を誤変更する（実害例: `apply-ho-followups.sh` を AI が誤実行し
-  `ci.yml` を破損。`git checkout` で revert）。apply スクリプトの実行は **Human、
-  または計画段階で明示的に y 承認された AI 実行**に限る。
+- AI は apply スクリプトを **`--dry-run` でのみ実行する**。`--apply`（HO の実適用）は
+  **Human のみ**が行う。計画段階の y 承認や C-3 承認・plan_hash 一致があっても、AI は
+  HO を適用しない（CLAUDE.md「承認境界の適用順」1: HO 対象パスは例外なく Human 適用）。
+  `--dry-run` なしの実行は self-mod guard 違反となり HO を誤変更する（実害例: HO 待ち
+  issue 用の apply スクリプト `apply-ho-followups.sh`〔main には未収録〕を AI が誤実行し
+  `ci.yml` を破損。`git checkout` で revert）。
 - 仕様 docs と apply スクリプトを**同一 PR**に置き、HO 実ファイルは PR に含めない
   （PR 段階では HO は未変更のまま＝混入・誤適用を構造的に防ぐ）。
 
