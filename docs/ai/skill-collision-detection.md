@@ -1,5 +1,10 @@
 # plugin / repo-local 間のスキル名多重定義の検出と優先順位ガイダンス
 
+> **種別**: 規範（ツール仕様＋運用方針）
+> **効力**: あり（`scripts/check-skill-name-collisions.py` と `bin/plangate doctor --json` の check。上流リポジトリの clone 時のみ）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: repo-local と plugin で同じ名前の skill / command / agent が定義される衝突を検出し、どれを正とするかの優先順位と棚卸し手順を定める。
+>
 > Issue [#692](https://github.com/s977043/plangate/issues/692) 実装。
 > 関連: [#566](https://github.com/s977043/plangate/issues/566)（skill-policy-router）/
 > [#514](https://github.com/s977043/plangate/issues/514)（skills SSoT 整理）/
@@ -140,6 +145,11 @@ INFO: 46 件は repo-local ⇄ plugin export のミラー（正常。判定は d
    （本リポジトリでは repo-local が plugin export の正本ソースである
    ため。他リポジトリで repo-local が薄いラッパーのみの場合はこの限り
    でない — その場合は個別に判断する）。
+   **kind による違い**: この前提（repo-local = export の正本ソース）が成り立つのは
+   agent / command（`.claude/` → `plugin/plangate/`）だけである。**skill の
+   plugin 供給元は `.claude/skills/` ではなく `.agents/skills/`** であり
+   （後述「見逃しクラス」M-1）、`.claude/skills/` を正とする根拠にならない。
+   skill の衝突でどちらを正とするかが決められない場合は、規約 3 に従う。
 2. **同名でも目的が異なる場合は namespace 明示を検討する**。
    skill-policy-router（#566）のルーティング表で明示的にどの定義を使うか
    固定できる場合はそちらを優先し、命名衝突自体は許容してよい。
@@ -192,13 +202,12 @@ INFO: 46 件は repo-local ⇄ plugin export のミラー（正常。判定は d
 
 ## doctor / L-0 / CI への配線について
 
-本スクリプトはスタンドアロンの静的解析ツールとして提供する。
-`bin/plangate doctor` への組み込みは Hardening Override 対象パス
-（`bin/plangate`）に触れるため、承認境界周辺の変更として **別 PBI の
-follow-up** とする（[`.claude/rules/mode-classification.md`](../../.claude/rules/mode-classification.md)
-の Hardening Override 対象パス、[`.claude/rules/responsibility-classes.md`](../../.claude/rules/responsibility-classes.md)
-の責務 4 分類を参照）。姉妹ツール `scripts/check-stale-skill-refs.py`
-（#691）と同様、本 PBI はスタンドアロン検出スクリプトの提供までとする。
+本スクリプトはスタンドアロンの静的解析ツールとして提供した（#692）。
+その後 #721 で `bin/plangate doctor --json` の v8.6.0 scope に統合済み:
+[`scripts/doctor_check.py`](../../scripts/doctor_check.py) の `check_skill_collisions()` が
+本スクリプトをサブプロセスで実行する（`bin/plangate` 本体は HO 対象のため変更せず、
+`--json` 経路が委譲する `doctor_check.py` 側で統合）。`--json` を付けない
+`bin/plangate doctor` の表示経路からは呼ばれない。
 
 ## 配布ミラーの扱い（#1087）
 
