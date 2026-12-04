@@ -1,0 +1,1101 @@
+#!/usr/bin/env python3
+""":"
+# --- PG-SH-GUARD (#1169): sh / bash 誤起動ガード ---
+# sh はこのファイルの module docstring を二重引用符文字列として読むため、
+# docstring 内のバッククォートがコマンド置換として評価され、repo を書き換える
+# 副作用が起きる。python3 以外のインタプリタでは何も評価する前にここで止める。
+echo "ERROR: $0 is a Python script; do not run it with sh/bash." >&2
+echo "       Use: python3 $0 [args...]" >&2
+exit 2
+":"""
+# TASK-1392 model B RunState store (test-cases.md ST-01〜ST-51).
+from __future__ import annotations
+
+import fcntl
+import json
+import math
+import os
+import pathlib
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import run_store as RS  # noqa: E402
+from limits import MAX_DECISION_EVENT_BYTES  # noqa: E402
+from run_event import canonical_bytes, digest, finalize_event, validate_stream  # noqa: E402
+from run_evidence import project_run_evidence  # noqa: E402
+
+H = "sha256:" + "1" * 64
+P = "sha256:" + "2" * 64
+S = "3" * 40
+P2 = "sha256:" + "e" * 64
+S2 = "4" * 40
+A = "sha256:" + "a" * 64
+L_REF = "sha256:" + "d" * 64
+RID = "RUN-T1"
+BIND = {"harness_manifest_ref": H, "plan_hash": P, "source_sha": S}
+
+
+def draft(event_type, payload):
+    return {"schema_version": "1", "event_type": event_type, "payload": payload}
+
+
+def pdraft(evidence="plan:bound"):
+    return draft("plan_contract_bound", {
+        "loop_contract_ref": L_REF,
+        "required_verifiers": ["deterministic.tests"],
+        "evidence_ref": evidence,
+    })
+
+
+def wdraft(n):
+    return draft("worker_completed", {"artifact_ref": A, "evidence_ref": f"w:{n}"})
+
+
+def vdraft(vid, status="pass"):
+    return draft("verification_recorded", {"verification": {
+        "id": vid, "verifier_id": "deterministic.tests", "kind": "deterministic",
+        "status": status, "bound_artifact_ref": A, "evidence_refs": ["evidence:" + vid],
+    }})
+
+
+def ddraft(last_seq, inputs, state, action, outcome=None, bound_seq=1):
+    return draft("decision_made", {"decision": {
+        "action": action,
+        "inputs": list(inputs),
+        "outcome": outcome,
+        "stop_reasons": ["NO_PROGRESS"] if outcome else [],
+        "input_last_event_seq": last_seq,
+        "contract_bound_seq": bound_seq,
+        "decided_in_state": state,
+        "failure_fingerprints": [],
+        "verdicts": {"deterministic.tests": "pass"},
+    }})
+
+
+def terminal(last_seq, inputs, state):
+    return ddraft(last_seq, inputs, state, "stop", outcome="BLOCKED")
+
+
+class Crash(BaseException):
+    """A simulated process crash: no handler in the store may catch it."""
+
+
+class StoreCase(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+
+    def tearDown(self):
+        os.chmod(self.root, 0o700)
+        self._tmp.cleanup()
+
+    def path(self, suffix):
+        return pathlib.Path(self.root) / (RID + suffix)
+
+    def files(self):
+        return {
+            name: (pathlib.Path(self.root) / name).read_bytes()
+            for name in sorted(os.listdir(self.root))
+            if not name.endswith(".lock")
+        }
+
+    def create(self):
+        return RS.create_run(self.root, RID, dict(BIND), pdraft())["snapshot"]
+
+    def to_verifying(self):
+        snap = self.create()
+        snap = RS.commit(self.root, RID, 0, 1, [wdraft(1)], "EXECUTING")["snapshot"]
+        return RS.commit(self.root, RID, 1, 2, [vdraft("v1")], "VERIFYING")["snapshot"]
+
+    def last_seq(self, snap):
+        return snap["events"][-1]["event_seq"]
+
+    def rewrite(self, mutate, *, recompute=True):
+        doc = json.loads(self.path(".json").read_bytes())
+        mutate(doc)
+        if recompute:
+            body = {key: value for key, value in doc.items() if key != "snapshot_ref"}
+            doc = {**body, "snapshot_ref": digest(body)}
+        data = canonical_bytes(doc)
+        self.path(".json").write_bytes(data)
+
+    def assert_unchanged(self, before):
+        self.assertEqual(self.files(), before)
+
+
+class CreateAndCasTests(StoreCase):
+    def test_st01_create_derives_initial_values(self):
+        snap = self.create()
+        self.assertEqual(
+            (snap["lifecycle_state"], snap["revision"], snap["position"], snap["generation"]),
+            ("PLAN_VERIFYING", 0, 1, 1),
+        )
+        self.assertEqual(snap["events"][0]["event_seq"], 1)
+        doc = json.loads(self.path(".json").read_bytes())
+        self.assertEqual(set(doc), {"schema_version", "run_id", "transactions", "snapshot_ref"})
+        self.assertEqual(set(doc["transactions"][0]), {"kind", "events"})
+
+    def test_st01a_load_before_create(self):
+        with self.assertRaises(RS.RunNotFound):
+            RS.load_run(self.root, RID)
+
+    def test_st21p_create_binds_from_argument(self):
+        event = self.create()["events"][0]
+        self.assertEqual({k: event[k] for k in BIND}, BIND)
+        self.assertEqual(event["revision"], 0)
+
+    def test_st21o_st16_invalid_run_id_and_first_draft(self):
+        for run_id in ("../RUN-X", "RUN-a", "run-X", "RUN-X/..", "RUN-" + "A" * 65, "RUN-X.json", ""):
+            with self.subTest(run_id=run_id), self.assertRaises(RS.ValidationRejected):
+                RS.create_run(self.root, run_id, dict(BIND), pdraft())
+        with self.assertRaises(RS.ValidationRejected):
+            RS.create_run(self.root, RID, dict(BIND), wdraft(1))
+        self.assertEqual(self.files(), {})
+
+    def test_st21n_st44_drafts_with_binding_envelope_or_owner_type(self):
+        bad = [
+            {**pdraft(), "plan_hash": P},
+            {**pdraft(), "kind": "create"},
+            draft("state_transitioned", {"from_state": "PLAN_VERIFYING", "to_state": "EXECUTING"}),
+        ]
+        for value in bad:
+            with self.subTest(draft=value), self.assertRaises(RS.ValidationRejected):
+                RS.create_run(self.root, RID, dict(BIND), value)
+        self.create()
+        before = self.files()
+        for value in [
+            {**wdraft(1), "source_sha": S},
+            {**wdraft(1), "events": []},
+            draft("state_transitioned", {"from_state": "PLAN_VERIFYING", "to_state": "EXECUTING"}),
+            draft("state_conflict", {"expected_revision": 0, "actual_revision": 0,
+                                     "expected_position": 0, "actual_position": 1}),
+        ]:
+            with self.subTest(draft=value), self.assertRaises(RS.ValidationRejected):
+                RS.commit(self.root, RID, 0, 1, [value])
+        self.assert_unchanged(before)
+
+    def test_st21t_binding_inside_payload_is_rejected(self):
+        value = pdraft()
+        value["payload"]["plan_hash"] = P2
+        with self.assertRaises(RS.ValidationRejected):
+            RS.create_run(self.root, RID, dict(BIND), value)
+
+    def test_create_resent_is_run_already_exists(self):
+        self.create()
+        before = self.files()
+        with self.assertRaises(RS.RunAlreadyExists):
+            RS.create_run(self.root, RID, dict(BIND), pdraft())
+        self.assert_unchanged(before)
+
+    def test_st02_st22_st23_transition_and_events(self):
+        self.create()
+        result = RS.commit(self.root, RID, 0, 1, [wdraft(1), wdraft(2)], "EXECUTING")
+        snap = result["snapshot"]
+        self.assertEqual((snap["revision"], snap["position"], snap["generation"]), (1, 2, 2))
+        events = snap["events"]
+        self.assertEqual([e["event_seq"] for e in events], [1, 2, 3, 4])
+        self.assertEqual([e["revision"] for e in events], [0, 0, 0, 1])
+        self.assertEqual(events[-1]["event_type"], "state_transitioned")
+        self.assertEqual(events[-1]["payload"], {"from_state": "PLAN_VERIFYING", "to_state": "EXECUTING"})
+        self.assertEqual(result["transaction"], {
+            "kind": "commit", "generation": 2, "first_event_seq": 2,
+            "last_event_seq": 4, "result_revision": 1,
+        })
+        only_events = RS.commit(self.root, RID, 1, 2, [wdraft(3)])["snapshot"]
+        self.assertEqual((only_events["revision"], only_events["position"]), (1, 3))
+        self.assertEqual(RS.load_run(self.root, RID), only_events)
+
+    def test_st21l_empty_commit(self):
+        self.create()
+        before = self.files()
+        with self.assertRaises(RS.ValidationRejected):
+            RS.commit(self.root, RID, 0, 1, [])
+        self.assert_unchanged(before)
+
+    def test_non_integer_tokens(self):
+        self.create()
+        for token in ("0", None, 0.0, True, -1):
+            with self.subTest(token=token), self.assertRaises(RS.ValidationRejected):
+                RS.commit(self.root, RID, token, 1, [wdraft(1)])
+            with self.subTest(position=token), self.assertRaises(RS.ValidationRejected):
+                RS.commit(self.root, RID, 0, token, [wdraft(1)])
+
+    def test_st04_st05_st21_stale_resend_records_conflict(self):
+        self.create()
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)], "EXECUTING")
+        with self.assertRaises(RS.StateConflict) as caught:
+            RS.commit(self.root, RID, 0, 1, [wdraft(1)], "EXECUTING")
+        snap = RS.load_run(self.root, RID)
+        self.assertEqual((snap["revision"], snap["position"], snap["generation"]), (1, 2, 3))
+        conflict = snap["events"][-1]
+        self.assertEqual(caught.exception.conflict_evidence, conflict["event_ref"])
+        self.assertEqual(conflict["event_type"], "state_conflict")
+        self.assertEqual(conflict["revision"], 1)
+        self.assertEqual(conflict["payload"], {
+            "expected_revision": 0, "actual_revision": 1,
+            "expected_position": 1, "actual_position": 2,
+        })
+        self.assertEqual(sum(e["payload"].get("evidence_ref") == "w:1" for e in snap["events"]), 1)
+
+    def test_st21b_events_only_resend(self):
+        self.create()
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        with self.assertRaises(RS.StateConflict):
+            RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        snap = RS.load_run(self.root, RID)
+        self.assertEqual(sum(e["event_type"] == "worker_completed" for e in snap["events"]), 1)
+
+    def test_st21q_conflict_does_not_advance_position(self):
+        self.create()
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        with self.assertRaises(RS.StateConflict):
+            RS.commit(self.root, RID, 0, 1, [wdraft(9)])
+        snap = RS.commit(self.root, RID, 0, 2, [wdraft(2)])["snapshot"]
+        self.assertEqual(snap["position"], 3)
+
+    def test_st21r_mixed_stale_tokens(self):
+        self.create()
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)])          # r0 p2
+        RS.commit(self.root, RID, 0, 2, [wdraft(2)], "EXECUTING")  # r1 p3
+        for token in ((1, 2), (0, 3)):
+            with self.subTest(token=token), self.assertRaises(RS.StateConflict):
+                RS.commit(self.root, RID, *token, [wdraft(3)])
+
+    def test_st21h_st21i_ahead_tokens(self):
+        self.create()
+        before = self.files()
+        for token in ((1, 1), (0, 2), (1, 0), (0, 9)):
+            with self.subTest(token=token), self.assertRaises(RS.InvalidExpectedRevision):
+                RS.commit(self.root, RID, *token, [wdraft(1)])
+        self.assert_unchanged(before)
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        RS.commit(self.root, RID, 0, 2, [wdraft(2)])  # the earlier ahead (0, 2) now commits
+        self.assertEqual(RS.load_run(self.root, RID)["position"], 3)
+
+    def test_st21g_st21g2_conflict_cap_per_position(self):
+        self.create()
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        with mock.patch.object(RS, "MAX_CONFLICTS_PER_POSITION", 2):
+            for _ in range(2):
+                with self.assertRaises(RS.StateConflict) as caught:
+                    RS.commit(self.root, RID, 0, 1, [wdraft(9)])
+                self.assertNotEqual(caught.exception.conflict_evidence, "suppressed")
+            before = self.files()
+            with self.assertRaises(RS.StateConflict) as caught:
+                RS.commit(self.root, RID, 0, 1, [wdraft(9)])
+            self.assertEqual(caught.exception.conflict_evidence, "suppressed")
+            self.assert_unchanged(before)
+            RS.commit(self.root, RID, 0, 2, [wdraft(2)])
+            with self.assertRaises(RS.StateConflict) as caught:
+                RS.commit(self.root, RID, 0, 1, [wdraft(9)])
+            self.assertNotEqual(caught.exception.conflict_evidence, "suppressed")
+
+    def test_st03_two_writers_same_token(self):
+        self.create()
+        barrier = threading.Barrier(2)
+        results = []
+
+        def writer(n):
+            barrier.wait()
+            try:
+                RS.commit(self.root, RID, 0, 1, [wdraft(n)], "EXECUTING")
+                results.append("ok")
+            except RS.StateConflict:
+                results.append("conflict")
+
+        threads = [threading.Thread(target=writer, args=(n,)) for n in (1, 2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(sorted(results), ["conflict", "ok"])
+        snap = RS.load_run(self.root, RID)
+        self.assertEqual((snap["revision"], snap["position"]), (1, 2))
+
+
+class TransitionTests(StoreCase):
+    def test_st27_st28_st08_10_unsupported_edges(self):
+        self.create()
+        before = self.files()
+        for target in ("REPAIRING", "WAITING_HUMAN", "WAITING_EXTERNAL", "BLOCKED",
+                       "NO_PROGRESS", "MERGE_READY", "PLANNING", "PLAN_VERIFYING", 5):
+            with self.subTest(target=target), self.assertRaises(RS.ValidationRejected):
+                RS.commit(self.root, RID, 0, 1, [wdraft(1)], target)
+        self.assert_unchanged(before)
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)], "EXECUTING")
+        with self.assertRaises(RS.ValidationRejected):
+            RS.commit(self.root, RID, 1, 2, [wdraft(2)], "REPAIRING")  # ST-27
+
+    def test_st36_st36a_decision_bound_edge_needs_decision(self):
+        self.to_verifying()
+        with self.assertRaises(RS.ValidationRejected):
+            RS.commit(self.root, RID, 2, 3, [wdraft(5)], "PR_CONVERGING")
+
+    def test_st35c_table_cells_commit(self):
+        cases = [
+            ("VERIFYING", "continue", "PR_CONVERGING"),
+            ("VERIFYING", "repair", "DIAGNOSING"),
+        ]
+        for state, action, target in cases:
+            with self.subTest(action=action):
+                self.tearDown()
+                self.setUp()
+                snap = self.to_verifying()
+                snap = RS.commit(self.root, RID, 2, 3,
+                                 [ddraft(self.last_seq(snap), ["v1"], state, action)], target)["snapshot"]
+                self.assertEqual(snap["lifecycle_state"], target)
+        # DIAGNOSING -> REPAIRING / REPLANNING, PR_CONVERGING continue (no transition) / repair
+        for action, target in (("repair", "REPAIRING"), ("replan", "REPLANNING")):
+            with self.subTest(diagnosing=action):
+                self.tearDown()
+                self.setUp()
+                snap = self.to_verifying()
+                snap = RS.commit(self.root, RID, 2, 3, [ddraft(5, ["v1"], "VERIFYING", "repair")],
+                                 "DIAGNOSING")["snapshot"]
+                snap = RS.commit(self.root, RID, 3, 4, [vdraft("v2", "fail")])["snapshot"]
+                snap = RS.commit(self.root, RID, 3, 5,
+                                 [ddraft(self.last_seq(snap), ["v2"], "DIAGNOSING", action)],
+                                 target)["snapshot"]
+                self.assertEqual(snap["lifecycle_state"], target)
+        for action, target in (("continue", None), ("repair", "REPAIRING")):
+            with self.subTest(pr=action):
+                self.tearDown()
+                self.setUp()
+                snap = self.to_verifying()
+                RS.commit(self.root, RID, 2, 3, [ddraft(5, ["v1"], "VERIFYING", "continue")],
+                          "PR_CONVERGING")
+                snap = RS.commit(self.root, RID, 3, 4, [vdraft("v2")])["snapshot"]
+                snap = RS.commit(self.root, RID, 3, 5,
+                                 [ddraft(self.last_seq(snap), ["v2"], "PR_CONVERGING", action)],
+                                 target)["snapshot"]
+                self.assertEqual(snap["lifecycle_state"], target or "PR_CONVERGING")
+
+    def test_st35_st35a_st35b_wrong_derived_transition(self):
+        snap = self.to_verifying()
+        before = self.files()
+        cases = [
+            ([ddraft(5, ["v1"], "VERIFYING", "continue")], "DIAGNOSING"),   # ST-35
+            ([ddraft(5, ["v1"], "VERIFYING", "continue")], None),           # table says transition
+            ([ddraft(5, ["v1"], "VERIFYING", "replan")], None),             # ST-35b
+            ([ddraft(5, ["v1"], "VERIFYING", "stop")], None),               # stop must be terminal
+        ]
+        for drafts, target in cases:
+            with self.subTest(target=target, action=drafts[0]["payload"]["decision"]["action"]):
+                with self.assertRaises(RS.ValidationRejected):
+                    RS.commit(self.root, RID, 2, 3, drafts, target)
+        self.assert_unchanged(before)
+        RS.commit(self.root, RID, 2, 3, [ddraft(5, ["v1"], "VERIFYING", "continue")], "PR_CONVERGING")
+        snap = RS.commit(self.root, RID, 3, 4, [vdraft("v2")])["snapshot"]
+        with self.assertRaises(RS.ValidationRejected):  # ST-35a
+            RS.commit(self.root, RID, 3, 5,
+                      [ddraft(self.last_seq(snap), ["v2"], "PR_CONVERGING", "continue")],
+                      "REPAIRING")
+
+    def test_st33_st45_decided_in_state(self):
+        self.to_verifying()
+        before = self.files()
+        for state in ("DIAGNOSING", "PR_CONVERGING", "EXECUTING", "PLAN_VERIFYING"):
+            for value in (ddraft(5, ["v1"], state, "repair"), terminal(5, ["v1"], state)):
+                with self.subTest(state=state), self.assertRaises(RS.ValidationRejected):
+                    RS.commit(self.root, RID, 2, 3, [value])
+        self.assert_unchanged(before)
+
+    def test_st45_decision_outside_decision_states(self):
+        self.create()
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)], "EXECUTING")
+        with self.assertRaises(RS.ValidationRejected):
+            RS.commit(self.root, RID, 1, 2, [terminal(3, ["w:1"], "EXECUTING")])
+
+    def test_st34_st34a_st46_input_freshness(self):
+        self.to_verifying()
+        before = self.files()
+        with self.assertRaises(RS.ValidationRejected):  # ST-34a
+            RS.commit(self.root, RID, 2, 3, [vdraft("v2", "fail"), ddraft(6, ["v2"], "VERIFYING", "repair")],
+                      "DIAGNOSING")
+        self.assert_unchanged(before)
+        with self.assertRaises(RS.StateConflict):  # ST-46: a stale writer's conflict lands first
+            RS.commit(self.root, RID, 1, 2, [wdraft(9)])
+        before = self.files()
+        with self.assertRaises(RS.ValidationRejected):  # ST-34
+            RS.commit(self.root, RID, 2, 3, [ddraft(5, ["v1"], "VERIFYING", "repair")], "DIAGNOSING")
+        self.assert_unchanged(before)
+
+    def test_st37_two_decisions(self):
+        self.to_verifying()
+        with self.assertRaises(RS.ValidationRejected):
+            RS.commit(self.root, RID, 2, 3, [ddraft(5, ["v1"], "VERIFYING", "repair"),
+                                             terminal(6, ["v1"], "VERIFYING")])
+
+    def test_st23a_st23b_st23c_st24_st05a_terminal(self):
+        self.to_verifying()
+        before = self.files()
+        with self.assertRaises(RS.ValidationRejected):  # ST-23a
+            RS.commit(self.root, RID, 2, 3, [terminal(5, ["v1"], "VERIFYING")], "DIAGNOSING")
+        with self.assertRaises(RS.ValidationRejected):  # ST-23c
+            RS.commit(self.root, RID, 2, 3, [terminal(5, ["v1"], "VERIFYING"), wdraft(7)])
+        self.assert_unchanged(before)
+        snap = RS.commit(self.root, RID, 2, 3, [terminal(5, ["v1"], "VERIFYING")])["snapshot"]
+        self.assertEqual((snap["revision"], snap["position"], snap["terminal"]), (2, 4, True))  # ST-23b
+        before = self.files()
+        for token in ((2, 4), (2, 3)):  # ST-24 / ST-05a
+            with self.subTest(token=token), self.assertRaises(RS.RunTerminal):
+                RS.commit(self.root, RID, *token, [wdraft(8)])
+        self.assert_unchanged(before)
+
+
+class RebindingTests(StoreCase):
+    def to_replanning(self):
+        self.create()
+        return RS.commit(self.root, RID, 0, 1, [wdraft(1)], "REPLANNING")["snapshot"]
+
+    def test_st43_st43b_rebinding_in_replanning(self):
+        self.to_replanning()
+        new = {"plan_hash": P2, "source_sha": S2}
+        snap = RS.commit(self.root, RID, 1, 2, [pdraft("plan:bound2"), wdraft(2)], "PLAN_VERIFYING",
+                         rebinding=new)["snapshot"]
+        tail = snap["events"][-3:]
+        self.assertTrue(all((e["plan_hash"], e["source_sha"]) == (P2, S2) for e in tail))
+        self.assertEqual(snap["binding"], {**BIND, **new})
+        self.assertEqual(RS.load_run(self.root, RID), snap)
+        validate_stream(snap["events"])
+        self.assertNotEqual(project_run_evidence(snap["events"], H)["evidence_status"], "invalid")
+        snap = RS.commit(self.root, RID, 2, 3, [wdraft(3)], "EXECUTING")["snapshot"]
+        self.assertEqual(snap["events"][-1]["plan_hash"], P2)
+
+    def test_st06_st07_st43a_rejections(self):
+        self.create()
+        before = self.files()
+        with self.assertRaises(RS.ValidationRejected):  # ST-07 outside REPLANNING
+            RS.commit(self.root, RID, 0, 1, [pdraft("plan:b2")], rebinding={"plan_hash": P2})
+        with self.assertRaises(RS.ValidationRejected):  # plan_contract_bound without rebinding
+            RS.commit(self.root, RID, 0, 1, [pdraft("plan:b2")])
+        self.assert_unchanged(before)
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)], "REPLANNING")
+        before = self.files()
+        cases = [
+            ([pdraft("plan:b2")], {"harness_manifest_ref": P2}),         # ST-06
+            ([wdraft(2)], {"plan_hash": P2}),                              # rebinding without bound draft
+            ([wdraft(2), pdraft("plan:b2")], {"plan_hash": P2}),          # bound draft not first
+            ([pdraft("plan:b2")], {"plan_hash": P2, "extra": 1}),          # unknown key
+            ([pdraft("plan:b2")], "nope"),
+        ]
+        for drafts, rebinding in cases:
+            with self.subTest(rebinding=rebinding), self.assertRaises(RS.ValidationRejected):
+                RS.commit(self.root, RID, 1, 2, drafts, rebinding=rebinding)
+        self.assert_unchanged(before)
+        RS.commit(self.root, RID, 1, 2, [pdraft("plan:b2")], rebinding={"plan_hash": P2})
+        with self.assertRaises(RS.ValidationRejected):  # second re-binding in one visit
+            RS.commit(self.root, RID, 1, 3, [pdraft("plan:b3")], rebinding={"plan_hash": P})
+
+
+class StrictLoadTests(StoreCase):
+    def setUp(self):
+        super().setUp()
+        snap = self.to_verifying()
+        self.snap = snap
+
+    def assert_invalid(self):
+        with self.assertRaises(RS.SnapshotInvalid):
+            RS.load_run(self.root, RID)
+
+    def test_st12_st28i_snapshot_ref_and_corruption(self):
+        self.rewrite(lambda d: d["transactions"][1]["events"][0]["payload"].update(evidence_ref="w:x"),
+                     recompute=False)
+        self.assert_invalid()
+
+    def test_st13_event_tamper(self):
+        self.rewrite(lambda d: d["transactions"][1]["events"][0]["payload"].update(evidence_ref="w:x"))
+        self.assert_invalid()
+
+    def test_st14_st14a_st15_bytes(self):
+        raw = self.path(".json").read_bytes()
+        for bad in (
+            raw[:-1] + b',"run_id":"RUN-T1"}',
+            raw.replace(b'"schema_version":"3"', b'"schema_version":"4"'),
+            b"\xff" + raw,
+            raw.replace(b'"revision":0', b'"revision":NaN', 1),
+            raw.replace(b'"revision":0', b'"revision":Infinity', 1),
+        ):
+            with self.subTest(bad=bad[:40]):
+                self.path(".json").write_bytes(bad)
+                self.assert_invalid()
+
+    def test_non_canonical_encoding_with_valid_ref(self):
+        doc = json.loads(self.path(".json").read_bytes())
+        self.path(".json").write_text(json.dumps(doc, indent=1, sort_keys=True), encoding="utf-8")
+        self.assert_invalid()
+
+    def test_st16a_run_id_mismatch(self):
+        self.rewrite(lambda d: d.update(run_id="RUN-T2"))
+        self.assert_invalid()
+
+    def test_st17_snapshot_symlink(self):
+        target = pathlib.Path(self.root) / "elsewhere.json"
+        self.path(".json").rename(target)
+        self.path(".json").symlink_to(target)
+        self.assert_invalid()
+
+    def test_st28c_st41_unknown_keys(self):
+        mutations = [
+            lambda d: d.update(state="EXECUTING"),
+            lambda d: d.update(generation=3),
+            lambda d: d["transactions"][1].update(revision=1),
+            lambda d: d["transactions"][1]["events"][0].update(kind="commit"),
+        ]
+        for mutate in mutations:
+            with self.subTest(mutate=mutate):
+                original = self.path(".json").read_bytes()
+                self.rewrite(mutate)
+                self.assert_invalid()
+                self.path(".json").write_bytes(original)
+
+    def test_st28e_st44a_envelope_structure(self):
+        def first_not_create(d):
+            d["transactions"][0]["kind"] = "commit"
+
+        def unknown_kind(d):
+            d["transactions"][1]["kind"] = "batch"
+
+        def empty_envelope(d):
+            d["transactions"].append({"kind": "commit", "events": []})
+
+        def transition_not_last(d):
+            tx = d["transactions"][1]["events"]
+            tx[0], tx[1] = tx[1], tx[0]
+
+        def merge_envelopes(d):
+            tx = d["transactions"]
+            tx[1]["events"] += tx[2]["events"]
+            del tx[2]
+
+        for mutate in (first_not_create, unknown_kind, empty_envelope, transition_not_last, merge_envelopes):
+            with self.subTest(mutate=mutate.__name__):
+                original = self.path(".json").read_bytes()
+                self.rewrite(mutate)
+                self.assert_invalid()
+                self.path(".json").write_bytes(original)
+
+    def _restream(self, edit):
+        """Rebuild events with fresh seq/event_ref after `edit` (a consistent forgery)."""
+        doc = json.loads(self.path(".json").read_bytes())
+        edit(doc["transactions"])
+        seq = 0
+        for tx in doc["transactions"]:
+            for i, event in enumerate(tx["events"]):
+                seq += 1
+                event["event_seq"] = seq
+                body = {k: v for k, v in event.items() if k != "event_ref"}
+                event["event_ref"] = digest(body)
+        self.path(".json").write_bytes(RS._encode_snapshot(RID, doc["transactions"]))
+
+    def test_st28f_st28g_st08_fold(self):
+        def wrong_revision(txs):
+            txs[1]["events"][0]["revision"] = 1
+
+        def bad_edge(txs):
+            txs[1]["events"][-1]["payload"]["to_state"] = "REPAIRING"
+
+        def blocked(txs):
+            txs[1]["events"][-1]["payload"]["to_state"] = "BLOCKED"
+
+        def from_mismatch(txs):
+            txs[1]["events"][-1]["payload"]["from_state"] = "EXECUTING"
+
+        for edit in (wrong_revision, bad_edge, blocked, from_mismatch):
+            with self.subTest(edit=edit.__name__):
+                original = self.path(".json").read_bytes()
+                self._restream(edit)
+                self.assert_invalid()
+                self.path(".json").write_bytes(original)
+
+    def test_st28k_conflict_consistency(self):
+        with self.assertRaises(RS.StateConflict):
+            RS.commit(self.root, RID, 1, 2, [wdraft(9)])
+
+        def payload(**kw):
+            def edit(txs):
+                txs[-1]["events"][0]["payload"].update(kw)
+            return edit
+
+        for edit in (payload(actual_revision=1), payload(actual_position=2),
+                     payload(expected_revision=2, expected_position=3)):
+            with self.subTest(edit=edit):
+                original = self.path(".json").read_bytes()
+                self._restream(edit)
+                self.assert_invalid()
+                self.path(".json").write_bytes(original)
+        RS.load_run(self.root, RID)
+
+    def test_st38_st51_decision_rechecked_on_load(self):
+        RS.commit(self.root, RID, 2, 3, [ddraft(5, ["v1"], "VERIFYING", "repair")], "DIAGNOSING")
+
+        def decided_elsewhere(txs):
+            txs[-1]["events"][0]["payload"]["decision"]["decided_in_state"] = "PR_CONVERGING"
+
+        def wrong_derived(txs):
+            txs[-1]["events"][-1]["payload"]["to_state"] = "PR_CONVERGING"
+
+        for edit in (decided_elsewhere, wrong_derived):
+            with self.subTest(edit=edit.__name__):
+                original = self.path(".json").read_bytes()
+                self._restream(edit)
+                with self.assertRaises(RS.SnapshotInvalid) as caught:
+                    RS.load_run(self.root, RID)
+                self.assertEqual(RS.outcome_class(caught.exception), "stop")
+                self.path(".json").write_bytes(original)
+
+    def test_st28d_binding_drift(self):
+        def drift(txs):
+            txs[2]["events"][0]["plan_hash"] = P2
+            txs[2]["events"][1]["plan_hash"] = P2
+
+        self._restream(drift)
+        self.assert_invalid()
+
+
+class MarkerTests(StoreCase):
+    def test_st48_st48b_halt_blocks_everything(self):
+        RS.halt_run(self.root, RID, "RUN_MISSING", "deleted")
+        for call in (
+            lambda: RS.create_run(self.root, RID, dict(BIND), pdraft()),
+            lambda: RS.load_run(self.root, RID),
+            lambda: RS.commit(self.root, RID, 0, 1, [wdraft(1)]),
+        ):
+            with self.assertRaises(RS.RunHalted) as caught:
+                call()
+            self.assertEqual(caught.exception.reason, "RUN_MISSING")
+        self.assertFalse(self.path(".json").exists())
+
+    def test_st48d_halt_keeps_first_marker(self):
+        self.create()
+        RS.halt_run(self.root, RID, "CALLER_STOP", "first")
+        RS.halt_run(self.root, RID, "RUN_MISSING", "second")
+        marker = json.loads(self.path(".halt").read_bytes())
+        self.assertEqual((marker["reason"], marker["evidence"]), ("CALLER_STOP", "first"))
+        self.assertEqual(set(marker), {"schema_version", "run_id", "reason", "evidence"})
+
+    def test_st48e_unreadable_markers(self):
+        self.create()
+        cases = {
+            "corrupt": lambda: self.path(".halt").write_bytes(b"{"),
+            "dangling": lambda: self.path(".halt").symlink_to(pathlib.Path(self.root) / "missing"),
+            "tmp-only": lambda: self.path(".halt.tmp").write_bytes(b""),
+        }
+        for name, make in cases.items():
+            with self.subTest(name=name):
+                make()
+                with self.assertRaises(RS.RunHalted) as caught:
+                    RS.load_run(self.root, RID)
+                self.assertEqual(caught.exception.reason, "UNREADABLE")
+                for suffix in (".halt", ".halt.tmp"):
+                    if os.path.lexists(self.path(suffix)):
+                        os.unlink(self.path(suffix))
+
+    def test_st48g_halt_validation(self):
+        with self.assertRaises(RS.ValidationRejected):
+            RS.halt_run(self.root, RID, "WHATEVER", "x")
+        os.chmod(self.root, 0o500)
+        with self.assertRaises(RS.RuntimeUnwritable):
+            RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+
+    def test_st48j_st48k_halt_with_pending(self):
+        self.create()
+        self.path(".pending").write_bytes(b"{}")
+        RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+        self.assertTrue(self.path(".pending").exists())
+        with self.assertRaises(RS.RunHalted) as caught:
+            RS.load_run(self.root, RID)
+        self.assertEqual(caught.exception.reason, "CALLER_STOP")
+        self.assertTrue(self.path(".pending").exists())
+
+    def test_st48i_st48h_unhalt_procedure(self):
+        self.create()
+        self.path(".pending").write_bytes(b"not json")
+        with self.assertRaises(RS.RunHalted):
+            RS.load_run(self.root, RID)
+        os.unlink(self.path(".halt"))
+        with self.assertRaises(RS.RunHalted):  # only the halt marker removed
+            RS.load_run(self.root, RID)
+        os.unlink(self.path(".halt"))
+        os.unlink(self.path(".pending"))
+        RS.load_run(self.root, RID)
+
+    def test_st18f_pending_without_snapshot(self):
+        self.path(".pending").write_bytes(canonical_bytes(
+            {"run_id": RID, "old_snapshot_ref": P, "new_snapshot_ref": P2}))
+        with self.assertRaises(RS.RunHalted) as caught:
+            RS.load_run(self.root, RID)
+        self.assertEqual(caught.exception.reason, "DURABILITY_UNKNOWN")
+
+    def test_st19d_pending_symlink(self):
+        self.create()
+        self.path(".pending").symlink_to(self.path(".json"))
+        with self.assertRaises(RS.RunHalted):
+            RS.load_run(self.root, RID)
+
+    def test_st40_unexpected_prefix_file(self):
+        self.create()
+        self.path(".json.ab12cd").write_bytes(b"")
+        (pathlib.Path(self.root) / "RUN-T2.json.zz").write_bytes(b"")
+        with self.assertRaises(RS.SnapshotInvalid):
+            RS.load_run(self.root, RID)
+        RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+        self.assertTrue(self.path(".halt").exists())
+
+    def test_st20_stale_temp(self):
+        self.create()
+        self.path(".json.tmp").write_bytes(b"garbage")
+        snap = RS.commit(self.root, RID, 0, 1, [wdraft(1)])["snapshot"]
+        self.assertEqual(snap["position"], 2)
+        self.assertFalse(self.path(".json.tmp").exists())
+
+
+class FaultTests(StoreCase):
+    def crash_at(self, label):
+        def fault(name):
+            if name == label:
+                raise Crash(name)
+        return mock.patch.object(RS, "_fault", side_effect=fault)
+
+    def outcome(self):
+        try:
+            return RS.load_run(self.root, RID)["position"]
+        except RS.RunHalted as exc:
+            return exc.reason
+        except RS.RunNotFound:
+            return "not-found"
+
+    def test_fault_matrix_commit(self):
+        expected = {
+            "after-temp-flush": 1, "after-pending-tmp": 1, "after-pending-replace": 1,
+            "after-pending-dir-flush": 1, "before-replace": 1,
+            "after-replace": "DURABILITY_UNKNOWN", "after-step14": "DURABILITY_UNKNOWN",
+            "after-pending-removal": 2, "after-pending-removal-flush": 2,
+        }
+        for label, want in expected.items():
+            with self.subTest(label=label):
+                self.tearDown()
+                self.setUp()
+                self.create()
+                with self.crash_at(label), self.assertRaises(Crash):
+                    RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+                self.assertEqual(self.outcome(), want)
+                if want == 1:
+                    self.assertFalse(os.path.lexists(self.path(".pending")))
+                    RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+
+    def test_st18c_st21e_fault_matrix_create(self):
+        expected = {"before-replace": "not-found", "after-pending-dir-flush": "not-found",
+                    "after-replace": "DURABILITY_UNKNOWN", "after-pending-removal": 1}
+        for label, want in expected.items():
+            with self.subTest(label=label):
+                self.tearDown()
+                self.setUp()
+                with self.crash_at(label), self.assertRaises(Crash):
+                    self.create()
+                self.assertEqual(self.outcome(), want)
+                if want == "not-found":
+                    self.create()
+                elif want == 1:
+                    with self.assertRaises(RS.RunAlreadyExists):
+                        self.create()
+
+    def test_st18d_conflict_recording_crash(self):
+        self.create()
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        with self.crash_at("after-replace"), self.assertRaises(Crash):
+            RS.commit(self.root, RID, 0, 1, [wdraft(2)])
+        self.assertEqual(self.outcome(), "DURABILITY_UNKNOWN")
+
+    def flush_fails(self, label):
+        real = RS._flush
+
+        def flush(fd, name):
+            if name == label:
+                raise OSError(5, "injected " + name)
+            return real(fd, name)
+        return mock.patch.object(RS, "_flush", side_effect=flush)
+
+    def test_st31_st30b_temp_flush_fails(self):
+        self.create()
+        before = self.files()
+        with self.flush_fails("file:snapshot"), self.assertRaises(RS.RuntimeUnwritable):
+            RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        self.assertEqual(RS.load_run(self.root, RID)["position"], 1)
+        self.assertEqual({k: v for k, v in self.files().items() if not k.endswith(".tmp")}, before)
+
+    def test_st18a_pending_write_fails(self):
+        self.create()
+        for label in ("file:pending", "dir:pending"):
+            with self.subTest(label=label):
+                with self.flush_fails(label), self.assertRaises(RS.RuntimeUnwritable):
+                    RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+                self.assertEqual(RS.load_run(self.root, RID)["position"], 1)
+
+    def test_st31a_st48a_dir_flush_after_replace(self):
+        self.create()
+        with self.flush_fails("dir:commit"), self.assertRaises(RS.DurabilityUnknown) as caught:
+            RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        self.assertEqual(RS.outcome_class(caught.exception), "stop")
+        with self.assertRaises(RS.RunHalted) as halted:
+            RS.load_run(self.root, RID)
+        self.assertEqual(halted.exception.reason, "DURABILITY_UNKNOWN")
+
+    def test_st48c_st18e_halt_write_also_fails(self):
+        self.create()
+        with self.flush_fails("dir:commit"), self.flush_fails("file:halt"):
+            with self.assertRaises(RS.DurabilityUnknown):
+                RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        self.assertFalse(self.path(".halt").exists())
+        with self.flush_fails("file:halt"):
+            for _ in range(2):
+                with self.assertRaises(RS.RunHalted) as caught:
+                    RS.load_run(self.root, RID)
+                self.assertEqual(caught.exception.reason, "DURABILITY_UNKNOWN")
+
+    def test_st19e_pending_removal_flush_fails(self):
+        self.create()
+        with self.flush_fails("dir:pending-remove"):
+            snap = RS.commit(self.root, RID, 0, 1, [wdraft(1)])["snapshot"]
+        self.assertEqual(snap["position"], 2)
+
+    def test_st18b_st18g_resolution_flush_fails(self):
+        self.create()
+        with self.crash_at("after-pending-dir-flush"), self.assertRaises(Crash):
+            RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        with self.flush_fails("dir:resolve"), self.assertRaises(RS.RuntimeUnwritable):
+            RS.load_run(self.root, RID)
+        RS.load_run(self.root, RID)
+        self.path(".pending.tmp").write_bytes(b"x")
+        with self.flush_fails("dir:resolve"), self.assertRaises(RS.RuntimeUnwritable):
+            RS.load_run(self.root, RID)
+        RS.load_run(self.root, RID)
+        self.assertFalse(os.path.lexists(self.path(".pending.tmp")))
+
+    def test_st31_platform_without_flush_fails_closed(self):
+        with mock.patch.object(sys, "platform", "win32"), self.assertRaises(RS.RuntimeUnwritable):
+            self.create()
+        self.assertFalse(self.path(".json").exists())
+
+
+class LockTests(StoreCase):
+    def test_st47_lock_busy(self):
+        self.create()
+        fd = os.open(self.path(".lock"), os.O_RDWR)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            before = self.files()
+            with mock.patch.object(RS, "LOCK_WAIT_TIMEOUT", 0.05):
+                for call in (
+                    lambda: RS.load_run(self.root, RID),
+                    lambda: RS.commit(self.root, RID, 0, 1, [wdraft(1)]),
+                    lambda: RS.create_run(self.root, RID, dict(BIND), pdraft()),
+                    lambda: RS.halt_run(self.root, RID, "CALLER_STOP", "x"),
+                ):
+                    with self.assertRaises(RS.RuntimeBusy) as caught:
+                        call()
+                    self.assertEqual(RS.outcome_class(caught.exception), "retry_same_call")
+            self.assert_unchanged(before)
+        finally:
+            os.close(fd)
+
+    def test_st47a_read_only_root(self):
+        os.chmod(self.root, 0o500)
+        with self.assertRaises(RS.RuntimeUnwritable):
+            RS.load_run(self.root, RID)
+
+    def test_st17a_lock_symlink(self):
+        self.create()
+        os.unlink(self.path(".lock"))
+        self.path(".lock").symlink_to(pathlib.Path(self.root) / "other.lock")
+        with self.assertRaises(RS.RuntimePathChanged):
+            RS.load_run(self.root, RID)
+
+    def test_st39_lock_replaced_before_flock(self):
+        self.create()
+
+        def fault(name):
+            if name == "after-lock-open":
+                replacement = pathlib.Path(self.root) / "new.lock"
+                replacement.write_bytes(b"")
+                os.replace(replacement, self.path(".lock"))
+
+        before = self.files()
+        with mock.patch.object(RS, "_fault", side_effect=fault):
+            for call in (
+                lambda: RS.load_run(self.root, RID),
+                lambda: RS.commit(self.root, RID, 0, 1, [wdraft(1)]),
+                lambda: RS.halt_run(self.root, RID, "CALLER_STOP", "x"),
+            ):
+                with self.assertRaises(RS.RuntimePathChanged):
+                    call()
+        self.assert_unchanged(before)
+
+    def test_st39a_root_replaced(self):
+        self.create()
+        moved = self.root + "-moved"
+
+        def fault(name):
+            if name == "after-root-open":
+                os.rename(self.root, moved)
+                os.mkdir(self.root)
+
+        try:
+            with mock.patch.object(RS, "_fault", side_effect=fault), self.assertRaises(RS.RuntimePathChanged):
+                RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+            self.assertEqual(os.listdir(self.root), [])
+        finally:
+            os.rmdir(self.root)
+            os.rename(moved, self.root)
+        self.assertEqual(RS.load_run(self.root, RID)["position"], 1)
+
+    def test_st48f_halt_between_wait_and_commit(self):
+        self.create()
+
+        fired = []
+
+        def fault(name):
+            # another caller's halt_run takes the lock before this commit's flock
+            if name == "after-lock-open" and not fired:
+                fired.append(name)
+                RS.halt_run(self.root, RID, "CALLER_STOP", "operator")
+
+        with mock.patch.object(RS, "_fault", side_effect=fault), self.assertRaises(RS.RunHalted):
+            RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        self.assertNotIn("w:1", self.path(".json").read_text(encoding="utf-8"))
+
+    def test_st50_one_descriptor_per_call(self):
+        self.create()
+        calls = []
+        real = {name: getattr(os, name) for name in ("open", "rename", "unlink", "stat", "listdir")}
+
+        def spy(name):
+            def wrapper(*args, **kwargs):
+                calls.append((name, args, kwargs))
+                return real[name](*args, **kwargs)
+            return wrapper
+
+        patches = [mock.patch.object(RS.os, name, side_effect=spy(name)) for name in real]
+        for patch in patches:
+            patch.start()
+        try:
+            RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+            with self.assertRaises(RS.StateConflict):
+                RS.commit(self.root, RID, 0, 1, [wdraft(2)])
+            RS.load_run(self.root, RID)
+            RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+        finally:
+            for patch in patches:
+                patch.stop()
+        path_opens = [c for c in calls if c[0] == "open" and "dir_fd" not in c[2]]
+        self.assertEqual(len(path_opens), 4)  # one root descriptor per call
+        self.assertTrue(all(c[1][0] == self.root for c in path_opens))
+        for name, args, kwargs in calls:
+            if name in ("unlink", "stat"):
+                self.assertIn("dir_fd", kwargs, name)
+            if name == "rename":
+                self.assertIn("src_dir_fd", kwargs)
+                self.assertIn("dst_dir_fd", kwargs)
+            if name == "listdir":
+                self.assertIsInstance(args[0], int)
+
+
+class CapacityTests(StoreCase):
+    def test_st30_event_bound(self):
+        self.create()
+        before = self.files()
+        with mock.patch.object(RS, "MAX_EVENTS_PER_RUN", 3):
+            with self.assertRaises(RS.SnapshotCapacityExceeded):
+                RS.commit(self.root, RID, 0, 1, [wdraft(1), wdraft(2), wdraft(3)])
+            with self.assertRaises(RS.SnapshotCapacityExceeded):  # would end inside the reserve
+                RS.commit(self.root, RID, 0, 1, [wdraft(1), wdraft(2)])
+        self.assert_unchanged(before)
+
+    def test_st30a_st30e_st30d_terminal_reserve(self):
+        snap = self.to_verifying()
+        size = len(self.path(".json").read_bytes())
+        bound = size + MAX_DECISION_EVENT_BYTES + 200
+        with mock.patch.object(RS, "MAX_SNAPSHOT_BYTES", bound):
+            before = self.files()
+            with self.assertRaises(RS.SnapshotCapacityExceeded):  # ST-30e
+                RS.commit(self.root, RID, 2, 3, [vdraft("v2" + "x" * 700)])
+            with self.assertRaises(RS.StateConflict) as caught:   # ST-30d
+                RS.commit(self.root, RID, 1, 2, [wdraft(9)])
+            self.assertEqual(caught.exception.conflict_evidence, "suppressed")
+            self.assert_unchanged(before)
+            done = RS.commit(self.root, RID, 2, 3, [terminal(self.last_seq(snap), ["v1"], "VERIFYING")])
+            self.assertTrue(done["snapshot"]["terminal"])
+
+    def test_st30c_oversized_terminal_decision(self):
+        snap = self.to_verifying()
+        value = terminal(self.last_seq(snap), ["v1"], "VERIFYING")
+        value["payload"]["decision"]["failure_fingerprints"] = [
+            "f" * 60 + str(i) for i in range(MAX_DECISION_EVENT_BYTES // 60)
+        ]
+        with mock.patch.object(RS, "_check_capacity", side_effect=AssertionError("capacity")):
+            with self.assertRaises(RS.ValidationRejected):
+                RS.commit(self.root, RID, 2, 3, [value])
+
+
+class OutcomeTests(unittest.TestCase):
+    def test_st49_every_outcome_has_one_class(self):
+        expected = {
+            RS.StateConflict: "rederive", RS.RunAlreadyExists: "rederive",
+            RS.RuntimeBusy: "retry_same_call", RS.RunNotFound: "create_or_halt",
+            RS.RunHalted: "stop", RS.ValidationRejected: "stop",
+            RS.SnapshotCapacityExceeded: "stop", RS.InvalidExpectedRevision: "stop",
+            RS.RunTerminal: "stop", RS.SnapshotInvalid: "stop", RS.RuntimeUnwritable: "stop",
+            RS.RuntimePathChanged: "stop", RS.DurabilityUnknown: "stop",
+        }
+        self.assertEqual(set(expected), set(RS.OUTCOMES))
+        for cls, want in expected.items():
+            self.assertEqual(RS.outcome_class(cls("x")), want, cls.__name__)
+        self.assertEqual(RS.outcome_class(KeyError("unexpected")), "stop")
+
+
+class PerformanceTests(StoreCase):
+    def test_st32_st32a_latency_at_event_bound(self):
+        events, transactions = [], []
+        ctx = {"run_id": RID, "revision": 0, **BIND}
+        bound = finalize_event(pdraft(), ctx, 1)
+        transactions.append({"kind": "create", "events": [bound]})
+        samples = 20
+        for seq in range(2, RS.MAX_EVENTS_PER_RUN - RS.TERMINAL_RESERVE_EVENTS - samples + 1):
+            transactions.append({"kind": "commit", "events": [finalize_event(wdraft(seq), ctx, seq)]})
+        self.path(".json").write_bytes(RS._encode_snapshot(RID, transactions))
+        position = len(transactions)
+        commits, loads = [], []
+        for n in range(samples):
+            start = time.perf_counter()
+            RS.commit(self.root, RID, 0, position, [wdraft(10_000 + n)])
+            commits.append(time.perf_counter() - start)
+            position += 1
+            start = time.perf_counter()
+            RS.load_run(self.root, RID)
+            loads.append(time.perf_counter() - start)
+        self.assertEqual(RS.load_run(self.root, RID)["events"][-1]["event_seq"],
+                         RS.MAX_EVENTS_PER_RUN - RS.TERMINAL_RESERVE_EVENTS)
+
+        def p95(values):
+            return sorted(values)[math.ceil(0.95 * len(values)) - 1]
+
+        self.assertLessEqual(p95(commits), RS.PERF_P95_SECONDS, commits)
+        self.assertLessEqual(p95(loads), RS.PERF_P95_SECONDS, loads)
+
+
+class StaticBoundaryTests(unittest.TestCase):
+    def test_run_store_has_no_event_logic_copy(self):
+        source = (HERE / "run_store.py").read_text(encoding="utf-8")
+        for symbol in ("EVENT_PAYLOAD_KEYS", "_validate_payload", "_validate_decision", "def digest"):
+            self.assertNotIn(symbol, source)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -37,24 +37,24 @@
 - [ ] semantic invalidation YES
 
 ## RED/GREEN
-- [ ] strict loader
-- [ ] state validator
-- [ ] snapshot canonical hash
-- [ ] flock
-- [ ] create_run
-- [ ] commit
-- [ ] transaction envelope (kind only) + derived position / CAS on revision + position (model B, R-049)
-- [ ] binding supplied by API arguments (create binding / commit rebinding)
-- [ ] state fold check on strict load (incl. Replan re-binding, conflict consistency)
-- [ ] conflict evidence
-- [ ] conflict evidence bound
-- [ ] atomic replace/fsync (platform flush table, fail closed)
-- [ ] size bound / terminal reserve / performance fixture
-- [ ] halt marker (`halt_run`, `RunHalted`, `lstat` presence, check after lock, `DURABILITY_UNKNOWN` on flush failure)
-- [ ] pending marker (write before replace, resolve on every operation)
-- [ ] fault injection
-- [ ] concurrency test
-- [ ] TA integration
+- [x] strict loader
+- [x] state validator
+- [x] snapshot canonical hash
+- [x] flock
+- [x] create_run
+- [x] commit
+- [x] transaction envelope (kind only) + derived position / CAS on revision + position (model B, R-049)
+- [x] binding supplied by API arguments (create binding / commit rebinding)
+- [x] state fold check on strict load (incl. Replan re-binding, conflict consistency)
+- [x] conflict evidence
+- [x] conflict evidence bound
+- [x] atomic replace/fsync (platform flush table, fail closed)
+- [ ] size bound / terminal reserve / performance fixture — bound と reserve は済み。performance fixture（ST-32）は CI の実測待ち
+- [x] halt marker (`halt_run`, `RunHalted`, `lstat` presence, check after lock, `DURABILITY_UNKNOWN` on flush failure)
+- [x] pending marker (write before replace, resolve on every operation)
+- [x] fault injection
+- [x] concurrency test
+- [ ] TA integration — TA-120 を追加済み。delivery_runtime の移行は Q-2（status.md）
 
 ## Review
 - [ ] full CI

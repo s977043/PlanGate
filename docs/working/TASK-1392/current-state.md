@@ -2,6 +2,8 @@
 
 > 更新: 2026-12-04
 
+> **2026-12-04 時点（2）**: フェーズ verify（L-0 / V-1）。Q-1 = (a)。Model B（`run_store.py`、TA-120）を実装し、V-1 は WARN。次: ST-32 を CI の実測で判定し、Q-2（delivery_runtime の移行）の Human 判断を待って handoff。詳細は `status.md`。
+>
 > **2026-12-04 時点**: フェーズ BLOCKED。exec の最初の差分（PR #1672）と独立レビューの是正は完了。Model B のモジュール配置が Q-1（ST-25 / ST-26 の走査範囲、`status.md`）の Human 判断待ち。以下は 2026-10-23 時点の記録。
 
 ## フェーズ: BLOCKED

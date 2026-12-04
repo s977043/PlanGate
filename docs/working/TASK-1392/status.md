@@ -8,6 +8,40 @@
 | 2026-11-30 10:25 | exec | 最初の差分 `be7be811`（状態イベント型の切替と ST-25 / ST-26 の静的走査）。PR #1672 |
 | 2026-12-04 15:00 | exec | PR #1672 独立レビュー（major 1 / minor 4）を RED → GREEN で是正 |
 | 2026-12-04 15:30 | BLOCKED | Model B 新モジュールの配置が Human 判断待ち（下記 Q-1） |
+| 2026-12-04 16:00 | exec | Q-1 Human 決定 (a)。BLOCKED 解除、Model B に着手 |
+| 2026-12-04 19:30 | verify（L-0 / V-1） | `run_store.py` / `test_run_store.py` / TA-120 を追加。V-1 は **WARN**（下記） |
+
+## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
+
+API は plan「Integration API」どおり `create_run` / `load_run` / `commit` / `halt_run`。例外は plan の outcome 一覧と 1 対 1（`OUTCOMES`）、`outcome_class()` が #1395 表の行（rederive / retry_same_call / create_or_halt / stop）を返す。
+
+実装上の選択（plan の範囲内）:
+
+- snapshot は canonical encoding を load 時に要求する（`raw == canonical`）。commit は検証済みの canonical bytes に新しい envelope を連結し、全量の再 JSON 化を避ける（ST-32 対策）
+- commit 側の fold は、直前の #1391 `validate_append` が返した stream を再検証しない（同じ events であることを比較してから使う）
+- ST-40 の想定外ファイルは `SnapshotInvalid`、lock の symlink（`ELOOP`）は `RuntimePathChanged`
+- 定数（暫定）: `MAX_EVENTS_PER_RUN=2048` / `MAX_SNAPSHOT_BYTES=8MiB` / `TERMINAL_RESERVE` = 1 event かつ `MAX_DECISION_EVENT_BYTES`（`limits.py` から import、envelope overhead 0）/ `MAX_CONFLICTS_PER_POSITION=8` / `LOCK_WAIT_TIMEOUT=5s` / `PERF_P95_SECONDS=0.2`
+
+## V-1（test-cases.md 突合）: WARN
+
+| 区分 | ST | 根拠 |
+|------|----|------|
+| PASS（`test_run_store.py`） | 01, 01a, 02〜07, 08〜10, 12〜17a, 18 / 18a〜18g, 19 / 19a〜19e（fault matrix）, 20, 21 / 21b / 21e / 21g / 21g2 / 21h / 21i / 21l / 21n〜21r / 21t, 22, 23 / 23a〜23c, 24, 27, 28, 28c〜28g, 28i, 28k, 30 / 30a〜30e, 31 / 31a, 33〜37, 36a, 38, 39 / 39a, 40, 41, 43 / 43a / 43b, 44 / 44a, 45, 46, 47 / 47a, 48 / 48a〜48g / 48i〜48k, 49, 50, 51 | TA-120 rc=0 |
+| PASS（`test_delivery_v2.py`） | 25, 26 | Q-1(a) の専用走査に `run_store.py` を追加。正対照は全走査対象ファイルで FAIL を確認 |
+| WARN | 32 / 32a | 境界（2039 events、1.18 MB）での p95。手元の macOS（`F_FULLFSYNC`）では commit の中央値 約 0.17 秒・p95 0.2〜0.44 秒で、実行ごとに閾値 0.2 秒の内外を行き来する。plan の測定対象は CI runner。CI で未達なら plan どおり **Replan trigger**（閾値は緩めない） |
+| WARN | 48d（同時 2 つの `halt_run`） | 逐次の 2 回は PASS。同時実行は未検査（lock で直列化されるため、逐次と同じ経路を通る） |
+| 対象外（#1395 / 運用） | 48h, 48l, 49a | Human の解除手順・#1395 側の上限・#1395 のテスト |
+| 対象外（任意） | 50a | Linux ≥ 4.13 + エラー注入デバイスが必要 |
+| CI で判定 | 29 | full repository test |
+| 未実施 | 11（event gap の append 前拒否） | #1391 `validate_append` の責務。#1392 は seq を自分で割り当てるため、到達する入力が無い |
+
+変異注入（`run_store.py`、性能テストを除く 10 クラスで判定）: 20 種中 15 種を検出。生存 5 種はいずれも別の層が同じ入力を同じ結果（`ValidationRejected`、変更ゼロ）で止める等価変異:
+S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#1391 binding drift）、S16 terminal は最後（#1391 event after terminal）、S19 専用型 draft（fold の revision / envelope 検査）、S20 1 transaction 1 decision（#1391 の入力の新しさ）。
+
+## 残る作業と判断事項
+
+- **Q-2**: `delivery_runtime.py`（#1402 由来）を暫定 `run_state.py` から `run_store.py` に移すか。plan「Implementation placement」は「#1402 の delivery code は #1392 API を使う」とするが、移行すると暫定 store の緩い遷移（自己ループ・イベントごとの状態変更）が Model B の allowlist と decision 表に置き換わり、TA-87 / TA-93 の fixture の期待値が変わる。(a) この PR で移行し `run_state.py` を削除 / (b) 別 PR（#1395 側の fixture 改訂と一緒に）
+- ST-32 は CI の実測待ち（未達なら Replan trigger として停止）
 
 ## 2026-12-04 独立レビューの是正
 
@@ -26,12 +60,15 @@
 - plan「Implementation placement and static coverage」は、Model B のモジュール配置の前に「ST-25 / ST-26 の静的検査が実際に走査する場所に置く、または検査を拡張する」ことを求める。現行の走査は TA-93 内の専用走査で `run_event.py` / `run_state.py` の 2 ファイルだけ。検査の拡張先（ta-70 `_T70_DIRS` / `check_exec_boundary.py`、CI workflow）は HO を含みうる
 - このため Model B の writer（todo RED/GREEN の strict loader 以降）は着手していない
 
-## Human 判断待ち
+## Human 決定
 
-- **Q-1**: ST-25 / ST-26 の走査範囲。(a) TA-93 内の専用走査を正とし、Model B の新モジュールを走査対象リストに追加する（plan との乖離を status に記録して継続） / (b) plan どおり `check_exec_boundary.py` 等を `scripts/ai-loop-v2/` に拡張する（HO を含む部分は Human 適用） / (c) モジュールを既存の走査対象ディレクトリに置く
+- **Q-1 = (a)**（2026-12-04）: ST-25 / ST-26 の正式な検査は TA-93 内の専用走査とし、Model B で追加するモジュールはすべて走査対象に足す。**plan「Implementation placement and static coverage」からの乖離**（plan は既存 checker の拡張または既存走査ディレクトリへの配置を求めていた）。plan.md は編集しない。`decision-log.jsonl` に記録
 
 ## 残タスク
 
 - [x] 独立レビュー指摘の是正（major 1 / minor 2〜5 の塞げる部分）
-- [ ] Q-1 の決定（`blocker`: 走査範囲 / `owner`: Human / `unblock_condition`: Q-1 の回答）
-- [ ] todo RED/GREEN: strict loader 以降の Model B
+- [x] Q-1 の決定
+- [x] todo RED/GREEN: strict loader 〜 concurrency（`run_store.py`）
+- [ ] ST-32 / 32a の CI 実測
+- [ ] Q-2（delivery_runtime の移行）
+- [ ] handoff.md（残存脅威モデルの明記を含む。P4）

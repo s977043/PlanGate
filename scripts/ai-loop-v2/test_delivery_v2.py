@@ -1368,7 +1368,27 @@ class Phase1BRuntimeTests(unittest.TestCase):
 
 
 class StateOwnerBoundaryTests(unittest.TestCase):
-    """ST-25 / ST-26 for the two files changed by the event type cutover."""
+    """ST-25 / ST-26: the official static check for #1392 (Human decision Q-1(a)).
+
+    Every module #1392 adds must be listed in SCANNED with its approved writes.
+    """
+
+    SCANNED = {
+        "run_event.py": {},
+        "run_state.py": {
+            "_atomic_json": {"fh.write(_canonical_text(value))"},
+            "_append_event_idempotent": {"fh.write(_canonical_text(value))"},
+            "init": {"self.events_path.write_text('', encoding='utf-8')"},
+        },
+        "run_store.py": {
+            "write": {"os.write(fd, view)"},
+            "_replace": {
+                "call.write('.json.tmp', data, 'file:snapshot')",
+                "call.write('.pending.tmp', pending, 'file:pending')",
+            },
+            "_write_halt": {"call.write('.halt.tmp', marker, 'file:halt')"},
+        },
+    }
 
     def boundary_violations(self, filename, source):
         sys.path.insert(0, str(REPO / "scripts" / "ai-loop"))
@@ -1379,11 +1399,7 @@ class StateOwnerBoundaryTests(unittest.TestCase):
 
         violations = [item.code for item in check_source(filename, source)]
         tree = ast.parse(source, filename=filename)
-        allowed_writes = {
-            "_atomic_json": {"fh.write(_canonical_text(value))"},
-            "_append_event_idempotent": {"fh.write(_canonical_text(value))"},
-            "init": {"self.events_path.write_text('', encoding='utf-8')"},
-        }
+        allowed_writes = copy.deepcopy(self.SCANNED[filename])
         owners = {
             child: node.name
             for node in ast.walk(tree)
@@ -1429,7 +1445,7 @@ class StateOwnerBoundaryTests(unittest.TestCase):
                     isinstance(call, ast.Call) and call.func is node
                 ) else None
                 approved = allowed_writes.get(owners.get(node), set())
-                if filename == "run_state.py" and signature in approved:
+                if signature in approved:
                     approved.remove(signature)
                 else:
                     violations.append("ST-25")
@@ -1440,14 +1456,14 @@ class StateOwnerBoundaryTests(unittest.TestCase):
         return violations
 
     def test_st25_st26_scan_state_owner_files(self):
-        for filename in ("run_event.py", "run_state.py"):
+        for filename in self.SCANNED:
             with self.subTest(filename=filename):
                 source = (HERE / filename).read_text(encoding="utf-8")
                 self.assertEqual(self.boundary_violations(filename, source), [])
 
     def test_st25_st26_positive_controls(self):
-        source = (HERE / "run_state.py").read_text(encoding="utf-8")
         cases = (
+            ("ST-25", "def _replace(call, data):\n    call.write('.json.tmp', data, 'file:snapshot')"),
             ("ST-25", "def duplicate(path, event):\n    with open(path, 'a') as f:\n        f.write(json.dumps(event))"),
             ("EXEC_TOKEN", "def merge_it():\n    import subprocess\n    subprocess.run(['gh', 'pr', 'merge'])"),
             ("ST-26", "def promote_it(client):\n    client.promote_candidate()"),
@@ -1460,11 +1476,13 @@ class StateOwnerBoundaryTests(unittest.TestCase):
             ("ST-26", "def by_getattr26(c):\n    getattr(c, 'promote')()"),
             ("ST-26", "def by_alias26(c):\n    go = c.promote_candidate\n    go()"),
         )
-        for expected, injection in cases:
-            with self.subTest(expected=expected):
-                self.assertIn(expected, self.boundary_violations(
-                    "run_state.py", source + "\n\n" + injection + "\n"
-                ))
+        for filename in self.SCANNED:
+            source = (HERE / filename).read_text(encoding="utf-8")
+            for expected, injection in cases:
+                with self.subTest(filename=filename, injection=injection):
+                    self.assertIn(expected, self.boundary_violations(
+                        filename, source + "\n\n" + injection + "\n"
+                    ))
 
 
 if __name__ == "__main__":

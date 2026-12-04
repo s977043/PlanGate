@@ -11,7 +11,9 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 ## 現在のフェーズ
 
-BLOCKED
+verify（L-0 / V-1）
+
+> **2026-12-04 追記（2）**: Q-1 = (a)（Human）。Model B を `scripts/ai-loop-v2/run_store.py` に実装し、V-1 は **WARN**（ST-32 の CI 実測待ち、Q-2 = delivery_runtime の移行は Human 判断待ち）。詳細は `status.md`
 
 > **2026-12-04 追記**: exec 開始済み（PR #1672）。独立レビューの指摘を是正し、Model B のモジュール配置が Q-1（走査範囲）の Human 判断待ち。詳細は `status.md`
 
