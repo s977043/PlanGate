@@ -152,7 +152,7 @@ sequenceDiagram
   alt OUTCOME: success
     O-->>U: 結果を返す
   else OUTCOME: partial / failure
-    O->>S: 必要に応じて SendMessage で追指示（4-D / plangate-flow-integration.md #5）
+    O->>S: 必要に応じて SendMessage で追指示（4-D / plangate-flow-integration.md 対応表 5）
   end
   opt 要判断事項 P0 がある
     O->>U: P0 → P1 → P2 の順に確認
