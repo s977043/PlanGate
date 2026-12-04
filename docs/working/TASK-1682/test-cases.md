@@ -38,7 +38,7 @@
 - 期待: `plugin/plangate/skills/ai-loop-cycle/scripts/` の集合が変更前と同一、`run_evidence.py` が現行版のまま（cmp で `scripts/ai-loop/run_evidence.py` と一致）/ 自動
 
 ### TC-08: 可視性（AC-4）
-- 手順: Claude Code で plugin を導入した環境で skill 一覧に `ai-loop-v2-preview` が出ること、配布物 `scripts/` で `python3 -c 'import run_event, run_evidence, run_state'`（skill dir を cwd）が成功すること。Q-2 承認時は Codex でも同様
+- 手順: Claude Code で plugin を導入した環境で skill 一覧に `ai-loop-v2-preview` が出ること、配布物 `scripts/` で `python3 -c 'import run_event, run_evidence, run_state'`（skill dir を cwd）が成功すること。Codex でも同様（Q-2 決定 / D-003）
 - 期待: 結果を `evidence/verification/` に記録 / 手動
 
 ### TC-09: 既存テスト回帰（AC-5）

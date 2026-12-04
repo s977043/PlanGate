@@ -80,7 +80,7 @@ ai-loop v2 の P1 範囲（状態イベント型・RunEvent / RunEvidence）を�
 | 区分 | 内容 |
 |---|---|
 | **今決める** | 配置先（案 C）、preview 表示、同期の方式（固定一覧・fail-closed・一覧外削除・guard）、検証方法、README の構成 |
-| **今決める（暫定一覧）** | `limits.py` / `run_event.py` / `run_state.py` / `run_evidence.py`（P1 = 状態イベント型・RunEvent / RunEvidence）。テストは配布しない（`test_delivery_v2.py` が P2 モジュールに依存するため） |
+| **決定（Q-4）** | `limits.py` / `run_event.py` / `run_state.py` / `run_evidence.py`（P1 = 状態イベント型・RunEvent / RunEvidence）の 4 ファイルに限る。テストは配布しない（`test_delivery_v2.py` が P2 モジュールに依存するため） |
 | **#1392 merge 後に確定** | 一覧の最終形（import 集合の再測定）、SKILL.md の使い方例（関数名・CLI 有無）、AC-1 の実行、AC-4 の可視性確認 |
 
 ## Change Type / Verification Strategy
@@ -99,8 +99,9 @@ ai-loop v2 の P1 範囲（状態イベント型・RunEvent / RunEvidence）を�
 | `plugin/plangate/skills/ai-loop-v2-preview/**` | 生成（sync） | 否 |
 | `plugin/plangate/README.md` | 変更 | 否 |
 | `tests/extras/ta-26-plugin-sync.sh` | 変更 | 否 |
-| `docs/ai/ai-loop/README.md`（Distribution boundary 文言） | 変更（Q-3 次第） | 否 |
-| `.github/workflows/sync-plugin-plangate.yml` | **Human 適用パッチ案のみ** | **是** |
+| `docs/ai/ai-loop/README.md`（Distribution boundary 文言） | 変更（Q-3 決定） | 否 |
+| `docs/working/TASK-1682/ho-patch-sync-paths.md` | 新規（Human 適用用の差分案） | 否 |
+| `.github/workflows/sync-plugin-plangate.yml` | **Human が適用**（AI は編集しない） | **是** |
 
 ## Work Breakdown
 
@@ -166,11 +167,11 @@ Issue #1682、実行計画 2026-12-02 節、`scripts/sync-plugin-plangate.sh`、
 - C-3（本 plan の承認）と C-4（PR レビュー・merge）は Human
 - `.github/workflows/sync-plugin-plangate.yml` への path filter 追加は Human 適用
 - P1 の tag / Release は別途名指し承認
-- 判断事項:
-  - **Q-1**: CI path filter に `scripts/ai-loop-v2/**` と `.agents/skills/ai-loop-v2-preview/**` を足す HO パッチを Human が適用するか（推奨: 適用。未適用でも ta-26 が Test job で drift を検出するため fail-open にはならないが、drift-check job のメッセージが出ない）
-  - **Q-2**: Codex にも配布するか（推奨: する。skills/ ツリーは両マニフェスト共通で、片方だけ除外する仕組みは無い）
-  - **Q-3**: `docs/ai/ai-loop/README.md` の「V2 は同梱しない」文言を「`ai-loop-v2-preview` で preview 配布」に更新するか（推奨: する。放置すると配布物同士が矛盾する）
-  - **Q-4**: 配布一覧を P1 の 4 ファイルに限るか、#1392 merge 時点の v2 全体を出すか（推奨: 4 ファイル。P2 部品は #1393 merge 後の P2 で足す）
+- 判断事項（**Human 決定 2026-12-04: すべて推奨どおり**。decision-log D-002〜D-005）:
+  - **Q-1 決定**: CI path filter に `scripts/ai-loop-v2/**` を足す。差分案を `docs/working/TASK-1682/ho-patch-sync-paths.md` に置き、**適用は Human**
+  - **Q-2 決定**: Codex にも配布する（AC-4 の確認対象に Codex を含める）
+  - **Q-3 決定**: `docs/ai/ai-loop/README.md` の「V2 は同梱しない」を exec で更新する
+  - **Q-4 決定**: 配布は P1 の 4 ファイルに限る
 
 ## Mode判定
 

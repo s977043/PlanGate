@@ -12,8 +12,8 @@ high-risk（plan.md「Mode判定」）。実装タスクは rollback 必須。
 - [ ] T-2 `.agents/skills/ai-loop-v2-preview/SKILL.md` と `agents/openai.yaml` を作成（preview 表示 3 層の 2 層目）— Owner: agent / depends_on: なし / rollback: ディレクトリごと revert
 - [ ] T-3 `plugin/plangate/README.md` に「Preview（実験的）: ai-loop v2」節と Contents の `(preview)` 表記 — Owner: agent / depends_on: T-2 / rollback: revert
 - [ ] T-4 `tests/extras/ta-26-plugin-sync.sh` に TC-01〜TC-07 を追加。先に RED（同期セクション無しで FAIL）を確認してから T-1 を入れて GREEN 🚩 — Owner: agent / depends_on: T-1 / rollback: revert
-- [ ] T-5 HO パッチ案（`.github/workflows/sync-plugin-plangate.yml` の paths 追加）を `evidence/ho-patch-sync-paths.md` に提示のみ — Owner: agent / depends_on: なし / rollback: 不要（提示のみ）
-- [ ] T-6 Q-3 承認時のみ `docs/ai/ai-loop/README.md` の Distribution boundary 文言を更新 — Owner: agent / depends_on: Q-3 / rollback: revert
+- [x] T-5 HO パッチ案（`.github/workflows/sync-plugin-plangate.yml` の paths 追加）を `docs/working/TASK-1682/ho-patch-sync-paths.md` に提示（Q-1 決定 / D-002。適用は Human）— Owner: agent / depends_on: なし / rollback: 不要（提示のみ）
+- [ ] T-6 `docs/ai/ai-loop/README.md` の Distribution boundary 文言を更新（Q-3 決定 / D-004）— Owner: agent / depends_on: C-3 / rollback: revert
 
 ### 2. 実装（#1392 merge 後）
 
@@ -23,7 +23,7 @@ high-risk（plan.md「Mode判定」）。実装タスクは rollback 必須。
 ### 3. 検証
 
 - [ ] T-10 `sh tests/run-tests.sh` を変更前（main）と変更後で実行し、ai-loop / ta-26 関連の結果を対照（AC-5）— Owner: agent / depends_on: T-9 / rollback: 不要
-- [ ] T-11 `plugin-distribution-check` 手順で Claude Code（Q-2 承認時は Codex も）の skill 可視性と `scripts/` の import 実行を確認し `evidence/verification/` に記録（AC-4）— Owner: agent / depends_on: T-9 / rollback: 不要
+- [ ] T-11 `plugin-distribution-check` 手順で Claude Code と Codex（Q-2 決定 / D-003）の skill 可視性と `scripts/` の import 実行を確認し `evidence/verification/` に記録（AC-4）— Owner: agent / depends_on: T-9 / rollback: 不要
 - [ ] T-12 C-2 R1 / R2（plan.md レビューレーン計画）— Owner: agent / depends_on: C-1 / rollback: 不要
 
 ### 4. 完了
@@ -33,8 +33,8 @@ high-risk（plan.md「Mode判定」）。実装タスクは rollback 必須。
 ## 👤 Human タスク
 
 - [ ] H-1 C-3（本 plan の承認。high-risk のため autonomous 不可）
-- [ ] H-2 Q-1〜Q-4 の回答
-- [ ] H-3 Q-1 承認時、HO パッチの適用
+- [x] H-2 Q-1〜Q-4 の回答（2026-12-04、すべて推奨どおり）
+- [ ] H-3 HO パッチ（`ho-patch-sync-paths.md`）の適用
 - [ ] H-4 C-4（PR レビュー・merge）
 - [ ] H-5 P1 の tag / Release の名指し承認（本 PBI の範囲外。リリース時）
 
@@ -42,4 +42,4 @@ high-risk（plan.md「Mode判定」）。実装タスクは rollback 必須。
 
 - T-1〜T-5 は H-1 後に着手（exec 開始は C-3 後）
 - T-8 以降は #1392（Draft #1672）の merge 後
-- T-6 は Q-3、T-11 の Codex 部分は Q-2 に依存
+- Q-1〜Q-4 は決定済み（D-002〜D-005）
