@@ -48,5 +48,5 @@ markdownlint docs/working/TASK-XXXX/*.md
 ## 関連
 
 - [`structured-outputs.md`](../structured-outputs.md)
-- [`schemas/handoff-summary.schema.json`](../../schemas/handoff-summary.schema.json)
+- [`schemas/handoff-summary.schema.json`](../../../schemas/handoff-summary.schema.json)
 - [`hook-enforcement.md`](../hook-enforcement.md) EHS-2（handoff 必須 6 要素チェック）

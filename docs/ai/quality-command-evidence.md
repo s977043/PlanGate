@@ -176,7 +176,7 @@ plan-review-readiness-gate (C-1 前)
 | working-context.md への DoD 追記（dry-run 提示） | AI-owned（`scripts/apply-quality-command-gate.sh` の作成・dry-run 実行まで） |
 | working-context.md への DoD 追記の**実適用**（`--apply`） | **Human-owned**（HO パス実適用は AI 不可侵） |
 
-適用スクリプトは [`apply-mode-classification-doc-light.sh`](../../scripts/apply-mode-classification-doc-light.sh)
+適用スクリプトは `apply-mode-classification-doc-light.sh`（適用済みのため #778 で削除）
 と同型のパターン（dry-run 既定 / `--apply` で書き込み / アンカー消失時 fail
 / 既適用なら no-op）に従う。
 

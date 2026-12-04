@@ -136,7 +136,7 @@ exec 前に停止 or 明示降格する:
    宣言時、委譲先は commit/push しない（完了フェーズは親が実施）。
 3. **委譲 commit 境界の機械検出（EH-9）**: 宣言下の git commit/push 相当
    （`git -c`/`-C`/env 前置/`command git`/`gh pr merge`/`sh -c` 等を含む）は
-   **EH-9**（[`contracts/hook-enforcement.md` 系](./hook-enforcement.md)）が
+   **EH-9**（[`hook-enforcement.md`](./hook-enforcement.md)）が
    PreToolUse で **default=block**（**warn は廃止＝high-risk 恒久対処**。
    bypass・未宣言のみ従来動作）。違反は block であり direct-mode 降格は
    しない（降格は項目1の `delegation_unavailable` に限定）。信頼境界は
