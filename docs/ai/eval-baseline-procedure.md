@@ -1,5 +1,10 @@
 # Eval Baseline 集計手順
 
+> **種別**: ガイド（手順）
+> **効力**: あり（v8.4 以降の自動手順。v8.3 互換の手動手順は参考）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: eval の baseline を `bin/plangate eval` で再現可能に集計する手順と、その出力の扱い。
+>
 > **Status**: v2（v8.4.0 で自動化版を追加 / TASK-0055 / retrospective Try T-5、v8.5.0 で維持）
 > 関連: [`eval-plan.md`](./eval-plan.md) / [`eval-comparison-template.md`](./eval-comparison-template.md) / [`eval-runner.md`](./eval-runner.md) / [`eval-cases/`](./eval-cases/)
 
@@ -91,7 +96,7 @@ ls docs/working/PBI-116/approvals/ 2>/dev/null
 
 ### Step 4: Format adherence（schema 準拠率）を計算する
 
-handoff 必須 6 要素（[`working-context.md`](../../.claude/rules/working-context.md) Rule 5）の存在を grep。
+handoff 必須 6 要素（[`hybrid-architecture.md`](../../.claude/rules/hybrid-architecture.md) Rule 5）の存在を grep。
 
 ```sh
 for t in TASK-0039 TASK-0040 TASK-0041 TASK-0042 TASK-0044; do
@@ -201,4 +206,4 @@ sh bin/plangate eval TASK-XXXX \
 - [`eval-plan.md`](./eval-plan.md): 8 観点の定義 + release blocker 基準
 - [`eval-comparison-template.md`](./eval-comparison-template.md): 比較表テンプレ
 - [`eval-cases/*.md`](./eval-cases/): 観点ごとの詳細
-- 自動化: 別 PBI（#156 eval runner）で `bin/plangate eval` サブコマンド化
+- [`eval-runner.md`](./eval-runner.md): 自動化済みの `bin/plangate eval`（#156）
