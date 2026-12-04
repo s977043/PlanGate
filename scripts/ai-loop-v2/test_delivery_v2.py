@@ -10,6 +10,7 @@ exit 2
 ":"""
 from __future__ import annotations
 
+import ast
 import copy
 import json
 import pathlib
@@ -34,7 +35,7 @@ from run_event import (  # noqa: E402
     finalize_event,
     validate_stream,
 )
-from run_state import DurableRunStore, StateConflict  # noqa: E402
+from run_state import DurableRunStore, InvalidExpectedRevision, StateConflict  # noqa: E402
 
 H = "sha256:" + "1" * 64
 P = "sha256:" + "2" * 64
@@ -187,7 +188,54 @@ class StateStoreTests(unittest.TestCase):
                 store.transition(0, "EXECUTING", self._draft())
             self.assertEqual(store.read_state()["revision"], 1)
             self.assertEqual(len(store.read_events()), 2)
-            self.assertEqual(store.read_events()[-1]["event_type"], "state_conflict_recorded")
+            conflict = store.read_events()[-1]
+            self.assertEqual(conflict["event_type"], "state_conflict")
+            self.assertEqual(conflict["payload"], {
+                "expected_revision": 0, "actual_revision": 1,
+                "expected_position": 1, "actual_position": 2,
+            })
+
+    def _snapshot(self, store):
+        return store.state_path.read_bytes(), store.events_path.read_bytes()
+
+    def test_st44_caller_draft_of_owner_types_is_rejected(self):
+        payloads = {
+            "state_transitioned": {"from_state": "MERGED", "to_state": "NOPE"},
+            "state_conflict": {
+                "expected_revision": 0, "actual_revision": 0,
+                "expected_position": 1, "actual_position": 1,
+            },
+        }
+        for kind, payload in payloads.items():
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                store = DurableRunStore(tmp)
+                store.init(self._initial())
+                store.transition(0, "PLAN_VERIFYING", self._draft())
+                before = self._snapshot(store)
+                with self.assertRaises(EventContractError):
+                    store.transition(1, "EXECUTING", draft(kind, payload))
+                self.assertEqual(self._snapshot(store), before)
+
+    def test_non_integer_cas_token_is_a_contract_error(self):
+        for token in ("0", None, 0.0, True, -1):
+            with self.subTest(token=token), tempfile.TemporaryDirectory() as tmp:
+                store = DurableRunStore(tmp)
+                store.init(self._initial())
+                store.transition(0, "PLAN_VERIFYING", self._draft())
+                before = self._snapshot(store)
+                with self.assertRaises(EventContractError):
+                    store.transition(token, "EXECUTING", self._draft())
+                self.assertEqual(self._snapshot(store), before)
+
+    def test_st21h_ahead_token_is_rejected_without_conflict_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = DurableRunStore(tmp)
+            store.init(self._initial())
+            store.transition(0, "PLAN_VERIFYING", self._draft())
+            before = self._snapshot(store)
+            with self.assertRaises(InvalidExpectedRevision):
+                store.transition(5, "EXECUTING", self._draft())
+            self.assertEqual(self._snapshot(store), before)
 
 
 class DecisionTests(unittest.TestCase):
@@ -1215,9 +1263,60 @@ class Phase1BProjectionTests(unittest.TestCase):
         with self.assertRaises(EventContractError):
             validate_event_draft(draft("state_conflict_v2", {}))
 
-    def test_ev36_legacy_state_conflict_name_is_still_known(self):
-        validate_event_draft(draft("state_conflict_recorded", {
-            "expected_revision": 0, "actual_revision": 1, "evidence_ref": "c:1"}))
+    def test_ev36_owner_event_types_replace_legacy_conflict(self):
+        stream = Stream()
+        stream.add("plan_contract_bound", bound_payload())
+        transition = {"from_state": "PLAN_VERIFYING", "to_state": "EXECUTING"}
+        conflict = {
+            "expected_revision": 0, "actual_revision": 1,
+            "expected_position": 1, "actual_position": 2,
+        }
+        for kind, payload in (("state_transitioned", transition), ("state_conflict", conflict)):
+            event = finalize_event(draft(kind, payload), context(revision=1), stream.next_seq)
+            stream.events = validate_append(stream.events, event)
+            with self.assertRaises(EventContractError):
+                validate_event_draft(draft(kind, {}))
+        validate_stream(stream.events)
+
+        old = "state_conflict_recorded"
+        old_payload = {"expected_revision": 0, "actual_revision": 1, "evidence_ref": "c:1"}
+        with self.assertRaises(EventContractError):
+            validate_event_draft(draft(old, old_payload))
+        for newer_first in (False, True):
+            prefix = stream.events if newer_first else stream.events[:1]
+            legacy = raw_event(old, old_payload, len(prefix) + 1, context(revision=1))
+            with self.assertRaises(EventContractError):
+                validate_append(prefix, legacy)
+            if newer_first:
+                mixed = [*prefix, legacy]
+            else:
+                new_conflict = finalize_event(draft("state_conflict", conflict), context(1), 3)
+                mixed = [*prefix, legacy, new_conflict]
+                with self.assertRaises(EventContractError):
+                    validate_append(mixed[:-1], mixed[-1])
+            with self.assertRaises(EventContractError):
+                validate_stream(mixed)
+
+    def test_ev36_owner_event_payload_boundaries(self):
+        transition = {"from_state": "PLAN_VERIFYING", "to_state": "EXECUTING"}
+        conflict = {
+            "expected_revision": 0, "actual_revision": 1,
+            "expected_position": 1, "actual_position": 2,
+        }
+        cases = []
+        for key in transition:
+            cases.append(("state_transitioned", {**transition, key: ""}))
+            cases.append(("state_transitioned", {k: v for k, v in transition.items() if k != key}))
+        for key in conflict:
+            cases.append(("state_conflict", {**conflict, key: -1}))
+            cases.append(("state_conflict", {**conflict, key: True}))
+            cases.append(("state_conflict", {k: v for k, v in conflict.items() if k != key}))
+        for kind, payload in cases:
+            with self.subTest(kind=kind, payload=payload):
+                with self.assertRaises(EventContractError):
+                    validate_event_draft(draft(kind, payload))
+        validate_event_draft(draft("state_transitioned", transition))
+        validate_event_draft(draft("state_conflict", {**conflict, "expected_revision": 0}))
 
 
 class Phase1BRuntimeTests(unittest.TestCase):
@@ -1266,6 +1365,124 @@ class Phase1BRuntimeTests(unittest.TestCase):
         trace["events"] = []
         with self.assertRaises(ValueError):
             self._run(trace)
+
+
+class StateOwnerBoundaryTests(unittest.TestCase):
+    """ST-25 / ST-26: the official static check for #1392 (Human decision Q-1(a)).
+
+    Every module #1392 adds must be listed in SCANNED with its approved writes.
+    """
+
+    SCANNED = {
+        "run_event.py": {},
+        "run_state.py": {
+            "_atomic_json": {"fh.write(_canonical_text(value))"},
+            "_append_event_idempotent": {"fh.write(_canonical_text(value))"},
+            "init": {"self.events_path.write_text('', encoding='utf-8')"},
+        },
+        "run_store.py": {
+            "write": {"os.write(fd, view)"},
+            "_replace": {
+                "call.write('.json.tmp', data, 'file:snapshot')",
+                "call.write('.pending.tmp', pending, 'file:pending')",
+            },
+            "_write_halt": {"call.write('.halt.tmp', marker, 'file:halt')"},
+        },
+    }
+
+    def boundary_violations(self, filename, source):
+        sys.path.insert(0, str(REPO / "scripts" / "ai-loop"))
+        try:
+            from check_exec_boundary import check_source
+        finally:
+            sys.path.pop(0)
+
+        violations = [item.code for item in check_source(filename, source)]
+        tree = ast.parse(source, filename=filename)
+        allowed_writes = copy.deepcopy(self.SCANNED[filename])
+        owners = {
+            child: node.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef)
+            for child in ast.walk(node)
+        }
+        parents = {
+            child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)
+        }
+        writers = {"write", "writelines", "write_text", "write_bytes", "dump"}
+        copiers = {"shutil", "copy2", "copyfile", "copyfileobj", "copytree"}
+
+        def is_st26(name):
+            return name.startswith(("merge_", "promote_", "publish_promotion")) or name in {
+                "merge", "promote",
+            }
+
+        for node in ast.walk(tree):
+            # Names reach a primitive by attribute, bare name, alias, or getattr string.
+            if isinstance(node, ast.Attribute):
+                name = node.attr
+            elif isinstance(node, ast.Name):
+                name = node.id
+            elif isinstance(node, ast.alias):
+                name = node.name.split(".")[0]
+            elif isinstance(node, ast.ImportFrom):
+                name = (node.module or "").split(".")[0]
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                parent = parents.get(node)
+                is_getattr = (
+                    isinstance(parent, ast.Call) and isinstance(parent.func, ast.Name)
+                    and parent.func.id in {"getattr", "methodcaller"}
+                )
+                name = node.value if is_getattr else ""
+            elif isinstance(node, ast.Call) and any(k.arg == "file" for k in node.keywords):
+                violations.append("ST-25")
+                continue
+            else:
+                continue
+            if name in writers:
+                call = parents.get(node)
+                signature = ast.unparse(call) if (
+                    isinstance(call, ast.Call) and call.func is node
+                ) else None
+                approved = allowed_writes.get(owners.get(node), set())
+                if signature in approved:
+                    approved.remove(signature)
+                else:
+                    violations.append("ST-25")
+            if name in copiers:
+                violations.append("ST-25")
+            if is_st26(name):
+                violations.append("ST-26")
+        return violations
+
+    def test_st25_st26_scan_state_owner_files(self):
+        for filename in self.SCANNED:
+            with self.subTest(filename=filename):
+                source = (HERE / filename).read_text(encoding="utf-8")
+                self.assertEqual(self.boundary_violations(filename, source), [])
+
+    def test_st25_st26_positive_controls(self):
+        cases = (
+            ("ST-25", "def _replace(call, data):\n    call.write('.json.tmp', data, 'file:snapshot')"),
+            ("ST-25", "def duplicate(path, event):\n    with open(path, 'a') as f:\n        f.write(json.dumps(event))"),
+            ("EXEC_TOKEN", "def merge_it():\n    import subprocess\n    subprocess.run(['gh', 'pr', 'merge'])"),
+            ("ST-26", "def promote_it(client):\n    client.promote_candidate()"),
+            ("ST-25", "def by_print(f, x):\n    print(x, file=f)"),
+            ("ST-25", "def by_getattr(f, x):\n    getattr(f, 'write')(x)"),
+            ("ST-25", "def by_alias(f, x):\n    w = f.write\n    w(x)"),
+            ("ST-25", "def by_copy(a, b):\n    import shutil\n    shutil.copyfile(a, b)"),
+            ("ST-25", "def by_copy_from(a, b):\n    from shutil import copy as c\n    c(a, b)"),
+            ("ST-25", "from os import write as w2"),
+            ("ST-26", "def by_getattr26(c):\n    getattr(c, 'promote')()"),
+            ("ST-26", "def by_alias26(c):\n    go = c.promote_candidate\n    go()"),
+        )
+        for filename in self.SCANNED:
+            source = (HERE / filename).read_text(encoding="utf-8")
+            for expected, injection in cases:
+                with self.subTest(filename=filename, injection=injection):
+                    self.assertIn(expected, self.boundary_violations(
+                        filename, source + "\n\n" + injection + "\n"
+                    ))
 
 
 if __name__ == "__main__":

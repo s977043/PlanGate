@@ -68,7 +68,8 @@ EVENT_PAYLOAD_KEYS = {
     "policy_verdict_recorded": {"verdict", "observed_artifact_ref", "evidence_refs"},
     "blockers_observed": {"observed_artifact_ref", "blockers", "evidence_refs"},
     "decision_made": {"decision"},
-    "state_conflict_recorded": {"expected_revision", "actual_revision", "evidence_ref"},
+    "state_transitioned": {"from_state", "to_state"},
+    "state_conflict": {"expected_revision", "actual_revision", "expected_position", "actual_position"},
 }
 COMMON_ACCEPTED_KEYS = {
     "schema_version", "run_id", "event_seq", "revision", "event_type",
@@ -264,9 +265,15 @@ def _validate_payload(event_type: str, payload: dict) -> None:
         _validate_unique_strings(payload.get("evidence_refs"), "blockers evidence", non_empty=True)
     elif event_type == "decision_made":
         _validate_decision(payload.get("decision"))
-    elif event_type == "state_conflict_recorded":
-        if type(payload.get("expected_revision")) is not int or type(payload.get("actual_revision")) is not int:
-            raise EventContractError("revision conflict")
+    elif event_type == "state_transitioned":
+        _validate_non_empty_string(payload.get("from_state"), "from_state")
+        _validate_non_empty_string(payload.get("to_state"), "to_state")
+    elif event_type == "state_conflict":
+        if any(
+            type(payload.get(key)) is not int or payload[key] < 0
+            for key in EVENT_PAYLOAD_KEYS[event_type]
+        ):
+            raise EventContractError("state conflict CAS token")
 
 
 def validate_event_draft(draft: dict) -> dict:
