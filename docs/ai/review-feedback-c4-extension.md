@@ -1,5 +1,10 @@
 # review-feedback-c4-extension — R-NNN 監査表の C-4（PR 段階）拡張仕様
 
+> **種別**: 設計（仕様）
+> **効力**: 仕様のみ（未適用）。HO 側（`working-context.md` / `review-principles.md`）への反映は `scripts/apply-rnnn-c4-extension.sh` が未実行で、P-NNN はどの正本にも存在しない。適用までは P-NNN の採番は任意運用であり、規範として実施を求めない
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: C-4（PR 段階）で受けたレビュー指摘を P-NNN として review-external.md の監査表に追記集約し、事前チェックへ還元する拡張の仕様。
+>
 > issue [#689](https://github.com/s977043/plangate/issues/689) の実装仕様。
 > 位置づけ: [`docs/workflows/ai-loop/review-feedback-loop.md`](../workflows/ai-loop/review-feedback-loop.md)（#667
 > L4 学習層 PoC）の**最小サブセット**。ai-loop-workflow 全体を導入せずに、

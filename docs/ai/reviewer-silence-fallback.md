@@ -1,5 +1,10 @@
 # レビュアー沈黙時のフォールバックとレビュー実施証跡の必須化（正本）
 
+> **種別**: 規範
+> **効力**: 一部（本書の手順は有効。§5 の既存正本〔review-principles / gate-checks〕への反映と `min_reviewers` の schema 追加は未適用）
+> **対象読者**: 両方
+> **要約**: PR 上のレビュアー（bot 等）が沈黙したら代替レビューを実施して証跡を残す。どの系統もレビューしていない PR を、AI は C-4 へ渡さない。C-2 / V-3 の外部 AI レビューが実行できなかったときの判定は [`external-reviewer-interface.md`](./external-reviewer-interface.md) §10（WARN で条件付き進行可）で、本書とは適用場面が違う（§1-bis）。
+
 > Issue [#685](https://github.com/s977043/plangate/issues/685)。
 > notionnext-blog の直近マージ済み PR 20 件監査で、外部 bot レビュアー
 > （gemini-code-assist）の daily quota 切れにより 6 本（30%）が実質
@@ -40,12 +45,26 @@
 [`review-principles.md`](../../.claude/rules/review-principles.md) §7-bis
 （C-2 2 レーン責務契約）・§7-ter（実行不可時の記録参照）も不変。本仕様は
 HO（Hardening Override）対象パスである `.claude/rules/*.md` を直接編集
-しない。既存正本への反映は §5 の適用スクリプトを通し、Human が適用する。
+しない。既存正本への反映は §5 のとおり Human が適用する（未適用）。
+
+## 1-bis. 適用場面の分担（§10 の WARN と本書 §4 の FAIL）
+
+同じ「外部レビューが得られない」状況でも、場面によって判定が違う（Human 決定 2026-12-04）。
+
+| 場面 | 判定 | 正本 |
+|------|------|------|
+| C-2 / V-3 の外部 AI レビューが実行不可（CLI 未導入・quota 超過等）で、理由・代替観点・未充足リスクを記録した | **WARN**（条件付きで進行可） | [`external-reviewer-interface.md`](./external-reviewer-interface.md) §10 |
+| 同上で、記録が空欄 | **FAIL** | 同 §10 |
+| PR 上のレビュアー（C-4 の前提となるレビュー実施確認）が沈黙し、フォールバック（§3）でも 1 系統もレビューを実施していない | **FAIL**（C-4 へ渡さない） | 本書 §4 |
+
+C-2 / V-3 で `unavailable` を WARN として記録しても、PR 段階で 1 系統以上のレビュー
+（フォールバックを含む）が実施されていれば本書 §4 には当たらない。
 
 ## 2. Gate 通過条件の定義
 
-レビュー gate（C-2 / V-3、および PR 上の C-4 前提となるレビュー実施確認）の
-通過条件を以下のように定義する。
+PR 上の C-4 前提となるレビュー実施確認（以下「レビュー gate」）の
+通過条件を以下のように定義する。C-2 / V-3 の外部 AI レビューの実行不可は §1-bis のとおり
+§10 で判定する。
 
 ```text
 ReviewGatePassed =
@@ -120,9 +139,11 @@ ReviewGatePassed =
 
 - FAIL 状態は `review-external.md` のフロントマター `verdict: FAIL` として
   記録する（§10 の既存ルールと同一の判定値を再利用）。
-- FAIL の解消は「後追いで最低 1 系統のレビューを実施し evidence を記録する」
-  ことでのみ行う。人間の目視確認のみでの gate 通過は認めない（無レビュー
-  マージの温床になるため）。
+- AI 側の FAIL の解消は「後追いで最低 1 系統のレビューを実施し evidence を記録する」
+  ことでのみ行う。AI は無レビューのまま C-4 へ渡さず、人間の目視確認だけを
+  根拠に gate を通過扱いにしない（無レビューマージの温床になるため）。
+- C-4 の判断そのものは Human-owned である。Human が無レビューのまま進めると
+  判断した場合（インシデント対応等）は、次のとおり bypass として扱う。
 - 緊急時（インシデント対応等）で gate を bypass する場合は、
   [`responsibility-classes.md`](../../.claude/rules/responsibility-classes.md)
   の Human-owned 承認境界に従い、人間が明示的に bypass 理由を記録した上で
@@ -166,7 +187,7 @@ ReviewGatePassed =
 ## 7. 関連
 
 - Issue [#685](https://github.com/s977043/plangate/issues/685)
-- [`external-reviewer-interface.md`](./external-reviewer-interface.md) §10 — 実行不可時の記録規約（正本・本仕様が拡張する土台）
+- [`external-reviewer-interface.md`](./external-reviewer-interface.md) §10 — 実行不可時の記録規約（正本・本仕様が拡張する土台。C-2 / V-3 の実行不可は同 §10 で WARN。適用場面の分担は §1-bis）
 - [`.claude/rules/review-principles.md`](../../.claude/rules/review-principles.md) §7-bis / §7-ter
 - [`docs/workflows/ai-loop/review-feedback-loop.md`](../workflows/ai-loop/review-feedback-loop.md) — 指摘の還元（#667、本仕様とは別軸）
 - [`gate-checks.md`](./gate-checks.md) — C-3 承認記録の拡張仕様
