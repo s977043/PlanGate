@@ -99,6 +99,46 @@ R-012（feedback テンプレート）は指摘なし（ラベル実在、`confi
 | R-024 | feedback フォームへのリンクは上流の絶対 URL を使う。告知前の確認を todo に置く |
 | info | Replan Trigger の CI 時間条件を「main 対照からの増分」ではなく「Test job が 9m30s を超える」に改める |
 
+## R3（2026-12-06、対象 = R2 是正案。HEAD `b8adf052`）
+
+| ID | 出所 | 対象 | severity | 要旨 | クラス |
+|---|---|---|---|---|---|
+| R-026 | 独立 + Codex（独立に同じ指摘） | R-014/018/019 | major | fixture 用の「対象外」フラグを env にすると、CI の job env や開発者のシェルに残ったときに、実リポジトリの sync が v2 の必須検査を飛ばして rc=0 になる。CI の同期ジョブは `run-tests.sh` を経由しないので unset の防御が効かない。unset 集合に足す方法は extras 規約（`tests/extras/README.md:262-264`、主管確認）が禁じている。是正: 対象外の判定は env ではなく「ソースも配布物も無い」という事実か、sandbox 内の marker ファイルで行う | **新 C13** fixture 専用の例外が通常経路へ漏れる |
+| R-027 | 独立 + Codex | R-018 | minor | 最初の書き込みは agents/rules/commands の `sync_dir`（`:94,104,112`、`mkdir` は DRY_RUN 条件なし）。検証はパス定義の直後、`:166` より前に置く必要がある。dry-run は guard 発火でも exit 0 にする既存契約（`:902`）の例外を明文化し、exit code の優先順位（`:904`）に追記する。TC-08/09 の guard fixture も v2 入力なしで動くため、棚卸しが要る | C2 / C12 同型 |
+| R-028 | 独立 + Codex | R-021 | major | `PLANGATE_SKILLS_DIR` が残っていると、README の既定手順でも保証対象外の経路を通り、空の `scripts/` に置き換わったうえで導入成功と表示される。`install.sh --codex` と自動検出も同じ installer に届く。是正: 利用者側の手順の最初に `__file__` 照合による導入確認を置く。installer で検証するなら HO 判断（Q-6） | C1 / C2 同型 |
+| R-029 | 独立 + Codex | R-017/022 | major | H-4（C-4）の前提に H-3a・H-3b・T-11 が無い。H-3a は v2 PR の merge 以前（または同じ PR）に入る必要がある。H-3b は exec が生成したブランチに依存する（exec → H-3b）。H-3b の確認は Codex Marketplace 経路のロード結果で行い、直接展開が生成する yaml とは別の証跡にする | C6 / C4 同型 |
+| R-030 | Codex | R-020 | major | porcelain 化では、検出する集合と bot が stage する集合を揃える必要がある（`.codex/skills` の openai.yaml 除外は判定と `git add` の両方に維持する）。sync はルートの `.claude-plugin/marketplace.json` にも書き込むが、plugin の pathspec に入っていない | C3 / C6 / C11 同型 |
+| R-031 | Codex | R-016 | minor | 直接展開は Git の ignore を見ずに作業ツリーを再帰コピーする（`install-plangate-skills.sh:190-193`、主管確認）。`.gitignore` で隠した `__pycache__` は、`git status` が空でも導入先へ混入する | **新 C14** Git の判定対象と実際の導入対象のずれ |
+| — | 独立 | R-016 | info | CI の checkout はクリーンで sync はスクリプト実行のため、CI 上で `__pycache__` は生じない。焦点 3 の誤検出は無し |
+
+## R3 収束判定と打ち切り
+
+**未収束のまま打ち切る（Replan Trigger 発火）**。R1 で C1〜C9、R2 で C10〜C12、R3 で C13・C14 が出た。毎ラウンド新しいクラスが出ており、plan の Replan Trigger「C-2 で 3 ラウンド目にも新しい回避クラスが出る」に該当する。§7-quater に従い、ラウンドを足すのではなく **設計モデルそのものを疑う** 段階として Human に上げる。
+
+### 設計モデルを疑う根拠
+
+R2・R3 の新クラス（C10〜C14）は、どれも「sync・CI・installer の 3 層それぞれに fail-closed を足す」是正が、別の層の前提（env の継承、Git の判定対象、installer の再帰コピー）とずれるところから出ている。検査の粒度（層ごとのパッチ）が、配布という対象領域（経路が 6 つあり、うち installer と workflow は HO または既存方針で触れない）と合っていない。
+
+### 見直しの選択肢（Human 判断。Q-7）
+
+| 案 | 内容 | 残る穴 |
+|---|---|---|
+| A | P1 を「上流リポジトリで試す」に絞り、Plugin 配布は P2 以降に回す（preview は clone した上流で `scripts/ai-loop-v2/` を直接使う） | Plugin 経由の利用者のフィードバックは取れない |
+| B | 配布経路を (a) Claude Marketplace だけに絞り、Codex と直接展開は保証対象外と明記する。検証は導入後の `__file__` 照合に一本化し、sync の fail-closed は「4 ファイル + SKILL.md の存在」だけにする | 他の経路の利用者は自己責任。installer 経由の混入（C14）・空 scripts（R-028）は残るため、README の導入確認で検出する |
+| C | 現行設計のまま R4 以降を続ける | 毎ラウンド新クラスが出ている状況が変わる見込みが無い |
+
+主管の推奨は **B**。P1 の目的（イベント粒度のフィードバック）に必要なのは 1 経路で動くことで、全経路の保証は §7 の正式版で扱えばよい。ただし P1 の範囲（4 ファイルか縦切りか）の決定と連動するため、その決定と合わせて判断してほしい。
+
+### 残存脅威モデル（打ち切り時点）
+
+- **守るもの（是正案で塞ぐ見込みのもの）**: 正本ソースの欠損・rename による配布物の欠落や陳腐化（C2）、PR 段階の未追跡ファイルの見逃し（C3、HO パッチ適用が前提）、preview 表示の到達（C4）、HO パスへの AI の直接編集（C6）、feedback の受け皿（C9）
+- **守らないもの（本 PBI の範囲外、または未解決）**:
+  - installer 経由の経路（env による上書き、再帰コピーによる混入、再展開による復活）。C10・C13・C14 と R-028 にあたる。installer の変更は HO 判断（Q-6）
+  - 既存 ai-loop-cycle の HO 表の解決順と corpus_hash（C7・C8、R-010・R-011）。別 Issue 候補（Q-5）
+  - Human 適用（H-3a・H-3b）がされない場合の CI の見逃し
+- **多層防御での位置づけ**: 本 PBI の sync 検査は 1 層にすぎない。保証の主体は、導入後の `__file__` 照合（利用者側）、CI の drift-check（HO パッチ適用後）、C-4 の Human レビューの 3 つ
+- **fixture と実環境**: R1〜R3 はすべて静的読解で、sync・installer・CI は一度も実行していない。実 API の形状やタイミング由来の失敗は未検証
+
 ## 回避クラス台帳（追記専用）
 
 | クラス | 代表例（最小再現） | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
@@ -112,6 +152,8 @@ R-012（feedback テンプレート）は指摘なし（ラベル実在、`confi
 | C7 導入先で上流既定値に黙って落ちる | 導入先に ho-paths.md が無いと同梱の上流表で判定 | R1-c | 本 PBI では README 既知制約 + 別 Issue 候補（Q-5） | R1-a/C-1 は「v2 の 4 ファイル」だけを配布対象として見ており、同じ plugin で併用される既存スキルの解決順を見ていなかった |
 | C8 配布物の手順が非配布物に依存 | SKILL.md Step 1 が非配布の corpus_hash.py を指示 | R1-c | v2-preview SKILL.md の上流パス参照 0 件を TC 化。ai-loop-cycle 側は Q-5 | 同上（既存スキル本文の手順を配布物の観点で読んでいなかった） |
 | C12 正常 fixture の適用条件の誤判定 | TC-05 が SKILL.md だけを持ち込み、部分欠損で停止する | R2 | 既定必須 + 最小 fixture を明示的に対象外 + TC-05 に v2 正本を供給 | R1 の是正（全欠損だけ skip する例外）が生んだもので、R1 時点では存在しなかった |
+| C13 fixture 専用の例外が通常経路へ漏れる | env の対象外フラグが CI / シェルに残る | R3 | 事実ベースまたは marker ファイルで判定 | R2 の是正が導入したフラグ。R2 は「正しい fixture が対象外になるか」の向きだけを見て、対象外の仕組みが本番経路に作用する向きを見ていなかった |
+| C14 Git の判定対象と実際の導入対象のずれ | ignore した `__pycache__` を installer が再帰コピー | R3 | 導入物一覧の検証（installer 変更は Q-6） | R2 の広い ignore と installer の再帰展開の組み合わせで生じる。R2 の C11 は「キャッシュが差分判定を汚す」向きだけを見ていた |
 | C10 撤去が持続しない | preview を消しても installer の再実行で復活 | R2 | README 明記 + 除外手段 + 再実行 TC | R1 は撤去を一時点（1 回の uninstall で何が消えるか）で見ており、その後の再導入・更新の流れを見ていなかった |
 | C11 fail-closed 化による正常系の誤検出 | porcelain 判定が `__pycache__` を drift 扱い | R2 | `.gitignore` 一般化 + `*.py` 限定コピー + TC | R1 は見逃しを減らす向きだけで検査し、判定を厳しくしたときの誤検出を測っていなかった |
 | C9 目的の出口（受け皿）未定義 | feedback ラベルへの経路が無い | R1-c | feedback issue テンプレート追加 | R1-a/C-1 は「配布できるか」に閉じ、P1 の目的（フィードバック取得）まで AC を遡っていなかった |
@@ -120,5 +162,6 @@ R-012（feedback テンプレート）は指摘なし（ラベル実在、`confi
 
 | R-NNN | status | reflected_in(commit) | notes |
 |---|---|---|---|
-| R-014〜R-025 | open | — | R2。是正案を R3 で検証 |
+| R-026〜R-031 | open | — | R3。Replan Trigger 発火により、計画本体への反映は Q-7（設計モデルの見直し）と P1 範囲の決定待ち |
+| R-014〜R-025 | open | — | R2。同上 |
 | R-001〜R-013 | open | — | 是正案を R2 で検証中。確定反映は R2 収束後に 1 回。P1 範囲に依存する部分は Human 決定待ち |

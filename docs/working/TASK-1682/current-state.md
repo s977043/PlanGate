@@ -1,7 +1,7 @@
 # TASK-1682 Current State
 
-## フェーズ: C-3待ち
-## 進捗: plan パッケージ作成・C-1 完了 / exec 未着手
+## フェーズ: BLOCKED
+## 進捗: C-1 完了 / C-2 は R3 まで実施して未収束（Replan Trigger 発火）/ Q-7 と P1 範囲の決定待ち / exec 未着手
 
 ## 直近の完了タスク
 

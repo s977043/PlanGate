@@ -8,11 +8,11 @@ ai-loop v2 の P1 範囲（RunEvent / RunEvidence 等）を別スキル `ai-loop
 
 ## 現在のフェーズ
 
-C-3 待ち（C-1 総合判定: WARN、FAIL 0）。Mode: high-risk。C-2 は未実施（2 ラウンド以上を予定）。
+BLOCKED（C-2 は R3 まで実施して未収束。Replan Trigger が発火）。C-1 総合判定: WARN、FAIL 0。Mode: high-risk。
 
 ## 次のアクション
 
-Human: C-3 と Q-1〜Q-4 の回答（plan.md「Human Approval Boundary」）。
+Human: Q-7（設計モデルの見直し）と P1 範囲の決定、Q-5・Q-6 の回答（status.md「Human 判断待ち」）。決定後に計画本体へ反映し、簡易 C-1 をやり直す。
 
 ## ファイルマップ（読み込み優先度）
 
