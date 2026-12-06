@@ -60,3 +60,15 @@ high-risk
 | 日時 | フェーズ | 内容 |
 |---|---|---|
 | 2026-12-03 00:49 | C-3 待ち | C-2 を R9 時点で未収束のまま打ち切り（Human 決定）。review-external に打ち切り記録、plan に残存脅威モデル、todo（T-03a〜c）と test-cases（クラス別の実測）に exec 最初の工程を追加。H-1 は Human 確認済み。簡易 C-1 再実行は PASS |
+
+## C-3 Gate: APPROVED
+
+| 日時 | フェーズ | 内容 |
+|---|---|---|
+| 2026-12-03 08:37 | C-3 待ち → exec | C-3 APPROVED（approvals/c3.json、plan_hash は plan.md と一致を確認） |
+| 2026-12-04 13:55 | exec | exec 開始。T-01（decision-log）、T-03（ta-121 を先に作成し変更前 runner で RED: 67 FAIL / 4 PASS）、T-05 着手 |
+
+## 計画からの変更点・既知の制約
+
+- T-02（全件ベースライン）はローカル（macOS）で既存の ta-100 が環境起因で FAIL し、全件実行が rc=2 で途中終了する（変更前の worktree でも同じ）。全件・shard の実測は push 後の CI で行う（Human 指示 2026-12-06）
+- 手元では単独 TA の実行に留める（Human 指示 2026-12-06）
