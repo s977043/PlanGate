@@ -54,7 +54,7 @@
 - [x] pending marker (write before replace, resolve on every operation)
 - [x] fault injection
 - [x] concurrency test
-- [ ] TA integration — TA-120 を追加済み。delivery_runtime の移行は Q-2（status.md）
+- [ ] TA integration — TA-122 を追加済み（main の #1674 と番号が重複したため 120 から改名）。delivery_runtime の移行は Q-2（status.md）
 
 ## Review
 - [ ] full CI

@@ -10,6 +10,8 @@
 | 2026-12-04 15:30 | BLOCKED | Model B 新モジュールの配置が Human 判断待ち（下記 Q-1） |
 | 2026-12-04 16:00 | exec | Q-1 Human 決定 (a)。BLOCKED 解除、Model B に着手 |
 | 2026-12-04 19:30 | verify（L-0 / V-1） | `run_store.py` / `test_run_store.py` / TA-120 を追加。V-1 は **WARN**（下記） |
+| 2026-12-04 21:00 | verify（L-0 / V-1） | CI（run 47260248593）の ta-61 TC-20 で main の `ta-120-dispatch-preflight.sh`（#1674）と番号が重複。TA-122 に改名（121 は TASK-1684 が予約） |
+| 2026-12-06 10:00 | verify（L-0 / V-1） | ta-61 のローカル実行は 24 時間以上終わらず、Human 判断で打ち切り。TC-20（番号重複）は `git ls-tree --name-only origin/main tests/extras/`（main に 122 無し・120 は dispatch-preflight のみ）と push 後の CI（merge ref）で確認する |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 
@@ -26,7 +28,7 @@ API は plan「Integration API」どおり `create_run` / `load_run` / `commit` 
 
 | 区分 | ST | 根拠 |
 |------|----|------|
-| PASS（`test_run_store.py`） | 01, 01a, 02〜07, 08〜10, 12〜17a, 18 / 18a〜18g, 19 / 19a〜19e（fault matrix）, 20, 21 / 21b / 21e / 21g / 21g2 / 21h / 21i / 21l / 21n〜21r / 21t, 22, 23 / 23a〜23c, 24, 27, 28, 28c〜28g, 28i, 28k, 30 / 30a〜30e, 31 / 31a, 33〜37, 36a, 38, 39 / 39a, 40, 41, 43 / 43a / 43b, 44 / 44a, 45, 46, 47 / 47a, 48 / 48a〜48g / 48i〜48k, 49, 50, 51 | TA-120 rc=0 |
+| PASS（`test_run_store.py`） | 01, 01a, 02〜07, 08〜10, 12〜17a, 18 / 18a〜18g, 19 / 19a〜19e（fault matrix）, 20, 21 / 21b / 21e / 21g / 21g2 / 21h / 21i / 21l / 21n〜21r / 21t, 22, 23 / 23a〜23c, 24, 27, 28, 28c〜28g, 28i, 28k, 30 / 30a〜30e, 31 / 31a, 33〜37, 36a, 38, 39 / 39a, 40, 41, 43 / 43a / 43b, 44 / 44a, 45, 46, 47 / 47a, 48 / 48a〜48g / 48i〜48k, 49, 50, 51 | TA-122 rc=0 |
 | PASS（`test_delivery_v2.py`） | 25, 26 | Q-1(a) の専用走査に `run_store.py` を追加。正対照は全走査対象ファイルで FAIL を確認 |
 | WARN | 32 / 32a | 境界（2039 events、1.18 MB）での p95。手元の macOS（`F_FULLFSYNC`）では commit の中央値 約 0.17 秒・p95 0.2〜0.44 秒で、実行ごとに閾値 0.2 秒の内外を行き来する。plan の測定対象は CI runner。CI で未達なら plan どおり **Replan trigger**（閾値は緩めない） |
 | WARN | 48d（同時 2 つの `halt_run`） | 逐次の 2 回は PASS。同時実行は未検査（lock で直列化されるため、逐次と同じ経路を通る） |
