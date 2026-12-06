@@ -53,6 +53,52 @@
 | R-011 | 同上の扱い。v2-preview の SKILL.md は非配布スクリプトを指示しない（TC で `scripts/ai-loop/` 等の上流パス参照 0 件を検査）。ai-loop-cycle 側は別 Issue 候補（Q-5 に含める） |
 | R-012 | `.github/ISSUE_TEMPLATE/ai-loop-feedback.yml`（`labels: [feedback, ai-loop]`）を追加し、SKILL.md / README preview 節からリンク。**`.github/ISSUE_TEMPLATE/` は HO 12 カテゴリ外**（`.github/workflows/` のみ HO）なので AI が作成可。plan の Files に追加 |
 
+## R2（2026-12-06、対象 = R1 是正案。HEAD `c44be308`）
+
+### R2-b: 独立サブエージェント
+
+| ID | 対象 | severity | 要旨 | クラス |
+|---|---|---|---|---|
+| R-014 | R-005 / R-002 | major | 「ソースディレクトリ不在は skip」により、ソースを丸ごと rename / 削除すると古い `ai-loop-v2-preview/` が配布物に残ったまま rc=0・差分 0 になる（汎用 skills ループは正本に無いスキルの配布物を消さない: `sync-plugin-plangate.sh:208-212`）。是正: skip は「ソースも配布物も無い」ときだけ。配布物があってソースが無ければ停止し、配布物は保持 | C2 同型（是正漏れ） |
+| R-015 | R-007 / R-013 | major | preview ディレクトリだけを削除しても、`install-plangate-skills.sh` を再実行すると復活する（除外オプション無し: `:17-31`、全件展開: `:140-175`）。是正: README に復活することを明記し、除外手段（`--exclude` 追加、または preview を除いた `--source` を渡す手順）と「削除 → 再実行 → 不在のまま」の TC を用意 | **新 C10** 撤去が持続しない |
+| R-016 | R-004 | major（条件付き） | `git status --porcelain` に切り替えると、配布側 `scripts/` で import したときに作られる `__pycache__` を drift として誤検出しうる（`.gitignore:47-52` は既存パスの列挙で、新パスは含まない）。是正: `.gitignore` を `plugin/plangate/**/__pycache__/` に一般化、同期のコピー対象を `*.py` に限定、「import 後も porcelain が空」の TC | **新 C11** fail-closed 化による正常系の誤検出 |
+| R-017 | R-008 | minor | Human が置く `openai.yaml` が効くのは Codex Marketplace 経路だけ。直接展開では毎回生成して上書きされる（`install-plangate-skills.sh:235-245`）。是正: 配布経路マトリクスに効き先を明記し、Codex Marketplace 経路の AC-2 で配置済みを確認条件にする | C6 同型 |
+
+R-012（feedback テンプレート）は指摘なし（ラベル実在、`config.yml` は `blank_issues_enabled: false` で整合）。
+主管が実物確認したもの: R-015（オプションは `--target/--source/--force/--json` のみ）、R-016（`.gitignore:47-52` は個別パスの列挙）。
+
+### R2-a: Codex（静的読解。判定 FAIL）
+
+| ID | 対象 | severity | 要旨 | クラス |
+|---|---|---|---|---|
+| R-018 | R-002/003/005 | major | R-014 と同じ指摘（ソース全体の rename が「対象外」扱いになる）に加えて、事前検証を専用セクションの直前に置くと、それより前に汎用ループが配布側 `SKILL.md` を書き換える。是正: 実リポジトリでは preview を既定で必須にし、存在から推定しない。最小 fixture だけを明示的に対象外にする。検証は**最初の書き込みより前**に置き、通常実行・`--dry-run`・override の各経路で非ゼロ終了と配布先の不変を確認 | C2 同型 |
+| R-019 | R-005/009 | major | TC-05 は `.agents/skills/` を丸ごと持ち込むが Python は `scripts/ai-loop/` だけをコピーするため、preview 追加後は「SKILL.md だけ在る」状態になり、部分欠損で停止する規則が TC-05 の rc=0 を壊す。TC-37/42/43 の最小 fixture も同じ。是正: TC-05 の builder に v2 正本を供給し、最小 fixture は明示的に対象外にする | **新 C12** 正常 fixture の適用条件の誤判定 |
+| R-020 | R-004/008 | major | main push 側の `Check for changes` も plugin を `git diff --quiet` で判定しており（`sync-plugin-plangate.yml:231`、主管確認）、未追跡の preview ファイルだけが復元されたときは自動同期 PR が作られない。是正: Human 適用パッチで両ジョブの判定を変える（main 側は `openai.yaml` の除外規則を保つ）。未追跡ファイルだけを生成する fixture で両分岐を確認 | C3 同型 |
+| R-021 | R-001/002 | major | Codex 直接展開の `--source` / `PLANGATE_SKILLS_DIR` と `install.sh --codex` は sync の事前検証を通らない。空の `scripts/` が導入先の既存 `scripts/` を置き換えうる。是正: マトリクスにこれらの経路を明記し、実行可能な preview として保証する経路では導入先を更新する前に P1 固定集合を検証する。保証対象外にする経路はその旨を明記する | C1 / C2 同型 |
+| R-022 | R-008/006 | major | `plugin/plangate/**/agents/*.yaml` は HO-plugin-dist だが、EH-3 の case に無いため、EH-3 を通ったことは編集権限の根拠にならない。直接展開は導入先の yaml を生成するため、Human 配置の有無を判定できない。是正: workflow 適用と yaml 配置を別々の必須依存にし、選択時の description と起動後の本文をロード経路ごとに確認する | C4 / C6 同型 |
+| R-023 | R-006 | minor | `env -u PYTHONPATH` だけでは `PYTHONSAFEPATH=1` が継承され、正常な導入物でも import が失敗しうる。是正: `python3 -I -S -B` で起動し、導入先 `scripts/` の絶対パスを探索パスに明示して、4 モジュールの `__file__` を照合 | C1 同型（検証漏れ） |
+| R-024 | R-012 | minor | フォームは既定ブランチに反映されて初めて表示される。配布文書は上流フォームの絶対 URL を使い、反映後・告知前にフォームが開くことと両ラベルの実在を確認する（ラベル実在は R2-b が `gh label list` で確認済み） | C9 同型 |
+| R-025 | R-007/013 | minor | R-015 と同じ指摘（再展開で preview が復活する）。経路ごとに「やめる / 撤去する / 更新後も外す」の効果を書き分ける | C10 同型 |
+| — | 計画 | info | CI の Test job は main で 9m54s、上限 10 分まで 6 秒しかない。Replan Trigger の「+30 秒」より先に打ち切られうる。R-010/011 は「併用を preview の成立条件にするか」で扱いが変わる（併用するなら `--ho-paths` 明示と corpus_hash の degrade 記録を手順と AC に入れる） | — |
+
+## R2 収束判定
+
+**未収束**。R2 で新しいクラス **C10・C11・C12** が出た（R2-b・R2-a それぞれ独立に新クラスを検出）。R3 に進む。R3 の焦点は R2 是正（特に「preview 必須の既定化と fixture の明示的な対象外」「両ジョブの判定変更」「撤去の持続」「porcelain 判定と `__pycache__`」）そのものを疑うこと。
+
+## R2 是正案（R1 是正案への差分。確定反映は収束後に 1 回）
+
+| ID | 是正案 |
+|---|---|
+| R-014 / R-018 / R-019 | 同期の v2 節は **既定で必須**。対象外は環境変数などで明示した場合だけ（最小 fixture 専用。名前は exec で決め、`run-tests.sh` の unset 集合と TC-33 の規約を確認する）。必須集合（4 py + 正本 SKILL.md）の検証は**スクリプトの最初の書き込みより前**に置く。TC-05 の builder は v2 正本を供給し、TC-37/42/43 は明示的に対象外にする |
+| R-020 | HO パッチ案を拡張し、drift-check（PR）と Check for changes（main push）の両方で plugin を `git status --porcelain -- plugin/plangate/` 判定にする。main 側は既存の `openai.yaml` 除外を保つ |
+| R-016 | `.gitignore` に `plugin/plangate/**/__pycache__/` を追加し、v2 のコピーを `*.py` 固定一覧に限る。TC で「import 後も porcelain が空」を確認 |
+| R-021 | 配布経路マトリクスに (d') `--source` / `PLANGATE_SKILLS_DIR` 上書き、(f) `install.sh --codex` を追加。preview の実行を保証するのは (a)(c)(d) の既定ソースだけとし、他の経路は README で保証対象外と明記する。installer の変更は本 PBI に含めない（Q-6 で Human に確認） |
+| R-015 / R-025 | README に経路ごとの「やめる / 撤去する / 更新後も外す」を書く。installer の除外オプション追加は R-021 と合わせて Q-6 |
+| R-017 / R-022 | todo に H-3a（workflow パッチ）と H-3b（plugin 側 openai.yaml の配置）を別々の必須依存として置き、T-11 はその両方に依存させる。AC-4 はロード経路ごとに description と本文を確認する |
+| R-023 | import 確認は `python3 -I -S -B` で起動し、探索パスを明示して `__file__` を照合する |
+| R-024 | feedback フォームへのリンクは上流の絶対 URL を使う。告知前の確認を todo に置く |
+| info | Replan Trigger の CI 時間条件を「main 対照からの増分」ではなく「Test job が 9m30s を超える」に改める |
+
 ## 回避クラス台帳（追記専用）
 
 | クラス | 代表例（最小再現） | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
@@ -65,10 +111,14 @@
 | C6 Human 適用の依存漏れ・HO 直接編集 | openai.yaml の手置き | R1 | todo 依存と HO 境界の明記 | 初回（C-1 は HO を workflow のみと把握） |
 | C7 導入先で上流既定値に黙って落ちる | 導入先に ho-paths.md が無いと同梱の上流表で判定 | R1-c | 本 PBI では README 既知制約 + 別 Issue 候補（Q-5） | R1-a/C-1 は「v2 の 4 ファイル」だけを配布対象として見ており、同じ plugin で併用される既存スキルの解決順を見ていなかった |
 | C8 配布物の手順が非配布物に依存 | SKILL.md Step 1 が非配布の corpus_hash.py を指示 | R1-c | v2-preview SKILL.md の上流パス参照 0 件を TC 化。ai-loop-cycle 側は Q-5 | 同上（既存スキル本文の手順を配布物の観点で読んでいなかった） |
+| C12 正常 fixture の適用条件の誤判定 | TC-05 が SKILL.md だけを持ち込み、部分欠損で停止する | R2 | 既定必須 + 最小 fixture を明示的に対象外 + TC-05 に v2 正本を供給 | R1 の是正（全欠損だけ skip する例外）が生んだもので、R1 時点では存在しなかった |
+| C10 撤去が持続しない | preview を消しても installer の再実行で復活 | R2 | README 明記 + 除外手段 + 再実行 TC | R1 は撤去を一時点（1 回の uninstall で何が消えるか）で見ており、その後の再導入・更新の流れを見ていなかった |
+| C11 fail-closed 化による正常系の誤検出 | porcelain 判定が `__pycache__` を drift 扱い | R2 | `.gitignore` 一般化 + `*.py` 限定コピー + TC | R1 は見逃しを減らす向きだけで検査し、判定を厳しくしたときの誤検出を測っていなかった |
 | C9 目的の出口（受け皿）未定義 | feedback ラベルへの経路が無い | R1-c | feedback issue テンプレート追加 | R1-a/C-1 は「配布できるか」に閉じ、P1 の目的（フィードバック取得）まで AC を遡っていなかった |
 
 ## 監査表（指摘 → 反映）
 
 | R-NNN | status | reflected_in(commit) | notes |
 |---|---|---|---|
+| R-014〜R-025 | open | — | R2。是正案を R3 で検証 |
 | R-001〜R-013 | open | — | 是正案を R2 で検証中。確定反映は R2 収束後に 1 回。P1 範囲に依存する部分は Human 決定待ち |

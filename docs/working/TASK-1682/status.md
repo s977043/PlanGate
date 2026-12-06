@@ -13,7 +13,11 @@
 
 | 2026-12-06 10:30 | C-2 | Draft PR #1690 作成。R1 を review-external.md に集約（R-001〜R-009 = Codex、R-010〜R-013 = オーガナイザー側レビューを主管が origin/main `e8d977fd` で実物確認）。R1 の独立サブエージェントは 2 回中断し unavailable（WARN）。R1 是正案に対する R2（Codex + 独立サブエージェント）を開始 |
 
+| 2026-12-06 11:30 | C-2 | R2 完了（独立サブエージェント 4 件 + Codex 8 件 = R-014〜R-025）。新クラス C10〜C12 が出たため未収束。R3 へ |
+
 ## Human 判断待ち
+
+- **Q-6（新規）**: Codex 直接展開の `--source` 上書きと `install.sh --codex` を preview の保証対象外にし、installer の変更（除外オプションと展開前の集合検証）を本 PBI に含めない方針でよいか（R-015 / R-021 / R-025）
 
 - **P1 の範囲**（2026-12-06 時点で Human 判断中）: 今の 4 ファイル（limits / run_event / run_state / run_evidence）か、Verify FAIL→Repair→PASS の縦切りか。範囲を前提にした plan の書き換えは決定まで保留する。D-005（4 ファイル）は決定が出たら更新または維持を decision-log に追記する
 - **Q-5（新規）**: R-010（導入先に ho-paths.md が無いと arbiter が同梱の上流表で判定し fail-closed にならない）と R-011（ai-loop-cycle の SKILL.md が非配布の corpus_hash.py を指示）は既存 ai-loop-cycle の問題。本 PBI では README の既知制約に書くにとどめ、別 Issue として起票するか
