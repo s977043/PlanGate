@@ -22,7 +22,7 @@ module.exports = {
     {
       type: 'category',
       label: 'リファレンス',
-      items: ['reference/product-faq', 'reference/glossary'],
+      items: ['reference/product-faq', 'reference/glossary', 'reference/architecture-reference'],
     },
     {
       type: 'category',
@@ -41,6 +41,7 @@ module.exports = {
             'explanation/product/positioning',
             'explanation/product/value-proposition-canvas',
             'explanation/product/plan-creation-process',
+            'explanation/product/architecture',
           ],
         },
       ],
