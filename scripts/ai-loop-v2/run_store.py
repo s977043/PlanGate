@@ -44,11 +44,15 @@ MARKER_SCHEMA_VERSION = "1"
 MAX_EVENTS_PER_RUN = 2048
 MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024
 TERMINAL_RESERVE_EVENTS = 1
-TERMINAL_RESERVE_BYTES = MAX_DECISION_EVENT_BYTES  # #1392 adds no envelope overhead (R-105)
+# Keep R-105's event bound separate from bytes the snapshot container adds.
+TERMINAL_RESERVE_BYTES = MAX_DECISION_EVENT_BYTES + len(
+    b',{"events":[],"kind":"commit"}'
+)
 MAX_CONFLICTS_PER_POSITION = 8
 LOCK_WAIT_TIMEOUT = 5.0
 PERF_P95_SECONDS = 0.2
 
+SNAPSHOT_REF_RE = re.compile(r"sha256:[0-9a-f]{64}")
 RUN_ID_RE = re.compile(r"RUN-[A-Z0-9][A-Z0-9_-]{0,63}")
 HALT_REASONS = {"CALLER_STOP", "DURABILITY_UNKNOWN", "RUN_MISSING"}
 KNOWN_SUFFIXES = {".lock", ".json", ".json.tmp", ".halt", ".halt.tmp", ".pending", ".pending.tmp"}
@@ -326,8 +330,8 @@ def _fold(transactions):
         decision = events[decisions[0]]["payload"]["decision"] if decisions else None
         tx_terminal = False
         if decision is not None:
-            if decisions[0] != 0:
-                raise _FoldError("decision must be the first event of its transaction")
+            if decisions[0] != 0 or types[1:] not in ([], ["state_transitioned"]):
+                raise _FoldError("decision may only be followed by its state_transitioned event")
             if decision["decided_in_state"] != state or state not in DECISION_STATES:
                 raise _FoldError("decided_in_state differs from the folded state")
             tx_terminal = decision["outcome"] is not None
@@ -501,9 +505,10 @@ def _check_halt(call):
     reason = "UNREADABLE"
     try:
         marker = _parse_json(call.read(".halt"))
-        if isinstance(marker, dict) and marker.get("reason") in HALT_REASONS:
-            reason = marker["reason"]
-    except (OSError, UnicodeDecodeError, ValueError):
+        candidate = marker.get("reason") if isinstance(marker, dict) else None
+        if isinstance(candidate, str) and candidate in HALT_REASONS:
+            reason = candidate
+    except (OSError, ValueError, RecursionError):
         pass
     raise RunHalted(reason)
 
@@ -535,13 +540,18 @@ def _check_unexpected(call):
             raise SnapshotInvalid("unexpected file for this Run: " + name)
 
 
+def _is_snapshot_ref(value):
+    return isinstance(value, str) and SNAPSHOT_REF_RE.fullmatch(value) is not None
+
+
 def _current_ref(call):
     if call.lstat(".json") is None:
         return None
     try:
         doc = _parse_json(call.read(".json"))
-        return doc.get("snapshot_ref") if isinstance(doc, dict) else False
-    except (OSError, UnicodeDecodeError, ValueError):
+        ref = doc.get("snapshot_ref") if isinstance(doc, dict) else None
+        return ref if _is_snapshot_ref(ref) else False
+    except (OSError, ValueError, RecursionError):
         return False
 
 
@@ -558,9 +568,11 @@ def _resolve_pending(call):
                 isinstance(marker, dict)
                 and set(marker) == {"run_id", "old_snapshot_ref", "new_snapshot_ref"}
                 and marker["run_id"] == call.run_id
+                and _is_snapshot_ref(marker["new_snapshot_ref"])
+                and (marker["old_snapshot_ref"] is None or _is_snapshot_ref(marker["old_snapshot_ref"]))
                 and marker["old_snapshot_ref"] == _current_ref(call)
             )
-        except (OSError, UnicodeDecodeError, ValueError):
+        except (OSError, ValueError, RecursionError):
             matches_old = False
         if not matches_old:
             try:
@@ -678,7 +690,12 @@ def _check_drafts(drafts):
     if not isinstance(drafts, list) or not all(isinstance(item, dict) for item in drafts):
         raise ValidationRejected("event_drafts")
     for item in drafts:
-        if item.get("event_type") in OWNER_EVENT_TYPES:
+        if set(item) - {"schema_version", "event_type", "payload"}:
+            raise ValidationRejected("draft contains authoritative/unknown keys")
+        kind = item.get("event_type")
+        if not isinstance(kind, str):
+            raise ValidationRejected("event_type")
+        if kind in OWNER_EVENT_TYPES:
             raise ValidationRejected("state event types are produced by #1392")
 
 

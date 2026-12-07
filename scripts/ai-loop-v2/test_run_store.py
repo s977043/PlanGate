@@ -182,6 +182,14 @@ class CreateAndCasTests(StoreCase):
                 RS.commit(self.root, RID, 0, 1, [value])
         self.assert_unchanged(before)
 
+    def test_stale_token_with_authoritative_draft_is_rejected_without_writing(self):
+        self.create()
+        RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+        before = self.files()
+        with self.assertRaises(RS.ValidationRejected):
+            RS.commit(self.root, RID, 0, 1, [{**wdraft(2), "revision": 0}])
+        self.assert_unchanged(before)
+
     def test_st21t_binding_inside_payload_is_rejected(self):
         value = pdraft()
         value["payload"]["plan_hash"] = P2
@@ -377,6 +385,14 @@ class TransitionTests(StoreCase):
                                  [ddraft(self.last_seq(snap), ["v2"], "PR_CONVERGING", action)],
                                  target)["snapshot"]
                 self.assertEqual(snap["lifecycle_state"], target or "PR_CONVERGING")
+
+    def test_decision_with_unrelated_trailing_event_is_rejected(self):
+        snap = self.to_verifying()
+        before = self.files()
+        decision = ddraft(self.last_seq(snap), ["v1"], "VERIFYING", "continue")
+        with self.assertRaises(RS.ValidationRejected):
+            RS.commit(self.root, RID, 2, 3, [decision, wdraft(2)], "PR_CONVERGING")
+        self.assert_unchanged(before)
 
     def test_st35_st35a_st35b_wrong_derived_transition(self):
         snap = self.to_verifying()
@@ -731,6 +747,21 @@ class MarkerTests(StoreCase):
                     if os.path.lexists(self.path(suffix)):
                         os.unlink(self.path(suffix))
 
+    def test_malformed_markers_fail_closed(self):
+        self.create()
+        deep_json = b"[" * 2000 + b"]" * 2000
+        for suffix, raw, reason in (
+            (".halt", b'{"reason":[]}', "UNREADABLE"),
+            (".halt", deep_json, "UNREADABLE"),
+            (".pending", deep_json, "DURABILITY_UNKNOWN"),
+        ):
+            with self.subTest(suffix=suffix, reason=reason):
+                self.path(suffix).write_bytes(raw)
+                with self.assertRaises(RS.RunHalted) as result:
+                    RS.load_run(self.root, RID)
+                self.assertEqual(result.exception.reason, reason)
+                self.path(suffix).unlink()
+
     def test_st48g_halt_validation(self):
         with self.assertRaises(RS.ValidationRejected):
             RS.halt_run(self.root, RID, "WHATEVER", "x")
@@ -1066,6 +1097,23 @@ class CapacityTests(StoreCase):
             done = RS.commit(self.root, RID, 2, 3, [terminal(self.last_seq(snap), ["v1"], "VERIFYING")])
             self.assertTrue(done["snapshot"]["terminal"])
 
+    def test_terminal_reserve_contains_the_whole_snapshot_increment(self):
+        snap = self.to_verifying()
+        value = terminal(self.last_seq(snap), ["v1"], "VERIFYING")
+        seq = self.last_seq(snap) + 1
+        context = {"run_id": RID, "revision": 2, **BIND}
+        value["payload"]["decision"]["failure_fingerprints"] = ["x"]
+        baseline = finalize_event(value, context, seq)
+        padding = MAX_DECISION_EVENT_BYTES - len(canonical_bytes(baseline))
+        value["payload"]["decision"]["failure_fingerprints"] = ["x" * (padding + 1)]
+        event = finalize_event(value, context, seq)
+        self.assertEqual(len(canonical_bytes(event)), MAX_DECISION_EVENT_BYTES)
+        before = self.path(".json").read_bytes()
+        with mock.patch.object(RS, "MAX_SNAPSHOT_BYTES", len(before) + RS.TERMINAL_RESERVE_BYTES):
+            result = RS.commit(self.root, RID, 2, 3, [value])
+        self.assertTrue(result["snapshot"]["terminal"])
+        self.assertEqual(len(self.path(".json").read_bytes()) - len(before), RS.TERMINAL_RESERVE_BYTES)
+
     def test_st30c_oversized_terminal_decision(self):
         snap = self.to_verifying()
         value = terminal(self.last_seq(snap), ["v1"], "VERIFYING")
@@ -1095,14 +1143,25 @@ class OutcomeTests(unittest.TestCase):
 
 class PerformanceTests(StoreCase):
     def test_st32_st32a_latency_at_event_bound(self):
-        events, transactions = [], []
+        for padding in (0, 3520):
+            with self.subTest(evidence_padding=padding):
+                self.check_bound_latency(padding)
+
+    def check_bound_latency(self, padding):
+        transactions = []
         ctx = {"run_id": RID, "revision": 0, **BIND}
         bound = finalize_event(pdraft(), ctx, 1)
         transactions.append({"kind": "create", "events": [bound]})
         samples = 20
         for seq in range(2, RS.MAX_EVENTS_PER_RUN - RS.TERMINAL_RESERVE_EVENTS - samples + 1):
-            transactions.append({"kind": "commit", "events": [finalize_event(wdraft(seq), ctx, seq)]})
-        self.path(".json").write_bytes(RS._encode_snapshot(RID, transactions))
+            value = wdraft(seq)
+            value["payload"]["evidence_ref"] += "x" * padding
+            transactions.append({"kind": "commit", "events": [finalize_event(value, ctx, seq)]})
+        data = RS._encode_snapshot(RID, transactions)
+        if padding:
+            self.assertGreaterEqual(len(data), RS.MAX_SNAPSHOT_BYTES * 0.98)
+            self.assertLessEqual(len(data), RS.MAX_SNAPSHOT_BYTES - RS.TERMINAL_RESERVE_BYTES)
+        self.path(".json").write_bytes(data)
         position = len(transactions)
         commits, loads = [], []
         for n in range(samples):
@@ -1138,7 +1197,10 @@ class PerformanceTests(StoreCase):
             ("commit", commits), ("load", loads), ("concurrent load", concurrent_loads)
         ):
             measured = p95(times)
-            print(f"ST-32 {label} p95={measured:.3f}s (n={len(times)})", flush=True)
+            self.addClassCleanup(
+                print, f"ST-32 {label} p95={measured:.3f}s (n={len(times)}, bytes={len(data)})",
+                flush=True
+            )
             with self.subTest(operation=label):
                 self.assertLessEqual(measured, RS.PERF_P95_SECONDS, times)
 

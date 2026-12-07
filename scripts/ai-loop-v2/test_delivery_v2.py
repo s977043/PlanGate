@@ -1409,7 +1409,7 @@ class StateOwnerBoundaryTests(unittest.TestCase):
         parents = {
             child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)
         }
-        writers = {"write", "writelines", "write_text", "write_bytes", "dump"}
+        writers = {"write", "writelines", "write_text", "write_bytes", "pwrite", "pwritev", "writev", "dump"}
         copiers = {"shutil", "copy2", "copyfile", "copyfileobj", "copytree"}
 
         def is_st26(name):
@@ -1473,6 +1473,7 @@ class StateOwnerBoundaryTests(unittest.TestCase):
             ("ST-25", "def by_copy(a, b):\n    import shutil\n    shutil.copyfile(a, b)"),
             ("ST-25", "def by_copy_from(a, b):\n    from shutil import copy as c\n    c(a, b)"),
             ("ST-25", "from os import write as w2"),
+            ("ST-25", "from os import pwrite as write_at"),
             ("ST-26", "def by_getattr26(c):\n    getattr(c, 'promote')()"),
             ("ST-26", "def by_alias26(c):\n    go = c.promote_candidate\n    go()"),
         )

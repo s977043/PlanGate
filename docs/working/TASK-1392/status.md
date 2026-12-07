@@ -81,3 +81,10 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 - Model B の snapshot writer、envelope 由来 CAS position、厳密 fold は実装済み。厳密 load で配列を渡した envelope kind / event type と孤立サロゲートを `SnapshotInvalid` に揃えた。修正前の例外漏れを RED で確認。
 - ST-48d の同時 halt と ST-32a の同時 reader を追加。ローカル TA-122 は 76 件 PASS、skip 0。ST-32 p95 は commit 0.095s、load 0.040s、同時 load 0.077s（各 20 サンプル、ローカルのみ）。CI runner の受入は引き続き確認する。
 - 最初の差分のレビュー指摘は `cebba1be` で是正。Q-2 の Delivery adapter 移行は Human 判断待ち。
+
+### 12-07 のフォローアップ独立レビュー
+
+- Decision 後の通常イベントを共通 fold で拒否し、禁止された draft top-level キーは CAS 前に拒否。stale token との組でも snapshot を変更しない。
+- terminal reserve は共有の 27,042 byte を維持し、snapshot への transaction wrapper と区切り 30 byte を加算。最大サイズ terminal を予約枠ちょうどでコミットできることを確認。
+- halt / pending marker の不正型・過深 JSON を停止クラスに分類し、ST-25 の低水準書き込み正対照を追加。
+- 性能計測値をテスト行の完了後に出力して TA-122 の名指し照合を維持。TA-122 は 80 件 PASS。8,309,226-byte snapshot のローカル p95 は commit 0.148s、単独 load 0.072s、同時 load 0.161s（各 20）。CI runner での再検証は未了。
