@@ -1,5 +1,7 @@
 # HO パッチ案: sync-plugin-plangate.yml に v2 の監視パスを足す（Q-1 / D-002）
 
+> **2026-12-07: P1 では不要（D-007）。適用しないこと。** P1 は Plugin 配布を行わないため、この差分案は P2（Plugin 配布）の入力として残す。P2 で適用する場合は、review-external.md の R-004 / R-020 / R-030（判定を porcelain にする件）と合わせて作り直す。
+
 > **適用は Human**。対象 `.github/workflows/sync-plugin-plangate.yml` は HO パスで、AI は編集しない。
 > 基準: `6378f57d` の同ファイル。行番号ではなく前後の行で位置を示す。
 

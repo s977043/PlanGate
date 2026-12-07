@@ -1,6 +1,6 @@
 # TASK-1682 作業ステータス
 
-- Issue: #1682 / Mode: high-risk / ブランチ: `docs/TASK-1682-plan`
+- Issue: #1682 / Mode: standard（2026-12-07 改定。旧 high-risk）/ ブランチ: `docs/TASK-1682-plan`
 
 ## フェーズ履歴
 
@@ -17,15 +17,22 @@
 
 | 2026-12-06 12:30 | BLOCKED | C-2 R3 完了（R-026〜R-031）。新クラス C13・C14 が出て、R1〜R3 の 3 ラウンド連続で新クラスが出た。plan の Replan Trigger「C-2 で 3 ラウンド目にも新しい回避クラスが出る」が発火したため、未収束のまま打ち切り、残存脅威モデルを review-external.md に記録した。計画本体への反映と簡易 C-1 の再実施は、Q-7 と P1 範囲の決定待ち |
 
+| 2026-12-07 12:24 | plan | Human 決定 D-006（P1 = 縦切り）/ D-007（Q-7 案 A）を記録。BLOCKED 解除。D-002〜D-005（Q-1〜Q-4 の Plugin 配布前提）は置き換え。R-001〜R-031 を再振り分けし、plan / todo / test-cases / pbi-input を新範囲で 1 回確定反映。Mode を standard に改定。C-2 を R4 から再開 |
+
+## Human 決定（2026-12-07）
+
+> 「P1 の範囲は「縦切り」、Q-7 は「案 A」。」
+
+- P1: Verify FAIL → Repair → PASS が 1 本通る最小の縦切り。暫定 runtime の部分は「非正式」と明示（D-006）
+- Q-7 案 A: 上流 clone で `scripts/ai-loop-v2/` を直接使う。Plugin 配布は P2 以降（D-007）
+- 置き換え: Q-4（4 ファイル）は D-006 で、Q-1（HO パッチ）・Q-2（Codex 配布）の配布前提は D-007 で P2 へ。Q-3（`docs/ai/ai-loop/README.md` 更新）は P1 では不要
+
 ## Human 判断待ち
 
-- **Q-7（新規・最優先）**: C-2 の未収束を受けて、設計モデルを見直す。案 A（P1 は上流リポジトリで試し、Plugin 配布は後に回す）/ 案 B（Claude Marketplace だけに絞り、検証は導入後の照合に一本化する。主管推奨）/ 案 C（現行のまま R4 以降も続ける）。詳細は review-external.md「R3 収束判定と打ち切り」。P1 範囲の決定と合わせて判断してほしい
-- BLOCKED: 計画本体への反映 — blocker: Q-7 と P1 範囲が未決定 / owner: human / unblock_condition: 両方が決まる
-
-- **Q-6（新規）**: Codex 直接展開の `--source` 上書きと `install.sh --codex` を preview の保証対象外にし、installer の変更（除外オプションと展開前の集合検証）を本 PBI に含めない方針でよいか（R-015 / R-021 / R-025）
-
-- **P1 の範囲**（2026-12-06 時点で Human 判断中）: 今の 4 ファイル（limits / run_event / run_state / run_evidence）か、Verify FAIL→Repair→PASS の縦切りか。範囲を前提にした plan の書き換えは決定まで保留する。D-005（4 ファイル）は決定が出たら更新または維持を decision-log に追記する
-- **Q-5（新規）**: R-010（導入先に ho-paths.md が無いと arbiter が同梱の上流表で判定し fail-closed にならない）と R-011（ai-loop-cycle の SKILL.md が非配布の corpus_hash.py を指示）は既存 ai-loop-cycle の問題。本 PBI では README の既知制約に書くにとどめ、別 Issue として起票するか
+- **Q-8（新規）**: 暫定 runtime は記録済み fixture しか受け付けない。P1 の「試す」を同梱シナリオと写しの変種実行に限ってよいか（plan.md「依存 issue の実測」）
+- **Q-5（継続）**: R-010 / R-011（既存 ai-loop-cycle の問題）を別 Issue にするか。P1 の手順は ai-loop-cycle を使わない
+- Q-6 は D-007 で P2 へ繰り延べ（installer 経路は P1 で使わない）
+- C-3
 
 ## Human 決定（2026-12-04）
 

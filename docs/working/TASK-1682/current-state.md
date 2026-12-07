@@ -1,25 +1,24 @@
 # TASK-1682 Current State
 
-## フェーズ: BLOCKED
-## 進捗: C-1 完了 / C-2 は R3 まで実施して未収束（Replan Trigger 発火）/ Q-7 と P1 範囲の決定待ち / exec 未着手
+## フェーズ: C-2
+## 進捗: 2026-12-07 に範囲改訂（D-006 縦切り / D-007 上流 clone）。plan 系を確定反映済み。C-2 R4 から再開 / exec 未着手
 
 ## 直近の完了タスク
 
-plan / todo / test-cases / pbi-input 作成、C-1（WARN、FAIL 0）
+決定記録、R-001〜R-031 の再振り分け、plan / todo / test-cases / pbi-input の改訂
 
 ## 現在のタスク
 
-なし（Human 待ち）
+C-2 R4（Codex + 独立サブエージェント）
 
 ## ブロッカー
 
-- C-3（Human）
-- T-8 以降は #1392（Draft #1672）の merge 待ち
+- C-3（Human）、Q-8・Q-5 の回答
 
 ## 次のアクション
 
-Human が C-3 と Q-1〜Q-4 を回答 → C-2 R1 / R2 → exec の merge 前タスク（T-1〜T-5）
+R4 集約 → 収束判定 → 簡易 C-1 → commit / push
 
 ## 計画からの乖離
 
-なし
+範囲変更（Human 決定。status.md 2026-12-07）

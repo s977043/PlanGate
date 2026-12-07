@@ -2,44 +2,38 @@
 
 ## Mode
 
-high-risk（plan.md「Mode判定」）。実装タスクは rollback 必須。
+standard（plan.md「Mode判定」）。2026-12-07 に D-006 / D-007 で範囲改訂。旧 T-1〜T-13 / H-1〜H-5 は廃止（旧範囲は P2 の入力として review-external.md に残す）。
 
 ## 🤖 Agent タスク
 
-### 1. 準備（#1392 merge 前に実施可）
+### 準備
 
-- [ ] T-1 同期セクション設計: `scripts/sync-plugin-plangate.sh` に `AI_LOOP_V2_*` 変数と固定一覧（暫定 4 ファイル）を追加。ソース不在は件数を数え終端で非ゼロ終了、一覧外 `.py` は mass-delete guard 付きで削除 — Owner: agent / depends_on: なし / rollback: `git revert` で当該 commit を戻す
-- [ ] T-2 `.agents/skills/ai-loop-v2-preview/SKILL.md` と `agents/openai.yaml` を作成（preview 表示 3 層の 2 層目）— Owner: agent / depends_on: なし / rollback: ディレクトリごと revert
-- [ ] T-3 `plugin/plangate/README.md` に「Preview（実験的）: ai-loop v2」節と Contents の `(preview)` 表記 — Owner: agent / depends_on: T-2 / rollback: revert
-- [ ] T-4 `tests/extras/ta-26-plugin-sync.sh` に TC-01〜TC-07 を追加。先に RED（同期セクション無しで FAIL）を確認してから T-1 を入れて GREEN 🚩 — Owner: agent / depends_on: T-1 / rollback: revert
-- [x] T-5 HO パッチ案（`.github/workflows/sync-plugin-plangate.yml` の paths 追加）を `docs/working/TASK-1682/ho-patch-sync-paths.md` に提示（Q-1 決定 / D-002。適用は Human）— Owner: agent / depends_on: なし / rollback: 不要（提示のみ）
-- [ ] T-6 `docs/ai/ai-loop/README.md` の Distribution boundary 文言を更新（Q-3 決定 / D-004）— Owner: agent / depends_on: C-3 / rollback: revert
+- [ ] T-1: 新規 clone（scratch、`--depth 1`）で `python3 -I -B` 実走を再確認し、期待出力を evidence に保存 / depends_on: C-3 / rollback: 不要（読取のみ） / 🚩 2 シナリオの outcome が plan の値と一致
 
-### 2. 実装（#1392 merge 後）
+### 実装（TDD）
 
-- [ ] T-8 main で P1 の import 集合を再測定し、固定一覧を確定（`grep -n '^from\|^import' scripts/ai-loop-v2/{limits,run_event,run_state,run_evidence}.py`）— Owner: agent / depends_on: #1392 merge / rollback: 一覧を暫定版に戻す
-- [ ] T-9 `sh scripts/sync-plugin-plangate.sh` を実行し生成物を commit、再実行で `git status --porcelain plugin/plangate` が空 🚩 — Owner: agent / depends_on: T-8 / rollback: 生成物 commit を revert
+- [ ] T-2: `tests/extras/ta-121-ai-loop-v2-preview-try.sh` を作成（RED）。検査: rc=0・最終行・期待イベント行・非正式表示 2 か所・`git status --porcelain -- scripts/ai-loop-v2 scripts/ai-loop-v2-preview` 空・改変 fixture で既定照合が非ゼロ・存在しない `--fixture` で非ゼロ / depends_on: T-1 / rollback: ファイル削除 / 🚩 try_delivery.py 不在で FAIL を記録
+- [ ] T-3: `scripts/ai-loop-v2-preview/try_delivery.py` を作成（GREEN）。PG-SH-GUARD 付き / depends_on: T-2 / rollback: ファイル削除 / 🚩 TA-121 PASS
+- [ ] T-4: `docs/ai/ai-loop-v2/preview-try.md` と README の 1 行リンク / depends_on: T-3 / rollback: 新規削除 + 1 行 revert / 🚩 手順書の期待出力ブロックが TA-121 の照合文字列と一致
+- [ ] T-5: `.github/ISSUE_TEMPLATE/ai-loop-v2-preview-feedback.yml`（指標 3 項目の入力欄） / depends_on: なし / rollback: ファイル削除 / 🚩 `gh label list` で feedback・ai-loop が実在
 
-### 3. 検証
+### 検証
 
-- [ ] T-10 `sh tests/run-tests.sh` を変更前（main）と変更後で実行し、ai-loop / ta-26 関連の結果を対照（AC-5）— Owner: agent / depends_on: T-9 / rollback: 不要
-- [ ] T-11 `plugin-distribution-check` 手順で Claude Code と Codex（Q-2 決定 / D-003）の skill 可視性と `scripts/` の import 実行を確認し `evidence/verification/` に記録（AC-4）— Owner: agent / depends_on: T-9 / rollback: 不要
-- [ ] T-12 C-2 R1 / R2（plan.md レビューレーン計画）— Owner: agent / depends_on: C-1 / rollback: 不要
+- [ ] T-6: `tests/run-tests.sh` 経由で TA-121 と既存 TA-87 / TA-93 が PASS（CI と同じ経路） / depends_on: T-3〜T-5 / rollback: 不要
+- [ ] T-7: 新規 clone で手順書どおり 1 周（実環境）。出力・rc・porcelain を `evidence/verification/` に保存 / depends_on: T-6 / rollback: 不要
 
-### 4. 完了
+### 完了
 
-- [ ] T-13 handoff.md（6 要素）、status.md / INDEX.md 更新 — Owner: agent / depends_on: T-10, T-11
+- [ ] T-8: handoff.md（6 要素） / depends_on: T-7
 
 ## 👤 Human タスク
 
-- [ ] H-1 C-3（本 plan の承認。high-risk のため autonomous 不可）
-- [x] H-2 Q-1〜Q-4 の回答（2026-12-04、すべて推奨どおり）
-- [ ] H-3 HO パッチ（`ho-patch-sync-paths.md`）の適用
-- [ ] H-4 C-4（PR レビュー・merge）
-- [ ] H-5 P1 の tag / Release の名指し承認（本 PBI の範囲外。リリース時）
+- [ ] H-1: C-3（plan 承認） / Q-8 の回答
+- [ ] H-2: C-4（PR レビュー・merge）
+- [ ] H-3: merge 後に feedback テンプレートが開くことを確認してから告知（R-024）
 
-## ⚠️ 依存関係（Agent ↔ Human）
+## ⚠️ 依存関係
 
-- T-1〜T-5 は H-1 後に着手（exec 開始は C-3 後）
-- T-8 以降は #1392（Draft #1672）の merge 後
-- Q-1〜Q-4 は決定済み（D-002〜D-005）
+- T-2 以降は C-3 APPROVED 後
+- #1395 が exec 中に merge されたら停止して Replan（plan「Replan Triggers」）
+- H-3 は H-2 の後

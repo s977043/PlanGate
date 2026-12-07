@@ -158,10 +158,21 @@ R2・R3 の新クラス（C10〜C14）は、どれも「sync・CI・installer �
 | C11 fail-closed 化による正常系の誤検出 | porcelain 判定が `__pycache__` を drift 扱い | R2 | `.gitignore` 一般化 + `*.py` 限定コピー + TC | R1 は見逃しを減らす向きだけで検査し、判定を厳しくしたときの誤検出を測っていなかった |
 | C9 目的の出口（受け皿）未定義 | feedback ラベルへの経路が無い | R1-c | feedback issue テンプレート追加 | R1-a/C-1 は「配布できるか」に閉じ、P1 の目的（フィードバック取得）まで AC を遡っていなかった |
 
+## 範囲変更後の再振り分け（2026-12-07、D-006 / D-007）
+
+Human 決定で P1 は「上流 clone で `scripts/ai-loop-v2/` を直接使う縦切り」になり、Plugin 配布は P2 以降に回った。R-001〜R-031 を次のとおり振り分ける。
+
+| 区分 | R-NNN | 理由 |
+|---|---|---|
+| **P2 へ繰り延べ**（Plugin 配布経路に起因） | R-001〜R-009, R-014, R-015, R-017〜R-023, R-025〜R-030 | sync / CI drift-check / installer / Codex ミラー / openai.yaml / preview 表示の到達はいずれも P1 で使わない。P2 の plan はこの節と回避クラス台帳 C1〜C6・C10〜C14 を入力にする |
+| **P1 に反映** | R-012, R-013, R-024 | feedback の受け皿・試す手順と期待出力・フォームの絶対 URL は上流での試行でも必要 |
+| **P1 に反映（形を変えて）** | R-016, R-031 | clone での実行でも `scripts/ai-loop-v2/__pycache__/` が未追跡で生じる（`git check-ignore` で ignore 対象外を実測）。手順は `python3 -I -B` で起動し、生成物を作らないことを TC で確認する |
+| **P1 対象外・Q-5 継続** | R-010, R-011 | 既存 ai-loop-cycle の問題。P1 の手順は ai-loop-cycle を使わない |
+
 ## 監査表（指摘 → 反映）
 
 | R-NNN | status | reflected_in(commit) | notes |
 |---|---|---|---|
-| R-026〜R-031 | open | — | R3。Replan Trigger 発火により、計画本体への反映は Q-7（設計モデルの見直し）と P1 範囲の決定待ち |
-| R-014〜R-025 | open | — | R2。同上 |
-| R-001〜R-013 | open | — | 是正案を R2 で検証中。確定反映は R2 収束後に 1 回。P1 範囲に依存する部分は Human 決定待ち |
+| R-012, R-013, R-016, R-024, R-031 | reflected | 本 commit（`Refs: R-012, R-013, R-016, R-024, R-031`） | P1 縦切りの plan / todo / test-cases に反映 |
+| R-001〜R-009, R-014, R-015, R-017〜R-023, R-025〜R-030 | deferred-P2 | — | D-007。P2 の plan で再評価 |
+| R-010, R-011 | deferred-Q-5 | — | 別 Issue 化の判断待ち |

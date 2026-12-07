@@ -1,18 +1,18 @@
 # TASK-1682 INDEX
 
-- issued_at_commit: base `6378f57d`（測定値はこの SHA 時点）
+- issued_at_commit: base `b2f63fa0`（2026-12-07 改訂。測定値はこの SHA 時点）
 
 ## チケット概要（1-2文）
 
-ai-loop v2 の P1 範囲（RunEvent / RunEvidence 等）を別スキル `ai-loop-v2-preview` として Plugin に preview 配布する。Issue #1682。
+上流 clone で ai-loop v2 の Verify FAIL → Repair → PASS（と NO_PROGRESS 停止）をコマンド 1 つで試し、feedback issue で意見を返せる最小の縦切り。Plugin 配布は P2 以降（D-007）。Issue #1682。
 
 ## 現在のフェーズ
 
-BLOCKED（C-2 は R3 まで実施して未収束。Replan Trigger が発火）。C-1 総合判定: WARN、FAIL 0。Mode: high-risk。
+C-2（新範囲で R4 から再開）。Mode: standard。
 
 ## 次のアクション
 
-Human: Q-7（設計モデルの見直し）と P1 範囲の決定、Q-5・Q-6 の回答（status.md「Human 判断待ち」）。決定後に計画本体へ反映し、簡易 C-1 をやり直す。
+AI: C-2 R4 → 簡易 C-1。Human: Q-8・Q-5 の回答、C-3。
 
 ## ファイルマップ（読み込み優先度）
 
@@ -25,4 +25,4 @@ Human: Q-7（設計モデルの見直し）と P1 範囲の決定、Q-5・Q-6 �
 
 ## 変更ファイル一覧（概要）
 
-`scripts/sync-plugin-plangate.sh` / `.agents/skills/ai-loop-v2-preview/**` / `plugin/plangate/skills/ai-loop-v2-preview/**`（生成）/ `plugin/plangate/README.md` / `tests/extras/ta-26-plugin-sync.sh`。HO の CI path filter は Human 適用パッチ案のみ。
+`scripts/ai-loop-v2-preview/try_delivery.py` / `docs/ai/ai-loop-v2/preview-try.md` / `docs/ai/ai-loop-v2/README.md` / `.github/ISSUE_TEMPLATE/ai-loop-v2-preview-feedback.yml` / `tests/extras/ta-121-ai-loop-v2-preview-try.sh`。すべて非 HO。`ho-patch-sync-paths.md` は P1 不要（P2 の入力）。
