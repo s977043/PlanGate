@@ -186,15 +186,21 @@ ai-loop は PlanGate Core を共用し、eligible run に限定した C-3' の�
 
 ```text
 計画・C-1/C-2（適用条件に従う）
-    ├─ ai-dev：Human C-3
-    └─ ai-loop：eligible C-3'
-                 └─ 対象外・判定不能等 → Human C-3
-             ↓ 承認範囲で実行・検証
-        PR_CREATED
-             ├─ ai-dev の AI 責務終点
-             └─ ai-loop Delivery：CI・レビュー修正 → MERGE_READY
-                                                        ↓
-                                              Human C-4 / MERGED
+  ├─ ai-dev：Human C-3
+  │    → 承認 → 実装・検証 → PR_CREATED（AI の責務終点）
+  └─ ai-loop：C-3' 裁定
+       ├─ AUTO_APPROVED → provenance を記録 ───────────┐
+       ├─ HUMAN_ESCALATED → Human C-3 の承認 ───────────┤
+       └─ BLOCKED → 停止                               │
+            ┌─────────────────────────────────────────┘
+              ↓
+            実装・検証
+              ↓
+            宣言と実差分の照合・強化セルフレビュー（必須）
+              ↓
+            PR_CREATED → CI・レビュー対応 → MERGE_READY
+
+人間が C-4 を判断し、マージすると MERGED
 ```
 
 | 責務 | 範囲・終点 |
@@ -205,7 +211,11 @@ ai-loop は PlanGate Core を共用し、eligible run に限定した C-3' の�
 | ai-loop Evolution | 完了 run の評価、実験、改善 PR の `MERGE_READY` |
 | Human | 例外 C-3、HO・policy、C-4 / merge |
 
-`MERGE_READY` は CI 全 job green と AI レビュー指摘ゼロまたは全件対応完了（採用・理由付き不採用の記録）の AND です。マージの許可や完了を意味しません。
+概念上の `MERGE_READY` の完了条件は、CI 全 job green と AI レビュー指摘ゼロまたは全件対応完了（採用・理由付き不採用の記録）です。`MERGE_READY` に達すると人間の C-4 を待ちます。
+
+Delivery の実装は、最新 head の CI と承認済みレビューを照合します。CI の `neutral` と `skipped` は非ブロッキングです。レビューが未着または以前の head に対するものなら `WAITING_FOR_REVIEW`、他の条件を満たしていても DoD の評価前なら `MERGE_READY_CANDIDATE` に留まります。
+
+出典: [C-3' 裁定表](https://github.com/s977043/PlanGate/blob/e8d977fd5a496134af6a79d20ec76544f791c8fd/docs/workflows/ai-loop/decision-table.md)、[Delivery の判定実装](https://github.com/s977043/PlanGate/blob/e8d977fd5a496134af6a79d20ec76544f791c8fd/scripts/ai-loop/delivery.py)。
 
 Phase 1 の rollout policy は lite、clean、reversible、独立 W チェックなどの条件を定め、実機能 auto-approve には #780 slice C の機械算出の順序制約があります。提供元の判定基盤は carve-out され、HO 接触・判定不能・重大な不一致は人間へ escalate します。carve-out には規範層の制約もあり、全条件の機械強制や順序制約の充足を本書は認定しません。
 
