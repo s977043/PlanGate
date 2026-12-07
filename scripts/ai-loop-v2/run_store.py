@@ -208,13 +208,16 @@ def _parse_json(raw: bytes):
 def _decode_snapshot(raw: bytes, run_id):
     try:
         doc = _parse_json(raw)
-    except (UnicodeDecodeError, ValueError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise SnapshotInvalid(f"snapshot encoding: {exc}") from None
     if not isinstance(doc, dict) or set(doc) != {"schema_version", "run_id", "transactions", "snapshot_ref"}:
         raise SnapshotInvalid("snapshot keys")
     if doc["schema_version"] != SNAPSHOT_SCHEMA_VERSION or doc["run_id"] != run_id:
         raise SnapshotInvalid("snapshot schema_version / run_id")
-    tx_bytes = canonical_bytes(doc["transactions"])
+    try:
+        tx_bytes = canonical_bytes(doc["transactions"])
+    except (UnicodeEncodeError, RecursionError) as exc:
+        raise SnapshotInvalid(f"snapshot encoding: {exc}") from None
     ref, canonical_file = _frame(run_id, tx_bytes)
     if doc["snapshot_ref"] != ref:
         raise SnapshotInvalid("snapshot_ref mismatch")
@@ -239,7 +242,7 @@ def _derive(run_id, transactions, validated_stream=None, *, tx_bytes, ref):
     for tx in transactions:
         if not isinstance(tx, dict) or set(tx) != {"kind", "events"}:
             raise _FoldError("envelope keys")
-        if tx["kind"] not in {"create", "commit", "conflict"}:
+        if tx["kind"] not in ("create", "commit", "conflict"):
             raise _FoldError("envelope kind")
         if not isinstance(tx["events"], list) or not tx["events"]:
             raise _FoldError("empty envelope")
@@ -247,7 +250,10 @@ def _derive(run_id, transactions, validated_stream=None, *, tx_bytes, ref):
     if validated_stream is not None and validated_stream == events:
         events = validated_stream
     else:
-        events = validate_stream(events)
+        try:
+            events = validate_stream(events)
+        except TypeError as exc:
+            raise _FoldError(f"invalid event member type: {exc}") from None
     if events[0]["run_id"] != run_id:
         raise _FoldError("event run_id")
     fold = _fold(transactions)

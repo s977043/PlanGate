@@ -19,6 +19,7 @@ import pathlib
 import sys
 import tempfile
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 import unittest
 from unittest import mock
@@ -527,6 +528,18 @@ class StrictLoadTests(StoreCase):
                 self.path(".json").write_bytes(bad)
                 self.assert_invalid()
 
+    def test_strict_load_rejects_invalid_scalar_shapes(self):
+        self.rewrite(lambda doc: doc["transactions"][0].update(kind=[]))
+        self.assert_invalid()
+        self.rewrite(lambda doc: doc["transactions"][0].update(kind="create"))
+        self.rewrite(lambda doc: doc["transactions"][0]["events"][0].update(event_type=[]))
+        self.assert_invalid()
+
+    def test_strict_load_rejects_unpaired_unicode_surrogate(self):
+        data = self.path(".json").read_bytes()
+        self.path(".json").write_bytes(data.replace(b'"revision":0', b'"revision":"\\ud800"', 1))
+        self.assert_invalid()
+
     def test_non_canonical_encoding_with_valid_ref(self):
         doc = json.loads(self.path(".json").read_bytes())
         self.path(".json").write_text(json.dumps(doc, indent=1, sort_keys=True), encoding="utf-8")
@@ -680,6 +693,26 @@ class MarkerTests(StoreCase):
         marker = json.loads(self.path(".halt").read_bytes())
         self.assertEqual((marker["reason"], marker["evidence"]), ("CALLER_STOP", "first"))
         self.assertEqual(set(marker), {"schema_version", "run_id", "reason", "evidence"})
+
+    def test_st48d_concurrent_halts_keep_one_complete_marker(self):
+        self.create()
+        barrier = threading.Barrier(2)
+        requests = (("CALLER_STOP", "first"), ("RUN_MISSING", "second"))
+
+        def halt(request):
+            barrier.wait(timeout=5)
+            return RS.halt_run(self.root, RID, *request)
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            futures = [workers.submit(halt, request) for request in requests]
+            for future in futures:
+                future.result(timeout=10)
+        marker = json.loads(self.path(".halt").read_bytes())
+        self.assertIn((marker["reason"], marker["evidence"]), requests)
+        before = self.path(".halt").read_bytes()
+        for request in requests:
+            RS.halt_run(self.root, RID, *request)
+        self.assertEqual(self.path(".halt").read_bytes(), before)
 
     def test_st48e_unreadable_markers(self):
         self.create()
@@ -1086,8 +1119,28 @@ class PerformanceTests(StoreCase):
         def p95(values):
             return sorted(values)[math.ceil(0.95 * len(values)) - 1]
 
-        self.assertLessEqual(p95(commits), RS.PERF_P95_SECONDS, commits)
-        self.assertLessEqual(p95(loads), RS.PERF_P95_SECONDS, loads)
+        barrier = threading.Barrier(2)
+
+        def timed_reader():
+            durations = []
+            for _ in range(samples // 2):
+                barrier.wait(timeout=5)
+                start = time.perf_counter()
+                RS.load_run(self.root, RID)
+                durations.append(time.perf_counter() - start)
+            return durations
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            readers = [workers.submit(timed_reader) for _ in range(2)]
+            concurrent_loads = [value for reader in readers for value in reader.result(timeout=30)]
+
+        for label, times in (
+            ("commit", commits), ("load", loads), ("concurrent load", concurrent_loads)
+        ):
+            measured = p95(times)
+            print(f"ST-32 {label} p95={measured:.3f}s (n={len(times)})", flush=True)
+            with self.subTest(operation=label):
+                self.assertLessEqual(measured, RS.PERF_P95_SECONDS, times)
 
 
 class StaticBoundaryTests(unittest.TestCase):

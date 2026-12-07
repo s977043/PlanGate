@@ -74,3 +74,10 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 - [ ] ST-32 / 32a の CI 実測
 - [ ] Q-2（delivery_runtime の移行）
 - [ ] handoff.md（残存脅威モデルの明記を含む。P4）
+
+## 2026-12-07 再検証
+
+- Draft PR #1672 の旧 head `fabef4ab` の CLI は TA-93 成功後、TA-94 で 10 分のジョブ制限に達して中断。TA-122 の CI 判定はこの実行から得られない。main `b2f63fa0` を取り込んで再計測する。
+- Model B の snapshot writer、envelope 由来 CAS position、厳密 fold は実装済み。厳密 load で配列を渡した envelope kind / event type と孤立サロゲートを `SnapshotInvalid` に揃えた。修正前の例外漏れを RED で確認。
+- ST-48d の同時 halt と ST-32a の同時 reader を追加。ローカル TA-122 は 76 件 PASS、skip 0。ST-32 p95 は commit 0.095s、load 0.040s、同時 load 0.077s（各 20 サンプル、ローカルのみ）。CI runner の受入は引き続き確認する。
+- 最初の差分のレビュー指摘は `cebba1be` で是正。Q-2 の Delivery adapter 移行は Human 判断待ち。
