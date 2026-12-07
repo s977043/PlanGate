@@ -29,7 +29,7 @@ PlanGate の Issue 運用 (Issue 必須セクション / Label taxonomy / Milest
 
 ## 3. Label taxonomy
 
-PlanGate ラベルは 4 軸で分類する。複数軸を組み合わせて付与する。
+PlanGate ラベルは 4 軸で分類する（加えて任意の source ラベルがある。§3.5）。複数軸を組み合わせて付与する。
 
 ### 3.1 kind（必須、1 件のみ）
 
@@ -73,6 +73,14 @@ PlanGate ラベルは 4 軸で分類する。複数軸を組み合わせて付�
 | `status:wontfix` | 対応しない判断 |
 
 > **note**: 既存 Issue にこれらのラベルが未付与でも、新規 Issue 作成時から徹底する。一括 backfill は scope 外（Non-goals）。
+
+### 3.5 source（任意、Issue の出どころ）
+
+| Label | 用途 |
+|-------|-----|
+| `feedback` | 実務で使って得たフィードバック（ai-loop の preview 等）。ai-loop についてのものは `ai-loop` と併用する |
+
+`feedback` は kind ではない。kind と priority は triage で付ける。
 
 ## 4. Milestone mapping
 

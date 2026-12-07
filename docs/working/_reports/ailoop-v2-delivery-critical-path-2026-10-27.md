@@ -6,7 +6,109 @@
 > **更新（2026-11-22）**: `origin/main` = `9d55ae5dc22dcfb0865f3f3f97110a88814a686e` で再測定し、差分を下の「2026-11-22 更新」節にまとめた。§結論〜§7 の本文は 2026-10-30 時点の記述として残す。
 > **更新（2026-11-25）**: `origin/main` = `39219a612c9da8597e7f9c52c14be982f9a745e8` で再測定し、実行計画を下の「2026-11-25 更新」節にまとめた。2026-11-22 更新節はその時点の記述として残す。
 > **更新（2026-11-26）**: `origin/main` = `fd6b6843` で再測定し、実行計画を下の「2026-11-26 更新」節にまとめた。2026-11-25 更新節はその時点の記述として残す。
+> **更新（2026-11-30）**: `origin/main` = `2ac20bc582526837edb2306cf7e5e8e932404773` で再測定し、実行計画を下の「2026-11-30 更新」節にまとめた。2026-11-26 更新節はその時点の記述として残す。
+> **更新（2026-12-02）**: `origin/main` = `2891717e2ba19108434b31c92bd1375094b1136c` で再測定し、リリースの進め方を「早期 preview」に切り替えた実行計画を下の「2026-12-02 更新」節にまとめた。2026-11-30 更新節はその時点の記述として残す。
 > 本レポートは判断材料であって、承認・実行許可ではない。実装・plan 改訂・c3.json の発行はしていない。
+
+## 2026-12-02 更新（実行計画: 早期 preview への切り替え）
+
+測定: 2026-12-02、`origin/main` = `2891717e`（`git ls-remote` と一致）。最新 tag は `v8.25.0`。open PR は #1672（Draft、TASK-1392）と #1639（Draft、install 所有権）の 2 本。
+
+### 方針の変更（Human 決定 2026-12-02）
+
+ユーザーの指示「早く出して、早くフィードバックを得るフローで進めたい。基本的な考えとしてアップデートしたい」により、**Delivery First Release の E2E 実証（§7）が揃うまで出さない直列の前提をやめ、実務で試せる単位を早く出してフィードバックを得る**流れを基本にする。
+
+- 変えるのは**リリースの頻度と単位**だけ。C-3 / C-4、HO パス、merge・tag・GitHub Release の名指し承認は変えない
+- preview で出すものは「実験的（preview）」と明示し、§7 の Delivery First Release の判定とは分けて扱う。§7 の判定基準（north-star の E2E）は変えない
+
+### 2026-11-30 からの進捗
+
+| 項目 | 状態 | 一次ソース |
+|---|---|---|
+| TASK-1673（派遣前 preflight 検査） | **merge 済み**（#1674 → `2891717e`、2026-12-02T00:28:31Z） | `gh pr view 1674` |
+| TASK-1623 T-12（MC-4） | **投稿済み**（2026-12-01、#1391 の issuecomment-7304523649） | #1391 |
+| #1392 exec | Draft #1672 のまま（Model B は後続差分） | `gh pr list` |
+
+### Plugin での現状（実務で使えるもの）
+
+| 対象 | Plugin で使えるか |
+|---|---|
+| ai-loop 現行版（`/ai-loop-workflow` コマンド、`ai-loop-cycle` スキル: C-3' 裁定・RunEvidence） | **使える**。`plugin/plangate/` に同梱され、v8.25.0 で配布済み。適用範囲は `rollout-policy.md` の Phase 1 |
+| ai-loop v2（`scripts/ai-loop-v2/` の Delivery runtime） | **使えない**。`plugin/plangate/` 配下に `ai-loop-v2` の配布物は無い（`git ls-tree origin/main -- plugin/plangate`） |
+
+### 段階リリース計画
+
+| 段階 | 出すもの | 出す条件 | 取りたいフィードバック |
+|---|---|---|---|
+| **P0（今すぐ）** | ai-loop 現行版を、導入先の実務リポジトリで Plugin から使う | 追加実装なし（v8.25.0） | C-3' 裁定の escalate 頻度、RunEvidence の記録負荷、導入手順のつまずき |
+| **P1（preview 1）** | #1391 + #1392 の状態イベント型と RunEvent / RunEvidence を「実験的」として Plugin に入れる | #1392 の merge と、v2 を Plugin に載せる配布の PBI（下記）の merge | イベントの粒度・必須項目が実務の Run に合うか |
+| **P2（preview 2）** | #1393 core を追加 | #1393 core の merge | Verify / Repair の回し方、停止条件の妥当性 |
+| **正式** | Delivery First Release | §7 の条件（#1395 の owner-backed E2E を含む） | — |
+
+各段階は minor リリース（例: P1 を v8.26.0）として切る想定。semver と tag・Release は従来どおり Human の名指し承認で決める。
+
+### 新たに要るもの
+
+- **v2 を Plugin に載せる配布の PBI**（新規、未起票）: 現在 `scripts/ai-loop-v2/` は Plugin の配布対象ではない。preview として載せる場所（例: `ai-loop-cycle` スキル配下、または別スキル）と、「実験的」の表示方法を決める。既存の plugin 同期スクリプトと配布検証（#1582 / #1610 で fail-open を是正済み）に乗せる
+- **フィードバックの受け皿**: 実務利用で得た指摘を Issue として受ける形（ラベル・テンプレート）。既存の `docs/ai/issue-governance.md` の 4 軸 label に沿って決める
+
+### 最適化した実行順
+
+1. **P0 を始める**（並行・実装なし）: 実務リポジトリで `/ai-loop-workflow` を使い、得た指摘を Issue にする
+2. **#1392 exec を完了させる**（Draft #1672 → Model B → V-1 → C-4）。従来どおり最短経路
+3. **並行**: v2 の Plugin 配布 PBI を起票し、plan → C-3 まで進める（#1392 と独立。`scripts/ai-loop-v2/` の中身は触らない）
+4. 2 と 3 が揃ったら **P1 をリリース**
+5. **#1393 core exec + #1623-b** → **P2 をリリース**
+6. **#1395** owner-backed E2E → 正式リリース → **#1383 / #870**
+
+**最適化の要点**: これまでは 2 → 5 → 6 が終わるまで利用者からの入力がゼロだった。P0 を今日から並行で走らせ、P1 / P2 で途中の部品にもフィードバックを取ることで、#1395 の E2E を作る前に設計のずれを見つけられる。
+
+### Human の操作（次に必要なもの）
+
+| いつ | 操作 |
+|---|---|
+| 今 | P0: 実務リポジトリで Plugin（v8.25.0）の `/ai-loop-workflow` を使い、気づきを Issue にする |
+| v2 配布 PBI の plan 後 | その C-3 |
+| #1392 の PR が Ready になったら | #1672 の C-4 |
+| P1 / P2 の準備 PR merge 後 | tag と GitHub Release の名指し承認（version を含む） |
+| 継続 | CI Test job の timeout（main で 9m54s / 上限 10 分、`test.yml` は HO）、#1643・#1655 の裁定 |
+
+## 2026-11-30 更新（実行計画）
+
+測定: 2026-11-30、`origin/main` = `2ac20bc5`（`git ls-remote` と一致）。PR・issue の状態は同日に `gh pr view` / `gh issue list` で取得した値。
+
+### 判定
+
+**Delivery First Release は BLOCKED のまま。ただし owner 実装が初めて main に入った。** 2026-11-26 の実行順のうち 1（#1623-a）と 2（#1391 スライス B）が完了した。`scripts/ai-loop-v2/` への main の commit は、2026-10-30 以降で初めて 2 件になった（`git log 46685615..origin/main -- scripts/ai-loop-v2`）。
+
+### 2026-11-26 からの進捗
+
+| 項目 | 状態 | 一次ソース |
+|---|---|---|
+| #1623-a（byte 系 3 定数・outcome 別 fixture・#1392 reserve 契約検査・TA-118 の未実行 / skip 検知） | **merge 済み**（#1669 → `841b23fa`、2026-11-28T23:15:42Z）。上限 27,042 bytes（入力由来 26,259 + 固定 268 + envelope 515）。計画 PR #1668（`2d5bd4fb`）が先に merge。T-09 独立レビューは R3 で新規回避クラス 0 件 | #1669 本文 |
+| #1391 スライス A + B（P1B-7 の append 時 byte 再検査・P1B-13 の owner 境界文書） | **merge 済み**（#1667 → `2ac20bc5`、2026-11-30T01:10:35Z、14 commit）。27,042 bytes ちょうどを受理・1 byte 超過を拒否。H-1391-1〜6 の証跡と I4 の証跡（`reviewed_at_sha` = `663318e0`、別コンテキストでの再実行、再現コマンド）を PR 本文に記載 | #1667 本文 |
+| H-13（TC-03 の CI 実行先） | (a) で解消。#1667 を TC-03 の CI 実行先にし、#1623-a の後に #1391 を merge した | #1667 / #1669 |
+| #1392 exec | **着手**。Draft #1672（`codex/task-1392-event-types`、head `be7be811`、CI 11 チェック PASS）。状態イベントの新型の登録と旧型・新旧混在の拒否、TA-93 の正対照。PR 本文によれば「#1392 の最初の差分」で、Model B の実装は後続差分 | `gh pr view 1672` |
+| TASK-1623 の記録 | main の `todo.md` で H-03b / H-03c / H-04 が未チェックのまま（PR は merge 済み）。**T-12（MC-4: #1391 Issue へ H-1391-1〜6 についてコメント）は 2026-12-01 に投稿済み**（[issuecomment-7304523649](https://github.com/s977043/PlanGate/issues/1391#issuecomment-7304523649)）。MC-4 の投稿 URL は #1623-b の C-3 の前提（H-05） | `git grep` / `gh issue view 1391` |
+| issue | #870 / #1383 / #1391 / #1392 / #1393 / #1395 / #1623 / #1643 / #1329 はすべて OPEN（#1391・#1623 は `Refs` で紐づくため PR merge でも閉じない。#1623 は後半完了まで Open の方針） | `gh issue list` |
+
+### 最適化した実行順
+
+1. **#1392 exec を完了させる**（Draft #1672 の後続差分で Model B → V-1 → C-4）。TASK-1392 の C-3 は 2026-10-23 の APPROVED（`plan_hash` `f02d69cf…`）。exec の blocker だった「#1391 が consumable でない」は #1667 で解消した。`limits.py` の byte 定数も #1669 で入った
+2. **並行（#1392 と独立）**: TASK-1623 の記録を閉じる。H-03b / H-03c / H-04 の実施事実を status.md / todo.md に記録し、T-12（MC-4 投稿）は 2026-12-01 に投稿済み。#1623-b の C-3 の前提なので、3 より前に済ませる
+3. **#1393 core exec + #1623-b**（I-11 の byte 検査 = AC-2）: #1392 が consumable になってから。TASK-1393 の exec 前依存（status.md の BLOCKED 行）のうち #1391 は解消、残りは #1392 と #1422 の owner 実装と PF-2〜PF-8
+4. **#1395** owner-backed E2E → **#1383 / #870**
+
+**最適化の要点**: 1 と 2 は独立していて並行できる（2 は文書と Issue コメントだけで、`scripts/ai-loop-v2/` を触らない）。直列なのは 1 → 3 → 4。
+
+### Human の操作（次に必要なもの）
+
+| いつ | 操作 |
+|---|---|
+| 済（2026-12-01） | TASK-1623 T-12: #1391 へ投稿済み（[issuecomment-7304523649](https://github.com/s977043/PlanGate/issues/1391#issuecomment-7304523649)） |
+| #1392 の PR が Ready になったら | #1672 の C-4 |
+| #1623-b の plan の C-2 完了後 | TASK-1623（後半）の C-3。MC-4 の投稿 URL と H-1391-1〜6 の evidence が条件（H-05） |
+| 継続 | #1643（canon 7 本の I4 扱い）の裁定、#1655（ブランチ名から TASK を導出し、TASK ごとの再起動を不要にする）の採否 |
 
 ## 2026-11-26 更新（実行計画）
 
