@@ -19,6 +19,24 @@ set -eu
 #   guard の発火を検出できなくなる。
 unset PLANGATE_SKIP_REASON PLANGATE_HOOK_TASK PLANGATE_HOOK_FILE PLANGATE_BYPASS_HOOK PLANGATE_HOOK_STRICT PG_HARNESS_SOURCED PLANGATE_ALLOW_MASS_DELETE 2>/dev/null || true
 
+# extras の選択（#1684）: PG_EXTRAS_INCLUDE / PG_EXTRAS_EXCLUDE に basename を空白区切りで
+# 指定する。未指定・空文字は全件。値は読み取った直後に空にし、子プロセス（base テストの
+# bin/plangate、runner を複製して起動する extras）へ渡さない。unset は使わない
+# （上の unset 集合は ta-26 TC-33 / ta-62 が各 extras の standalone unset と照合している）。
+_PG_SEL_INCLUDE="${PG_EXTRAS_INCLUDE:-}"
+_PG_SEL_EXCLUDE="${PG_EXTRAS_EXCLUDE:-}"
+PG_EXTRAS_INCLUDE=
+PG_EXTRAS_EXCLUDE=
+_PG_SEL_GIVEN=0
+_PG_SEL_FAIL=0
+_PG_SEL_LIST=
+_PG_SEL_DISP_IN=
+_PG_SEL_DISP_EX=
+_PG_SEL_TAIL=
+if [ -n "$_PG_SEL_INCLUDE" ] || [ -n "$_PG_SEL_EXCLUDE" ]; then
+  _PG_SEL_GIVEN=1
+fi
+
 PLANGATE_BIN="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/bin/plangate"
 FIXTURES_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/fixtures"
 EXTRAS_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/extras"
@@ -245,6 +263,191 @@ _PG_RUN_WALL=0
 _PG_RUN_STATE=""
 _PG_RUN_WD_PID=""
 _PG_RUN_BASE_FAIL=$fail
+# 2 shard の合計から base を 1 回分引いて全件と照合するための値（stdout のみ。Summary には出さない）
+printf '[base] pass=%s fail=%s\n' "$pass" "$fail"
+
+# ── extras の選択（#1684）──────────────────────────────────────────────
+# 分割・照合・選択済みリストの作成は 1 つのサブシェル（set -f）に閉じ、親は固定形式の行
+# （F 件数 / M 表示行 / S 選択した basename / D・E 表示文字列）だけを受け取る。
+# 照合は basename の完全一致（[ = ]）に限る。
+_pg_sel_in() {
+  while IFS= read -r _pg_sel_e; do
+    [ -n "$_pg_sel_e" ] || continue
+    if [ "$1" = "$_pg_sel_e" ]; then
+      return 0
+    fi
+  done <<EOF
+$2
+EOF
+  return 1
+}
+_pg_sel_disp() {
+  printf '%s' "$1" | tr '[:cntrl:]`' '[?*]'
+}
+_pg_sel_tokens() {
+  _pg_sel_tok=
+  _pg_sel_join=
+  set -- $1
+  for _pg_sel_t do
+    if _pg_sel_in "$_pg_sel_t" "$_pg_sel_tok"; then
+      continue
+    fi
+    _pg_sel_tok="$_pg_sel_tok$_pg_sel_t
+"
+    _pg_sel_join="${_pg_sel_join:+$_pg_sel_join }$_pg_sel_t"
+  done
+  _pg_sel_dsp=$(_pg_sel_disp "$_pg_sel_join")
+}
+_pg_sel_child() {
+  IFS=" $(printf '\t')
+"
+  _pg_sel_f=0
+  _pg_sel_m=0
+  _pg_sel_cands=
+  for _pg_sel_p do
+    [ -f "$_pg_sel_p" ] || continue
+    _pg_sel_m=$((_pg_sel_m + 1))
+    _pg_sel_b=${_pg_sel_p##*/}
+    case "$_pg_sel_b" in
+      *'
+'*)
+        printf 'M %s\n' '[FAIL] extras selection: candidate name contains newline'
+        _pg_sel_f=$((_pg_sel_f + 1))
+        continue
+        ;;
+    esac
+    _pg_sel_cands="$_pg_sel_cands$_pg_sel_b
+"
+  done
+  _pg_sel_in_tok=
+  _pg_sel_in_dsp=
+  if [ -n "$_PG_SEL_INCLUDE" ]; then
+    _pg_sel_tokens "$_PG_SEL_INCLUDE"
+    _pg_sel_in_tok=$_pg_sel_tok
+    _pg_sel_in_dsp=$_pg_sel_dsp
+    if [ -z "$_pg_sel_in_tok" ]; then
+      printf 'M %s\n' '[FAIL] extras selection: empty value: INCLUDE'
+      _pg_sel_f=$((_pg_sel_f + 1))
+    fi
+  fi
+  _pg_sel_ex_tok=
+  _pg_sel_ex_dsp=
+  if [ -n "$_PG_SEL_EXCLUDE" ]; then
+    _pg_sel_tokens "$_PG_SEL_EXCLUDE"
+    _pg_sel_ex_tok=$_pg_sel_tok
+    _pg_sel_ex_dsp=$_pg_sel_dsp
+    if [ -z "$_pg_sel_ex_tok" ]; then
+      printf 'M %s\n' '[FAIL] extras selection: empty value: EXCLUDE'
+      _pg_sel_f=$((_pg_sel_f + 1))
+    fi
+  fi
+  while IFS= read -r _pg_sel_t; do
+    [ -n "$_pg_sel_t" ] || continue
+    if ! _pg_sel_in "$_pg_sel_t" "$_pg_sel_cands"; then
+      printf 'M [FAIL] extras selection: unknown name: %s\n' "$(_pg_sel_disp "$_pg_sel_t")"
+      _pg_sel_f=$((_pg_sel_f + 1))
+    fi
+  done <<EOF
+$_pg_sel_in_tok$_pg_sel_ex_tok
+EOF
+  _pg_sel_n=0
+  while IFS= read -r _pg_sel_b; do
+    [ -n "$_pg_sel_b" ] || continue
+    if [ -n "$_PG_SEL_INCLUDE" ] && ! _pg_sel_in "$_pg_sel_b" "$_pg_sel_in_tok"; then
+      continue
+    fi
+    if [ -n "$_PG_SEL_EXCLUDE" ] && _pg_sel_in "$_pg_sel_b" "$_pg_sel_ex_tok"; then
+      continue
+    fi
+    printf 'S %s\n' "$_pg_sel_b"
+    _pg_sel_n=$((_pg_sel_n + 1))
+  done <<EOF
+$_pg_sel_cands
+EOF
+  printf 'D %s\n' "$_pg_sel_in_dsp"
+  printf 'E %s\n' "$_pg_sel_ex_dsp"
+  printf 'M %s\n' "[extras] selection: include=$_pg_sel_in_dsp exclude=$_pg_sel_ex_dsp → $_pg_sel_n of $_pg_sel_m files"
+  printf 'F %s\n' "$_pg_sel_f"
+}
+
+if [ "$_PG_SEL_GIVEN" = "1" ]; then
+  if _PG_SEL_OUT=$(set -- "$EXTRAS_DIR"/ta-*.sh; set -f; _pg_sel_child "$@"); then
+    _pg_sel_rc=0
+  else
+    _pg_sel_rc=$?
+  fi
+  _pg_sel_bad=0
+  [ "$_pg_sel_rc" = "0" ] || _pg_sel_bad=1
+  _pg_sel_nf=0
+  _pg_sel_nd=0
+  _pg_sel_ne=0
+  _pg_sel_cnt=0
+  _pg_sel_msgs=
+  _pg_sel_list=
+  _pg_sel_din=
+  _pg_sel_dex=
+  while IFS= read -r _pg_sel_line; do
+    [ -n "$_pg_sel_line" ] || continue
+    _pg_sel_val=${_pg_sel_line#?}
+    _pg_sel_tag=${_pg_sel_line%"$_pg_sel_val"}
+    case "$_pg_sel_val" in
+      ' '*) _pg_sel_val=${_pg_sel_val#" "} ;;
+      *)
+        _pg_sel_bad=1
+        continue
+        ;;
+    esac
+    case "$_pg_sel_tag" in
+      F)
+        _pg_sel_nf=$((_pg_sel_nf + 1))
+        case "$_pg_sel_val" in
+          '' | *[!0-9]*) _pg_sel_bad=1 ;;
+          *) _pg_sel_cnt=$_pg_sel_val ;;
+        esac
+        ;;
+      M) _pg_sel_msgs="$_pg_sel_msgs$_pg_sel_val
+" ;;
+      S) _pg_sel_list="$_pg_sel_list$_pg_sel_val
+" ;;
+      D)
+        _pg_sel_nd=$((_pg_sel_nd + 1))
+        _pg_sel_din=$_pg_sel_val
+        ;;
+      E)
+        _pg_sel_ne=$((_pg_sel_ne + 1))
+        _pg_sel_dex=$_pg_sel_val
+        ;;
+      *) _pg_sel_bad=1 ;;
+    esac
+  done <<EOF
+$_PG_SEL_OUT
+EOF
+  if [ "$_pg_sel_nf" != "1" ] || [ "$_pg_sel_nd" -gt 1 ] || [ "$_pg_sel_ne" -gt 1 ]; then
+    _pg_sel_bad=1
+  fi
+  if [ "$_pg_sel_bad" = "1" ]; then
+    # 部分出力は信用しない: 表示も選択結果も反映せず、extras を 1 本も source しない
+    printf '%s\n' '[FAIL] extras selection: internal protocol error'
+    fail=$((fail + 1))
+    _PG_SEL_FAIL=$((_PG_SEL_FAIL + 1))
+    _PG_SEL_TAIL='internal protocol error'
+  else
+    while IFS= read -r _pg_sel_line; do
+      [ -n "$_pg_sel_line" ] || continue
+      printf '%s\n' "$_pg_sel_line"
+      case "$_pg_sel_line" in
+        '[extras] selection: '*) _PG_SEL_TAIL=${_pg_sel_line##*→ } ;;
+      esac
+    done <<EOF
+$_pg_sel_msgs
+EOF
+    fail=$((fail + _pg_sel_cnt))
+    _PG_SEL_FAIL=$((_PG_SEL_FAIL + _pg_sel_cnt))
+    _PG_SEL_LIST=$_pg_sel_list
+    _PG_SEL_DISP_IN=$_pg_sel_din
+    _PG_SEL_DISP_EX=$_pg_sel_dex
+  fi
+fi
 
 # 監視役（別プロセス）: 進行状態ファイルを定期的に読み、閾値を超えた
 # ファイル名を stderr へ出す。既定（warn）では何も kill せず実行意味論を変えない。
@@ -298,6 +501,9 @@ if [ -d "$EXTRAS_DIR" ]; then
     # POSIX glob: マッチ無しのときリテラル文字列が返るため存在チェック
     [ -f "$extra" ] || continue
     _pg_run_name=$(basename "$extra")
+    if [ "$_PG_SEL_GIVEN" = "1" ] && ! _pg_sel_in "$_pg_run_name" "$_PG_SEL_LIST"; then
+      continue
+    fi
     _pg_run_fail0=$fail
     _pg_run_start=$(date +%s)
     [ -z "$_PG_RUN_STATE" ] ||
@@ -328,6 +534,13 @@ if [ -d "$EXTRAS_DIR" ]; then
   fi
 fi
 
+# 選択の結果 1 本も source していなければ fail-closed（ほかの選択由来 FAIL があるときは二重計上しない）
+if [ "$_PG_SEL_GIVEN" = "1" ] && [ "$_PG_SEL_FAIL" -eq 0 ] && [ "$_PG_RUN_COUNT" -eq 0 ]; then
+  printf '%s\n' '[FAIL] extras selection: no extras selected'
+  fail=$((fail + 1))
+  _PG_SEL_FAIL=$((_PG_SEL_FAIL + 1))
+fi
+
 # extras が register_cleanup で登録した一時パスを一括削除（#530-3 / trap 非依存）
 _pg_drain_cleanup
 
@@ -356,6 +569,10 @@ printf 'Results: %d passed, %d failed\n' "$pass" "$fail"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
     printf '### plangate test suite\n\n'
+    if [ "$_PG_SEL_GIVEN" = "1" ]; then
+      printf '%s\n' "- selection: include=\`$_PG_SEL_DISP_IN\` exclude=\`$_PG_SEL_DISP_EX\` → $_PG_SEL_TAIL"
+      printf '%s\n' "- selection failures: $_PG_SEL_FAIL"
+    fi
     printf '%s\n' "- result: **$pass passed, $fail failed**"
     printf '%s\n' "- base (pre-extras) failures: $_PG_RUN_BASE_FAIL"
     printf '%s\n\n' "- extras: $_PG_RUN_COUNT files, ${_PG_RUN_WALL}s wall"
