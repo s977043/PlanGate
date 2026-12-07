@@ -72,3 +72,21 @@ high-risk
 
 - T-02（全件ベースライン）はローカル（macOS）で既存の ta-100 が環境起因で FAIL し、全件実行が rc=2 で途中終了する（変更前の worktree でも同じ）。全件・shard の実測は push 後の CI で行う（Human 指示 2026-12-06）
 - 手元では単独 TA の実行に留める（Human 指示 2026-12-06）
+- 2026-12-06: runner の IFS 代入でリテラルの空白・タブが落ち、空白区切りが分割されなかった。`IFS=" $(printf '\t')<改行>"` に変更（ta-121 TC-04 / TC-E10 等で検出）
+- 2026-12-07: 変異注入で 2 件が生き残り、ta-121 の検出側を是正（TC-E16 の `for … in $` 検出に `(` 直後を追加、TC-E17(b) の mutant を「F 行まで出してから exit 3」に変更し終了コード無視の変異を検出可能にした）
+- CI: #1685 の Test run 47641768332（854686db、単一 job で全件）は 10 分の上限で cancelled（2026-12-06 11:03〜11:13 UTC）。test.yml の分割（HO、Human 適用）まで解消しない見込みのため、exec は単独 TA の結果で締める（Human 指示 2026-12-07）
+- 比較材料: #1672 の Test run 47752079107（abceb924、main b2f63fa0 取り込み後）は job 7 分 43 秒（04:51:03〜04:58:46 UTC）。ただし conclusion=failure で、全件 PASS した run の所要ではない（run を確認済み）
+
+## exec 結果（2026-12-07）
+
+| 項目 | 結果 |
+|---|---|
+| T-03 ta-121 RED（変更前 runner） | rc=1、67 FAIL / 4 PASS |
+| T-05 / T-06 ta-121 GREEN | rc=0、68 PASS / 0 FAIL（bash / dash のクラス別ケース各 23 件、結果一致） |
+| T-03c / T-09 変異注入 | 下の「変異注入」参照 |
+| T-07 README | 純追加 22 行 |
+| T-08 matrix patch | `git apply --check` rc=0（evidence/test-yml-matrix.patch、手順は evidence/test-yml-matrix-apply.md） |
+| T-10 TC-R2 ta-26 standalone | rc=0、TC-33 PASS |
+| T-10 TC-R3 ta-72 standalone | rc=0、9 PASS |
+| T-10 TC-R1 ta-61 standalone | 未実行（手元で長時間止まるため。Human 指示 2026-12-06） |
+| T-02 / T-11 全件・2 shard（AC-1 / AC-3） | 未実施（ローカルは ta-100 で中断、CI は分割前で timeout）。H-4 適用後の CI で確認 |

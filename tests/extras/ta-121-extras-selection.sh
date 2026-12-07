@@ -86,7 +86,7 @@ _t121_pipe_add=$(awk '
   depth > 0 && l ~ /^done([ \t;<>|)]|$)/ { if (inner > 0) inner--; else depth-- }
   { prev = l }
   END { print bad + 0 }' "$_T121_RUNNER")
-_t121_forin=$(grep -vE '^[[:space:]]*#' "$_T121_RUNNER" | grep -cE '(^|[;[:space:]])for[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]+in[[:space:]]+\$' || true)
+_t121_forin=$(grep -vE '^[[:space:]]*#' "$_T121_RUNNER" | grep -cE '(^|[;([:space:]])for[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]+in[[:space:]]+\$' || true)
 _t121_selfail_n=$(grep -cE '_PG_SEL_FAIL=\$\(\(' "$_T121_RUNNER" || true)
 if [ "$_t121_selfail_n" -gt 0 ] && [ "$_t121_pipe_add" = "0" ] && [ "$_t121_forin" = "0" ]; then
   t121_pass "TC-E16 加算 ${_t121_selfail_n} 箇所はパイプラインの while の外、for … in \$ の再展開は 0 件"
@@ -273,7 +273,7 @@ _T121_AWK="$_T121_TMP/mutate.awk"
 cat >"$_T121_AWK" <<'AWK'
 index($0, "printf 'F %s\\n' \"$_pg_sel_f\"") {
   if (mode == "a") next
-  if (mode == "b") { print "exit 3"; next }
+  if (mode == "b") { print; print "exit 3"; next }
   if (mode == "c") print "printf 'X foo\\n'"
 }
 { print }
