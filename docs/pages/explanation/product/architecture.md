@@ -185,13 +185,14 @@ EH-12 の報告値は次のとおりです。この解説を作成する際に�
 ai-loop は PlanGate Core を共用し、eligible run に限定した C-3' の裁定と PR 作成後の CI・AI レビュー対応を扱います。
 
 ```text
-計画・C-1/C-2（適用条件に従う）
+計画 → C-1/C-2（適用時）
   ├─ ai-dev：Human C-3
   │    → 承認 → 実装・検証
-  │    → PR_CREATED（AI の責務終点）
+  │    → PR_CREATED
   └─ ai-loop：C-3' 裁定
        ├─ AUTO_APPROVED
-       │    → provenance を記録し実行へ
+       │    → provenance を記録
+       │    → 実行へ
        ├─ HUMAN_ESCALATED
        │    → Human C-3 で承認
        │    → 実行へ
@@ -207,7 +208,7 @@ ai-loop の実行が許可された後
     ↓
   CI・レビュー対応 → MERGE_READY
 
-人間が C-4 を判断し、マージすると MERGED
+Human C-4 → マージ → MERGED
 ```
 
 | 責務 | 範囲・終点 |
