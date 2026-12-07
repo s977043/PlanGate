@@ -83,7 +83,7 @@ high-risk
 |---|---|
 | T-03 ta-121 RED（変更前 runner） | rc=1、67 FAIL / 4 PASS |
 | T-05 / T-06 ta-121 GREEN | rc=0、68 PASS / 0 FAIL（bash / dash のクラス別ケース各 23 件、結果一致） |
-| T-03c / T-09 変異注入 | 下の「変異注入」参照 |
+| T-03c / T-09 変異注入 | 28 変異 × bash / dash = 56 件すべて KILLED（evidence/test-runs/mutation.log） |
 | T-07 README | 純追加 22 行 |
 | T-08 matrix patch | `git apply --check` rc=0（evidence/test-yml-matrix.patch、手順は evidence/test-yml-matrix-apply.md） |
 | T-10 TC-R2 ta-26 standalone | rc=0、TC-33 PASS |
