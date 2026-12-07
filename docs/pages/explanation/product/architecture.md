@@ -213,7 +213,7 @@ ai-loop は PlanGate Core を共用し、eligible run に限定した C-3' の�
 
 概念上の `MERGE_READY` の完了条件は、CI 全 job green と AI レビュー指摘ゼロまたは全件対応完了（採用・理由付き不採用の記録）です。`MERGE_READY` に達すると人間の C-4 を待ちます。
 
-Delivery の実装は、最新 head の CI と承認済みレビューを照合します。CI の `neutral` と `skipped` は非ブロッキングです。レビューが未着または以前の head に対するものなら `WAITING_FOR_REVIEW`、他の条件を満たしていても DoD の評価前なら `MERGE_READY_CANDIDATE` に留まります。
+Delivery の実装は、最新 head の CI と承認済みレビューを照合します。CI の `neutral` と `skipped` は非ブロッキングです。先行する判定で状態が確定せず、最新 head の承認済みレビューがない場合に限り `WAITING_FOR_REVIEW` になります。他の条件を満たしていても、DoD の評価前なら `MERGE_READY_CANDIDATE` に留まります。
 
 出典: [C-3' 裁定表](https://github.com/s977043/PlanGate/blob/e8d977fd5a496134af6a79d20ec76544f791c8fd/docs/workflows/ai-loop/decision-table.md)、[Delivery の判定実装](https://github.com/s977043/PlanGate/blob/e8d977fd5a496134af6a79d20ec76544f791c8fd/scripts/ai-loop/delivery.py)。
 
