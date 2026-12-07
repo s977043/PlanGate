@@ -53,14 +53,14 @@ Intent / PBI
 
 ### 指示とコンテキストの構造
 
-Prompt Assembly はプロンプト内の構造を base contract、phase contract、risk mode contract、model adapter の 4 層に分けます。Hook、Tool Policy、CLI validate はプロンプトとは別の責務です。
+Prompt Assembly の設計では、プロンプト内の構造を base contract、phase contract、risk mode contract、model adapter の 4 層に分けます。各実行環境での組み立て方は実装側で扱います。Hook、Tool Policy、CLI validate はプロンプトとは別の責務です。
 
 ```text
 base contract      不変の実行契約
 + phase contract   工程ごとの成功条件
 + risk mode        リスクに応じた検証深度
 + model adapter    モデル特性に合わせた補正
-= 実行時のプロンプト
+= プロンプトの構成（設計）
 ```
 
 Context Lifecycle は、長い会話をそのまま引き継ぐのでなく、計画・状態・判断・証拠を checkpoint にして必要な情報を読み直す方針です。standard 以上の規定された切り替えでは fresh context を使用します。セッションの変更は承認状態や RunState のリセットではありません。
@@ -187,18 +187,25 @@ ai-loop は PlanGate Core を共用し、eligible run に限定した C-3' の�
 ```text
 計画・C-1/C-2（適用条件に従う）
   ├─ ai-dev：Human C-3
-  │    → 承認 → 実装・検証 → PR_CREATED（AI の責務終点）
+  │    → 承認 → 実装・検証
+  │    → PR_CREATED（AI の責務終点）
   └─ ai-loop：C-3' 裁定
-       ├─ AUTO_APPROVED → provenance を記録 ───────────┐
-       ├─ HUMAN_ESCALATED → Human C-3 の承認 ───────────┤
-       └─ BLOCKED → 停止                               │
-            ┌─────────────────────────────────────────┘
-              ↓
-            実装・検証
-              ↓
-            宣言と実差分の照合・強化セルフレビュー（必須）
-              ↓
-            PR_CREATED → CI・レビュー対応 → MERGE_READY
+       ├─ AUTO_APPROVED
+       │    → provenance を記録し実行へ
+       ├─ HUMAN_ESCALATED
+       │    → Human C-3 で承認
+       │    → 実行へ
+       └─ BLOCKED → 停止
+
+ai-loop の実行が許可された後
+  実装・検証
+    ↓
+  宣言と実差分の照合（必須）
+  強化セルフレビュー（必須）
+    ↓
+  PR_CREATED
+    ↓
+  CI・レビュー対応 → MERGE_READY
 
 人間が C-4 を判断し、マージすると MERGED
 ```

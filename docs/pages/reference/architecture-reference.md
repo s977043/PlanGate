@@ -70,9 +70,9 @@
 | `bin/plangate validate TASK-XXXX` | 成果物の検証 |
 | `bin/plangate validate-schemas TASK-XXXX` | Schema 適合確認 |
 | `bin/plangate doctor --check-settings` | 設定の契約適合確認 |
-| `bin/plangate metrics TASK-XXXX` | 計測 |
-| `bin/plangate review TASK-XXXX --phase c2` | 計画の外部レビュー |
-| `bin/plangate render TASK-XXXX --html` | 計画レビュー表示 |
+| `bin/plangate metrics TASK-XXXX` | 計測イベントを `docs/working/_metrics/events.ndjson` に追記（集計表示は `--report`） |
+| `bin/plangate review TASK-XXXX --phase c2` | 計画の外部レビュー結果を生成 |
+| `bin/plangate render TASK-XXXX --html` | 計画レビューの HTML を生成 |
 
 設定検証、レビュー、表示は承認の代替ではありません。書き込みや承認に関わるコマンドは各契約と権限に従います。
 
