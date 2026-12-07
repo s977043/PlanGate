@@ -25,4 +25,4 @@ AI: C-2 R4 → 簡易 C-1。Human: Q-8・Q-5 の回答、C-3。
 
 ## 変更ファイル一覧（概要）
 
-`scripts/ai-loop-v2-preview/try_delivery.py` / `docs/ai/ai-loop-v2/preview-try.md` / `docs/ai/ai-loop-v2/README.md` / `.github/ISSUE_TEMPLATE/ai-loop-v2-preview-feedback.yml` / `tests/extras/ta-121-ai-loop-v2-preview-try.sh`。すべて非 HO。`ho-patch-sync-paths.md` は P1 不要（P2 の入力）。
+`scripts/ai-loop-v2-preview/try_delivery.py` / `docs/ai/ai-loop-v2/preview-try.md` / `docs/ai/ai-loop-v2/README.md` / `.github/ISSUE_TEMPLATE/ai-loop-v2-preview-feedback.yml` / `tests/extras/ta-123-ai-loop-v2-preview-try.sh`。すべて非 HO。`ho-patch-sync-paths.md` は P1 不要（P2 の入力）。

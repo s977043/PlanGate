@@ -156,6 +156,9 @@ R2・R3 の新クラス（C10〜C14）は、どれも「sync・CI・installer �
 | C14 Git の判定対象と実際の導入対象のずれ | ignore した `__pycache__` を installer が再帰コピー | R3 | 導入物一覧の検証（installer 変更は Q-6） | R2 の広い ignore と installer の再帰展開の組み合わせで生じる。R2 の C11 は「キャッシュが差分判定を汚す」向きだけを見ていた |
 | C10 撤去が持続しない | preview を消しても installer の再実行で復活 | R2 | README 明記 + 除外手段 + 再実行 TC | R1 は撤去を一時点（1 回の uninstall で何が消えるか）で見ており、その後の再導入・更新の流れを見ていなかった |
 | C11 fail-closed 化による正常系の誤検出 | porcelain 判定が `__pycache__` を drift 扱い | R2 | `.gitignore` 一般化 + `*.py` 限定コピー + TC | R1 は見逃しを減らす向きだけで検査し、判定を厳しくしたときの誤検出を測っていなかった |
+| C15 並行 PR との共有名前空間の衝突 | extras 番号 121 / 122 が open PR で使用済み | R4（Human） | TA-123 へ改番 | R1〜R3 は main だけを見て、open PR が予約した名前を照合していなかった |
+| C16 検証手順が検証対象の存在・版を前提にする | T-1 が未作成 CLI を実走、clone が PR head を含まない | R4 | 既存 runtime 直呼び / head checkout | 新範囲で初めて生じた手順 |
+| C17 非正式の境界が単一フラグに依存 | `authoritative:false` だけ満たす不正 trace が実行される | R4 | 入力検証 + 負例 | 新範囲で初めて生じた入力経路 |
 | C9 目的の出口（受け皿）未定義 | feedback ラベルへの経路が無い | R1-c | feedback issue テンプレート追加 | R1-a/C-1 は「配布できるか」に閉じ、P1 の目的（フィードバック取得）まで AC を遡っていなかった |
 
 ## 範囲変更後の再振り分け（2026-12-07、D-006 / D-007）
@@ -169,6 +172,28 @@ Human 決定で P1 は「上流 clone で `scripts/ai-loop-v2/` を直接使う�
 | **P1 に反映（形を変えて）** | R-016, R-031 | clone での実行でも `scripts/ai-loop-v2/__pycache__/` が未追跡で生じる（`git check-ignore` で ignore 対象外を実測）。手順は `python3 -I -B` で起動し、生成物を作らないことを TC で確認する |
 | **P1 対象外・Q-5 継続** | R-010, R-011 | 既存 ai-loop-cycle の問題。P1 の手順は ai-loop-cycle を使わない |
 
+## R4（2026-12-07、新範囲の初回。対象 HEAD `12e96d19`）
+
+- R4-a Codex（読み取り専用）: 9 件。R4-b 独立サブエージェント: アプリ再起動で中断し結果なし（unavailable、WARN。代替観点 = Codex と主管照合。未充足リスク = 単一モデルの盲点）
+- R-032 はオーガナイザー（Human）由来。`git ls-tree --name-only origin/main tests/extras/` で 120 が最大・123 が空きと主管確認
+
+| R-NNN | 出所 | severity | 指摘 | 是正（plan / todo / test-cases に反映） | クラス |
+|---|---|---|---|---|---|
+| R-032 | Human | major | extras の 121 は #1685、122 は #1672 が使用済み。merge 順で番号衝突する | TA-123 に変更し全参照を更新 | **新 C15** 並行 PR との共有名前空間の衝突 |
+| R-033 | Codex | major | T-1 が未作成の CLI の実走を前提にし、T-7 の clone 手順に PR head の checkout が無い | T-1 は既存 runtime の直接呼び出し、T-7 は head SHA を checkout | **新 C16** 検証手順が検証対象の存在・版を前提にする |
+| R-034 | Codex | major | 最終行に RESULT と非正式表示の両方、末尾に URL も要求し、順序が矛盾 | 出力順を固定し期待出力を全行で記載 | C16 同型 |
+| R-035 | Codex | major | RED が CLI 不在だけで成立し、fixture の値を表示するだけの偽実装も通る | fixture の decision / projection を書き換えた写しで再計算値を検査（TC-E05） | C3 同型（変更前・偽実装でも通る検査） |
+| R-036 | Codex | major | TC-E03 の改変コピーを `--fixture` で渡すと照合が省略され、負例が成立しない | 隔離コピーの同梱 fixture を改変し引数なしで実行 | C16 同型 |
+| R-037 | Codex | major | runtime は `authoritative` 以外（kind / schema / harness 一致 / 終端後イベント）を検査しない | 試用スクリプトで入力検証し、負例を TC-E04 に追加 | **新 C17** 非正式の境界が単一フラグに依存 |
+| R-038 | Codex | major | runtime は root に state / events / lock を作る。TC-04 は scripts 配下 2 ディレクトリしか見ない | root を clone 外に取り、clone 全体の `--ignored` 付き porcelain を前後比較 | C11 / C14 同型（判定対象と実際の生成物のずれ） |
+| R-039 | Codex | minor | standalone（stdin 遮断）実行が検証に無い | T-6 に `</dev/null` の standalone 実行を追加 | C12 同型 |
+| R-040 | Codex | major | AC-1 が抜粋照合で、`artifact_changed` / `progress_assessed` の欠落でも通る | イベント全行（番号・種別・順序）照合に変更 | C3 同型 |
+| R-041 | Codex | major | TC-06 が集計用タイトル接頭辞・自由記述欄の欠落を検出せず、H-3 は表示確認のみ | タイトル既定値・必須欄・URL 一致を TC-06 に、送信と集計確認を H-3 に | C9 同型 |
+
+### R4 収束判定
+
+新範囲の初回のため新クラス（C15〜C17）が出るのは想定内。**未収束** → R5 で R4 是正を攻撃する。
+
 ## 監査表（指摘 → 反映）
 
 | R-NNN | status | reflected_in(commit) | notes |
@@ -176,3 +201,4 @@ Human 決定で P1 は「上流 clone で `scripts/ai-loop-v2/` を直接使う�
 | R-012, R-013, R-016, R-024, R-031 | reflected | 本 commit（`Refs: R-012, R-013, R-016, R-024, R-031`） | P1 縦切りの plan / todo / test-cases に反映 |
 | R-001〜R-009, R-014, R-015, R-017〜R-023, R-025〜R-030 | deferred-P2 | — | D-007。P2 の plan で再評価 |
 | R-010, R-011 | deferred-Q-5 | — | 別 Issue 化の判断待ち |
+| R-032〜R-041 | reflected | R4 反映 commit（`Refs: R-032〜R-041`） | R5 で是正を検証 |
