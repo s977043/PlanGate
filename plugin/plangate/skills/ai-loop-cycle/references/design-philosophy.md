@@ -10,7 +10,7 @@
 > 手続きを定義する。個別の機構・手順は本書から参照される各正本が持つ（§7 文書地図）。
 > **V2 との関係**: ai-loop V2 の最上位判断基準は本書ではなく、上流リポジトリの
 > `docs/ai/ai-loop-v2/north-star.md`（plugin には未同梱）である。V2 の Issue / Plan / PR で
-> 本書を V2 文書より優先しない（[`README.md`](./README.md) の V1 / V2 表）。
+> 本書を V2 文書より優先しない（同じディレクトリの `README.md` にある V1 / V2 表）。
 > **適用ドメイン（Phase 1）**: ①plangate 本体 = docs/ai/ai-loop/ / docs/workflows/ai-loop/ 配下のみ
 > （dogfooding 域・本番フロー WF-00〜WF-07 非適用）。②導入先リポジトリ = ho-paths 確定 +
 > LoopSpec scope.allowed_paths 宣言を前提に適用可。
