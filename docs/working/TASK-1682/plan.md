@@ -47,7 +47,9 @@
 ### 試用スクリプトの契約（C-2 R4 反映）
 
 - 実行 root は clone の外（`tempfile.TemporaryDirectory()`）にシナリオ別に取る。runtime が作る `state.json` / `events.jsonl` / `.lock` は clone に残らない（R-038）
-- 入力検証（`--fixture` 時も既定時も）: `authoritative is False`、`kind == "ai_loop_v2_delivery_e2e_trace"`、`schema_version == "spec-1"`、全イベントの `harness_manifest_ref` が一致、`merge_executed` / `auto_merge` / `production_promotion` を含まない。違反は `ERROR:` で非ゼロ終了（R-037）
+- 入力検証（`--fixture` 時も既定時も）: `authoritative is False`、`kind == "ai_loop_v2_delivery_e2e_trace"`、`schema_version == "spec-1"`、トップレベル・`run_binding`・全イベントの `harness_manifest_ref` が一致、`merge_executed` / `auto_merge` / `production_promotion` を含まない。違反は `ERROR:` で非ゼロ終了（R-037 / R-044）
+- 実行後検証: runtime が終端に達した後に未消費の入力イベントが残っていれば `ERROR:`（runtime は終端後の入力を黙って捨てるため。R-043）
+- 実行 root の実パスが clone の外であることを確認し、clone 内なら `ERROR:`（R-048）
 - 表示はすべて runtime が返したイベントから作る。fixture 内の `decision_made` / `progress_assessed` / `expected_projection` は表示に使わない（R-035）
 - 出力順は固定: 1 行目 `NON-AUTHORITATIVE PREVIEW（非正式）...` → 各シナリオのイベント全行と `=>` 行 → `RESULT: ...` → `FEEDBACK: <URL>` → 最終行 `NON-AUTHORITATIVE PREVIEW（非正式）`（R-034）
 - 既定照合は「同梱 fixture の期待 outcome / stop_reasons / イベント種別列」と比較する。照合値はスクリプト内に固定し、fixture からは読まない

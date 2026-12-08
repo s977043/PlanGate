@@ -194,6 +194,21 @@ Human 決定で P1 は「上流 clone で `scripts/ai-loop-v2/` を直接使う�
 
 新範囲の初回のため新クラス（C15〜C17）が出るのは想定内。**未収束** → R5 で R4 是正を攻撃する。
 
+## R5（2026-12-07〜08、対象 = R4 是正。HEAD `0f919045`）
+
+R5-a Codex（読み取り専用、Request Changes）: 8 件。**全件が R4 までのクラスと同型（新クラスなし）**。
+
+| R-NNN | severity | 指摘 | 是正（plan / todo / test-cases に反映） | クラス |
+|---|---|---|---|---|
+| R-042 | major | TC-E03 で修復後検証 `v3` を `fail` にすると FailureRecord 欠落で先に例外になり、outcome 照合に届かない。汎用の非ゼロだけ見ると照合を消しても通る | `v3` を `unavailable` にして runtime に `BLOCKED` を返させ、`expected=MERGE_READY actual=BLOCKED` の診断行を検査 | C16 同型 |
+| R-043 | major | 終端後イベントの禁止が 3 種の名前だけ。終端後の通常イベント（`worker_completed` 等）は runtime が黙って捨てる | runtime の戻りイベント数と入力の未消費イベントを比較し、終端後に未消費入力があれば `ERROR:` | C17 同型 |
+| R-044 | major | 各イベントの harness 参照が一致しても `run_binding.harness_manifest_ref` との食い違いを拒否できない | トップレベル・`run_binding`・各イベントの 3 か所一致を要求。binding だけ変えた負例と `schema_version` 違いの負例を追加 | C17 同型 |
+| R-045 | major | TC-E05 は runtime を呼ばず正常系の固定出力を返す実装でも通る | runtime が消費する検証結果を変えて outcome が実際に変わる変種（R-042 の写し）を `--fixture` で実行し、元と変種の両方を照合 | C3 同型 |
+| R-046 | major | T-1 の完了条件（期待出力全行）は runtime の戻り値だけでは満たせない。T-3 が後続 T-4/T-5 の成果物を要求する | T-1 = runtime のイベントと投影のみ、T-3 = CLI の挙動（TC-01/02/04/E*）、T-6 = 手順書・テンプレートを含む全件 | C16 同型 |
+| R-047 | major | 異常終了ケースが runtime の書き込み前に終わりうる。`set -eu` 下で非ゼロを捕捉しないと後続検査に進まない | 汚染検査は runtime が結果を返した後に照合で落ちる入力（R-042 の写し）で行う。非ゼロは `if` で捕捉してから診断・生成物を確認 | C11/C14・C12 同型 |
+| R-048 | minor | `--ignored` porcelain では既存の未追跡ディレクトリ配下の増加を見逃す。実行 root が clone 外である確認が無い | `--untracked-files=all` を追加し、実行 root の実パスが clone 外であることを CLI で検証（clone 内なら `ERROR:`） | C11/C14 同型 |
+| R-049 | minor | TA-123 改番の最終差分での再確認が無い。ローダーは番号重複を検査しない | PR 作成直前（C-4 前）に origin/main と open PR の `ta-123-*` を再照合する手順を todo に追加 | C15 同型 |
+
 ## 監査表（指摘 → 反映）
 
 | R-NNN | status | reflected_in(commit) | notes |
@@ -201,4 +216,5 @@ Human 決定で P1 は「上流 clone で `scripts/ai-loop-v2/` を直接使う�
 | R-012, R-013, R-016, R-024, R-031 | reflected | 本 commit（`Refs: R-012, R-013, R-016, R-024, R-031`） | P1 縦切りの plan / todo / test-cases に反映 |
 | R-001〜R-009, R-014, R-015, R-017〜R-023, R-025〜R-030 | deferred-P2 | — | D-007。P2 の plan で再評価 |
 | R-010, R-011 | deferred-Q-5 | — | 別 Issue 化の判断待ち |
-| R-032〜R-041 | reflected | R4 反映 commit（`Refs: R-032〜R-041`） | R5 で是正を検証 |
+| R-032〜R-041 | reflected | `0f919045` | R5 で是正を検証 |
+| R-042〜R-049 | reflected | R5 反映 commit（`Refs: R-042〜R-049`） | 新クラスなし |
