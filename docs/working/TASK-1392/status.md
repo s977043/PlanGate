@@ -12,6 +12,7 @@
 | 2026-12-04 19:30 | verify（L-0 / V-1） | `run_store.py` / `test_run_store.py` / TA-120 を追加。V-1 は **WARN**（下記） |
 | 2026-12-04 21:00 | verify（L-0 / V-1） | CI（run 47260248593）の ta-61 TC-20 で main の `ta-120-dispatch-preflight.sh`（#1674）と番号が重複。TA-122 に改名（121 は TASK-1684 が予約） |
 | 2026-12-06 10:00 | verify（L-0 / V-1） | ta-61 のローカル実行は 24 時間以上終わらず、Human 判断で打ち切り。TC-20（番号重複）は `git ls-tree --name-only origin/main tests/extras/`（main に 122 無し・120 は dispatch-preflight のみ）と push 後の CI（merge ref）で確認する |
+| 2026-12-08 10:00 | verify（L-0 / V-1） | `abceb924` の CI（run 47752079107）で ta-61 TC-12 が TA-122 の stage-1 rc=1 を検出。ST-32 の Replan trigger 候補として Q-3 を起票し停止（下記） |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 
@@ -44,6 +45,16 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 
 - **Q-2**: `delivery_runtime.py`（#1402 由来）を暫定 `run_state.py` から `run_store.py` に移すか。plan「Implementation placement」は「#1402 の delivery code は #1392 API を使う」とするが、移行すると暫定 store の緩い遷移（自己ループ・イベントごとの状態変更）が Model B の allowlist と decision 表に置き換わり、TA-87 / TA-93 の fixture の期待値が変わる。(a) この PR で移行し `run_state.py` を削除 / (b) 別 PR（#1395 側の fixture 改訂と一緒に）
 - ST-32 は CI の実測待ち（未達なら Replan trigger として停止）
+- **Q-3（ST-32 / 32a、2026-12-08）**: CI run 47752079107（head `abceb924`、merge ref）の `plangate CLI tests` は 1772 passed / 1 failed。失敗は ta-61 の `TC-12: ta-122-ai-loop-v2-run-store stage-1 classification failed — rc=1 is neither 0 nor 3`（ログ 1787 行）。
+  - **事実**: 通常の extras 実行（逐次、ログ 739〜799 行）では TA-122 は 80 件 PASS。ただし境界（8,309,226 bytes）の `ST-32 concurrent load p95=0.200s` で閾値 0.2 秒と余裕ゼロ（commit 0.172 秒、load 0.100 秒）。ta-61 の stage-1 は TA-122 を他の TA と `xargs -P` で並行に再実行し、その出力（`out1`）はログに出ないため、**落ちたテスト名はログでは特定できない**。
+  - **手元の対照**: stage-1 と同じ env（`PG_EXTRA_CONTRACT_PROBE=` / `PG_EXTRA_CONTRACT_TARGET=`）で TA-122 を単独実行すると rc=0（80 件 OK、境界の同時 load p95 0.176 秒）。性能以外で rc=1 になる経路は見つからなかった。→ **主因は ST-32 の閾値超過と推定（未確定）**。
+  - **契約**: plan「Size and cost bound」は「CI runner での境界の commit latency、閾値は fixture で確定（暫定 p95 ≤ 200 ms）。未達は Replan trigger（compaction / WAL slice）であって境界を緩める理由ではない」、同時 reader の load も未達なら Replan trigger（共有 read lock 等）。守るものは「1 Run が上限まで育っても commit / load が実用範囲に収まること」で、測定対象は**単独の CI runner 上の実装**であり、他テストと並行する負荷下の値は前提に無い。
+  - **選択肢**（plan.md は編集しない。どれも Human 判断）:
+    - (a) **計測と判定の分離**: TA-122 では ST-32 を計測・出力のみとし、判定は専用の逐次実行（extras の通常実行、または別ジョブ）で行う。並行実行下の rc から外れる。閾値は不変
+    - (b) **ST-32 だけ ta-61 の exclusive（逐次）枠に入れる**: ta-61 の `_T61_EXCLUSIVE` は HO 外だが、他 TA と共有の仕組みを変える。閾値は不変
+    - (c) **Replan trigger として扱う**: 逐次実行でも p95 0.200 秒と余裕が無いことを未達とみなし、plan の Replan（共有 read lock / compaction / WAL slice）に進む。C-3 の再承認が要る
+    - (d) **閾値を根拠付きで確定し直す**: plan は「閾値は fixture で確定」としており 200 ms は暫定。CI runner の実測分布から値を定め、Human 決定として記録（緩和と区別するため根拠と分布を残す）
+  - **推奨**: (a)。理由: plan の測定対象（単独 runner）と ta-61 の並行再実行は前提が異なり、閾値を動かさずに CI の判定を契約どおりにできる。ただし逐次実行でも余裕ゼロなので、(c)/(d) の判断は別途要る
 
 ## 2026-12-04 独立レビューの是正
 
@@ -71,7 +82,7 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 - [x] 独立レビュー指摘の是正（major 1 / minor 2〜5 の塞げる部分）
 - [x] Q-1 の決定
 - [x] todo RED/GREEN: strict loader 〜 concurrency（`run_store.py`）
-- [ ] ST-32 / 32a の CI 実測
+- [ ] ST-32 / 32a の CI 実測 — Q-3 の Human 判断待ち（BLOCKED: `blocker` ta-61 並行再実行下で TA-122 rc=1 / `owner` human / `unblock_condition` Q-3 の決定）
 - [ ] Q-2（delivery_runtime の移行）
 - [ ] handoff.md（残存脅威モデルの明記を含む。P4）
 
