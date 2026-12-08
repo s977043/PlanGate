@@ -8,11 +8,11 @@
 
 ## 現在のフェーズ
 
-C-3 待ち。C-2: R5 で収束（新クラスなし）。簡易 C-1 総合判定: WARN（FAIL 0）。Mode: standard。
+verify（V-1）。handoff 総合判定: 条件付き PASS（settings タスクロック FAIL = degrade）。C-3 APPROVED。Mode: standard。
 
 ## 次のアクション
 
-Human: C-3、Q-8・Q-5 の回答。
+Human: settings 適用（`sh scripts/apply-claude-settings.sh`）、C-4、Q-8・Q-5 の回答。AI: C-4 直前に T-9（TA-123 番号の再照合）。
 
 ## ファイルマップ（読み込み優先度）
 

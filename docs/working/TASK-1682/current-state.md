@@ -1,11 +1,11 @@
 # TASK-1682 Current State
 
-## フェーズ: C-3 待ち
-## 進捗: C-2 は R5 で収束（新クラスなし）/ 簡易 C-1 = WARN（FAIL 0）/ exec 未着手
+## フェーズ: verify（V-1）
+## 進捗: exec 完了（T-1〜T-8）/ CI 全 pass / handoff 発行（条件付き PASS、settings タスクロック degrade）
 
 ## 直近の完了タスク
 
-C-2 R4・R5（R-032〜R-050）の反映、簡易 C-1
+T-7 新規 clone 1 周、handoff.md
 
 ## 現在のタスク
 
@@ -13,12 +13,13 @@ C-2 R4・R5（R-032〜R-050）の反映、簡易 C-1
 
 ## ブロッカー
 
-- C-3（Human）、Q-8・Q-5 の回答
+- settings タスクロック FAIL（Human-owned）
+- C-4（Human）
 
 ## 次のアクション
 
-C-3 APPROVED 後に todo T-1 から exec
+C-4 直前に T-9（TA-123 番号の衝突再照合）→ PR を Ready for review に
 
 ## 計画からの乖離
 
-範囲変更（Human 決定 D-006 / D-007。status.md 2026-12-07）
+範囲変更（D-006 / D-007）。`--fixture` 時の RESULT 表記を exec で決定（handoff §4）
