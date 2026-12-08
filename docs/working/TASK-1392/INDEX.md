@@ -11,7 +11,9 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 ## 現在のフェーズ
 
-verify（L-0 / V-1）
+BLOCKED
+
+> **2026-12-09 追記**: ST-32 が CI の逐次実行でも閾値 0.2 秒を超え、Q-3 = (c) Replan（Human）。原因の内訳と候補・推奨（B: compaction / checkpoint）は `replan-proposal.md`。`blocker`: ST-32 未達 / `owner`: human（C-3 再承認）/ `unblock_condition`: Replan 後の C-3 APPROVED。詳細は `status.md`
 
 > **2026-12-04 追記（2）**: Q-1 = (a)（Human）。Model B を `scripts/ai-loop-v2/run_store.py` に実装し、V-1 は **WARN**（ST-32 の CI 実測待ち、Q-2 = delivery_runtime の移行は Human 判断待ち）。詳細は `status.md`
 

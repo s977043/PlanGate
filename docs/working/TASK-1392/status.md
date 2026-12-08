@@ -14,6 +14,7 @@
 | 2026-12-06 10:00 | verify（L-0 / V-1） | ta-61 のローカル実行は 24 時間以上終わらず、Human 判断で打ち切り。TC-20（番号重複）は `git ls-tree --name-only origin/main tests/extras/`（main に 122 無し・120 は dispatch-preflight のみ）と push 後の CI（merge ref）で確認する |
 | 2026-12-08 10:00 | verify（L-0 / V-1） | `abceb924` の CI（run 47752079107）で ta-61 TC-12 が TA-122 の stage-1 rc=1 を検出。ST-32 の Replan trigger 候補として Q-3 を起票し停止（下記） |
 | 2026-12-09 01:17 | verify（L-0 / V-1） | Q-3 Human 決定 (a)。TA-122 は harness（逐次）でのみ ST-32 / 32a を判定し、standalone（ta-61 の並行再実行）では計測・出力のみ。閾値 0.2 秒は不変 |
+| 2026-12-09 04:08 | BLOCKED | Q-3 を (c) Replan に再決定。原因を計測し `replan-proposal.md` を作成（推奨 B: compaction / checkpoint）。`blocker`: ST-32 が逐次実行でも閾値超過 / `owner`: human（C-3 再承認）/ `unblock_condition`: Replan 後の C-3 APPROVED |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 
@@ -77,7 +78,11 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 
 ## Human 決定
 
-- **Q-3 = (a)**（2026-12-09 01:17 記録）: ユーザーの言葉 "(a) で進める"。
+- **Q-3 = (c) Replan に再決定**（2026-12-09 04:08 記録）: ユーザーの言葉 "(c) Replan で進める"。
+  - (a) を取り下げた理由: (a) の前提は「逐次実行なら閾値内」だったが、run 48036884534 で逐次実行でも commit p95 0.263 秒・同時 load p95 0.300 秒（run 48104271679 でも 0.292 / 0.296 秒）と閾値 0.2 秒を超えた。plan の Replan trigger に該当する
+  - 原因の内訳と候補（A shared read lock / B compaction / C WAL slice）、推奨（B）は `replan-proposal.md`。主因は全件再検証の CPU（commit で全 event の検証が 2 回）で、fsync は約 15%、ロック待ちは単独ではほぼゼロ
+  - `89caa6ea` の (a) 実装は revert せず残す（扱いは提案 §5）。plan.md / todo.md / test-cases.md は C-3 判断後まで編集しない
+- **Q-3 = (a)**（2026-12-09 01:17 記録、同日 (c) に再決定）: ユーザーの言葉 "(a) で進める"。
   - 実装: TA-122 は harness mode（`tests/run-tests.sh` の逐次 extras 実行）で `RUN_STORE_PERF_GATE=1`、standalone（ta-61 stage-1 / stage-2 の並行再実行を含む）で `RUN_STORE_PERF_GATE=0` を `test_run_store.py` に渡す。`0` のときは p95 を `[measure-only]` 付きで出力し assert しない。env 未設定の直接実行は判定する（安全側）。閾値 `PERF_P95_SECONDS = 0.2` と plan.md は不変。HO パスは触っていない
   - 変異注入（`PERF_P95_SECONDS` を一時的に 0.0001 秒へ。戻し済み）: harness mode を模した source 実行では ST-32 の 6 subTest が FAIL・`fail=1`（判定が残る）。ta-61 stage-1 と同じ env の standalone では 80 件 OK・rc=0（計測のみ）
   - 残課題: 2026-12-08 の run 48036884534 では逐次実行でも未達（commit p95 0.263 秒・同時 load 0.300 秒）。(a) は CI の判定を契約どおり逐次に寄せるだけで、未達そのものは解消しない。(c) Replan / (d) 閾値の確定し直しは今回行わず、未解決として残す
@@ -89,7 +94,7 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 - [x] Q-1 の決定
 - [x] todo RED/GREEN: strict loader 〜 concurrency（`run_store.py`）
 - [x] Q-3 の決定（(a)、2026-12-09）と実装
-- [ ] ST-32 / 32a の逐次実行での未達（余裕ゼロ〜超過）— 未解決。(c) Replan / (d) 閾値の確定し直しは Human 判断待ち（`blocker` CI 逐次実行で commit p95 0.263 秒・同時 load 0.300 秒 / `owner` human / `unblock_condition` (c) か (d) の決定）
+- [ ] ST-32 / 32a の逐次実行での未達 — **BLOCKED**（Q-3 = (c) Replan。`blocker` CI 逐次実行で commit p95 0.263〜0.292 秒・同時 load 0.296〜0.300 秒 / `owner` human（C-3 再承認）/ `unblock_condition` `replan-proposal.md` の案を反映した plan の C-3 APPROVED）
 - [ ] Q-2（delivery_runtime の移行）
 - [ ] handoff.md（残存脅威モデルの明記を含む。P4）
 
