@@ -187,7 +187,7 @@ NON-AUTHORITATIVE PREVIEW（非正式）
 
 ## レビューレーン計画
 
-- C-2 は新範囲で R4 から再開（Codex + 独立サブエージェント）。収束判定は新クラスの有無
+- C-2 は新範囲で R4 から再開（Codex + 独立サブエージェント）。収束判定は新クラスの有無。R4（新クラス C15〜C17）→ R5（新クラスなし）で収束（2026-12-08）
 - C-3: Human（standard だが範囲変更直後のため autonomous APPROVE は使わない）
 
 ## Human Approval Boundary

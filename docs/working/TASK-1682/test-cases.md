@@ -19,7 +19,7 @@
 | TC-01 | origin/main + 本 PR | `python3 -I -B scripts/ai-loop-v2-preview/try_delivery.py` | rc=0。`[repair-convergence]` のイベント 1〜11 が plan「期待出力」と番号・種別・順序まで一致、`=> outcome=MERGE_READY evidence_status=ready` | 自動（TA-123） |
 | TC-02 | 同上 | 同上 | `[no-progress-stop]` のイベント 1〜11 が一致（`progress_assessed` が終端 `decision_made` より前）、`=> outcome=HUMAN_ESCALATED evidence_status=terminal_unready`、`RESULT: OK (2/2 scenarios matched)` | 自動（TA-123） |
 | TC-03 | 同上 | 出力・preview-try.md・テンプレート | 出力の 1 行目と最終行、手順書冒頭、テンプレート説明に `NON-AUTHORITATIVE PREVIEW（非正式）`。出力順はバナー → イベント → RESULT → FEEDBACK → バナー | 自動（TA-123、テンプレートは grep） |
-| TC-04 | 実行前の `git status --porcelain --ignored --untracked-files=all` を記録 | TC-01 の実行、および runtime が結果を返した後に照合で落ちる TC-E03 | いずれの後も clone 全体の同コマンド出力が実行前と同一（`__pycache__`・state / events / lock 無し。R-047 / R-048） | 自動（TA-123） |
+| TC-04 | 実行前の `git status --porcelain --ignored --untracked-files=all` を記録 | TC-01 の実行、`--fixture` での正常終了（TC-E05）、および runtime が結果を返した後に照合で落ちる TC-E03（R-050） | いずれの後も clone 全体の同コマンド出力が実行前と同一（`__pycache__`・state / events / lock 無し。R-047 / R-048） | 自動（TA-123） |
 | TC-05 | 本 PR | preview-try.md の期待出力ブロックと FEEDBACK URL | TA-123 の照合文字列と同一 | 自動（TA-123） |
 | TC-06 | 本 PR | テンプレート yml | `labels` に feedback / ai-loop、タイトル既定値 `[ai-loop-v2-preview] `、Time to Learning（分）・手順外確認の回数と自由記述・repair 回数と停止理由の設問が必須。ファイル名が CLI と手順書の URL と一致。両ラベルが実在 | grep + 手動（gh）。送信・集計は H-3 |
 
