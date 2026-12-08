@@ -55,6 +55,7 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
     - (c) **Replan trigger として扱う**: 逐次実行でも p95 0.200 秒と余裕が無いことを未達とみなし、plan の Replan（共有 read lock / compaction / WAL slice）に進む。C-3 の再承認が要る
     - (d) **閾値を根拠付きで確定し直す**: plan は「閾値は fixture で確定」としており 200 ms は暫定。CI runner の実測分布から値を定め、Human 決定として記録（緩和と区別するため根拠と分布を残す）
   - **推奨**: (a)。理由: plan の測定対象（単独 runner）と ta-61 の並行再実行は前提が異なり、閾値を動かさずに CI の判定を契約どおりにできる。ただし逐次実行でも余裕ゼロなので、(c)/(d) の判断は別途要る
+  - **2026-12-08 追記（run 48036884534、head `78087b7f`、1841 passed / 2 failed）**: 今回は**逐次の extras 実行でも ST-32 が未達**（ログ 907〜922 行。境界 8,309,226 bytes で `commit` p95 = 0.263 秒〔20 サンプルすべて 0.236〜0.264 秒〕、`concurrent load` p95 = 0.300 秒。`load` 単独は 0.139 秒）。ta-61 TC-12 の rc=1 も再発（1885 行）。並行負荷だけでは説明できず、**plan の Replan trigger（CI runner で境界の commit / 同時 load が p95 200 ms 未達）に該当**する。上の推奨 (a) は撤回し、(c) Replan か (d) 閾値の確定し直しの判断を仰ぐ。閾値は変更していない
 
 ## 2026-12-04 独立レビューの是正
 
