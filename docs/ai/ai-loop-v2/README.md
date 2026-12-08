@@ -25,6 +25,8 @@ V2 の Issue / Plan / PR は次の順に参照する。
 5. [`production-feedback-loop.md`](./production-feedback-loop.md) — Production signal / Runtime Evidence / event-triggered Agent Work の接続ガイド。**non-canon かつ provider-neutral**
 6. Phase 1 以降で作る Architecture / Contract / State / Verification 文書
 
+非正式の試用手順（clone して同梱シナリオを実行し、意見を返す）: [`preview-try.md`](./preview-try.md)
+
 ## Phase 0 / 0.1 rule
 
 Phase 0 / 0.1 中は V2 実装を開始しない。North Star と移行境界、次いで語彙・identity・Trust Boundary を先に固定し、その後の設計・Issue 分割を North Star に照らしてレビューする。

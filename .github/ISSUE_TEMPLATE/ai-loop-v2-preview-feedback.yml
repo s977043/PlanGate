@@ -1,0 +1,66 @@
+name: ai-loop v2 preview feedback
+description: "NON-AUTHORITATIVE PREVIEW（非正式）: ai-loop v2 の試用（docs/ai/ai-loop-v2/preview-try.md）の感想を送る"
+title: "[ai-loop-v2-preview] "
+labels:
+  - feedback
+  - ai-loop
+body:
+  - type: markdown
+    attributes:
+      value: |
+        NON-AUTHORITATIVE PREVIEW（非正式）: 試用したのは ai-loop v2 の暫定 runtime を記録済み fixture で動かしたものです。Production runtime / Decision Engine ではありません。
+        手順: https://github.com/s977043/plangate/blob/main/docs/ai/ai-loop-v2/preview-try.md
+  - type: input
+    id: time_to_learning
+    attributes:
+      label: Time to Learning（分）
+      description: clone を始めてから、期待出力を得てイベント列の意味を説明できるまでの分数（自己申告、数値）
+      placeholder: "15"
+    validations:
+      required: true
+  - type: input
+    id: off_procedure_count
+    attributes:
+      label: 手順外で確認した回数
+      description: 手順書の外でコードを読む・質問する・やり直すなどが要った回数（数値）
+      placeholder: "0"
+    validations:
+      required: true
+  - type: textarea
+    id: off_procedure_detail
+    attributes:
+      label: 手順外で確認した箇所
+      description: どこで、何を確認する必要があったか。無ければ「なし」
+    validations:
+      required: true
+  - type: dropdown
+    id: repair_rounds
+    attributes:
+      label: "[repair-convergence] で repair は何回行われたか"
+      description: 出力から読み取った回数
+      options:
+        - "0"
+        - "1"
+        - "2"
+        - "3 以上"
+        - 読み取れなかった
+    validations:
+      required: true
+  - type: dropdown
+    id: stop_reason
+    attributes:
+      label: "[no-progress-stop] はなぜ止まったか"
+      description: 出力から読み取った停止理由
+      options:
+        - テストが通ったから（MERGE_READY）
+        - 修復しても進捗が無かったから（NO_PROGRESS）
+        - 予算（回数上限）を使い切ったから
+        - 検証器が使えなかったから
+        - 読み取れなかった
+    validations:
+      required: true
+  - type: textarea
+    id: comments
+    attributes:
+      label: その他の意見
+      description: イベントの粒度・停止理由の表し方・出力の読みやすさなど

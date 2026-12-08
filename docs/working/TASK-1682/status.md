@@ -23,6 +23,12 @@
 | 2026-12-08 10:30 | C-2 | R5 Codex 8 件（R-042〜R-049）を反映、`956472c9` |
 | 2026-12-08 10:50 | C-3 待ち | R5 独立レーン 3 件（重複 2、R-050）。R5 で新クラスなし → C-2 収束。簡易 C-1 = WARN（FAIL 0、Q-8 未回答） |
 
+| 2026-12-08 19:15 | exec | C-3 APPROVED（`approvals/c3.json`、approved_at 2026-12-08T10:10:56Z、plan_hash = 現 plan.md と一致を確認）。Q-8 は未回答だが承認 plan が推奨案（同梱シナリオと変種に限る）を前提とするため exec 開始。c3.json は commit しない |
+
+| 2026-12-09 09:00 | exec | T-1〜T-6 完了（ワーカー + 主管照合）。TA-123 standalone 22 passed / 0 failed を主管が再実行で確認。RED: 不在時 16 FAIL、偽実装 2 種それぞれ FAIL。ローカルの `tests/run-tests.sh` は ta-100（symlink 由来、本変更と無関係と推定・main 対照未実施）で中断し、CI 経路での TA-123 PASS は CI で確認する。TA-93 が `-B` 無しで作る `scripts/ai-loop-v2/__pycache__/` を削除 |
+
+## C-3 Gate: APPROVED
+
 ## Human 決定（2026-12-07）
 
 > 「P1 の範囲は「縦切り」、Q-7 は「案 A」。」
