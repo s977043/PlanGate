@@ -1,5 +1,10 @@
 # PlanGateBench Fixture Suite（正本）
 
+> **種別**: 規範（fixture 定義）
+> **効力**: あり（fixture は `examples/eval-fixtures/` に実在。実行は `bin/plangate eval` を手動で呼ぶ）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: ハーネス変更の効果を比べるときに baseline と target で揃える代表 fixture の一覧と、追加ルール。
+>
 > ハーネス変更（profile / prompt / workflow / context）の **regression
 > detection** のため、評価ケースを固定する代表 fixture suite の正本。
 > 関連: [#204](https://github.com/s977043/plangate/issues/204)（PBI-HI-011）/
@@ -57,17 +62,15 @@ behavior / 関連 eval aspect / 使い方（非実行）**。
 PlanGateBench は **シナリオ参照点**であり、eval は実 TASK に対して実行する:
 
 - 単発: `sh bin/plangate eval TASK-XXXX`（8 観点）
-- ハーネス比較（**#196 / PR #268 提供。マージ前は前方参照**）:
+- ハーネス比較（#196 / PR #268 で実装済み）:
   `sh bin/plangate eval --harness-compare --targets …`
   （[#196](https://github.com/s977043/plangate/issues/196) Harness Eval
   expansion）。**代表 TASK の選定基準**として本 suite の fixture
   パターンを用いる（同一パターンを baseline と target で揃え、比較対象の
-  揺れを排除）。**#196 未マージ環境では** 代表 TASK を個別
-  `sh bin/plangate eval <TASK-XXXX>` で評価し選定を揃える（CLI は #196
-  マージで `--harness-compare` に切替）。
-- fixture と実 TASK の対応は eval 実施時に明示する。#196 提供の
-  `eval-comparison.json`（例）では `target.task_ids` に残る
-  （トレーサビリティ。schema は #196/PR #268 が正本・本 PBI は非変更）。
+  揺れを排除）。
+- fixture と実 TASK の対応は eval 実施時に明示する。
+  `eval-comparison.json` では `target.task_ids` に残る
+  （トレーサビリティ。schema は [`schemas/eval-comparison.schema.json`](../../schemas/eval-comparison.schema.json) が正本・本 PBI は非変更）。
 - **完全自動実行はしない**（Non-goal）。fixture は「何を代表とするか」の
   契約であり、実行・採点は既存 eval-runner（決定論・LLM judge 非導入）。
 
@@ -78,9 +81,8 @@ PlanGateBench は **シナリオ参照点**であり、eval は実 TASK に対�
   TASK を選ぶことで、`--harness-compare` の delta が「ハーネス変更の効果」
   のみを反映する（評価ケース差による揺れを排除）。
 - `eval-comparison.schema.json`（#196/PR #268 が新設・正本）を**本 PBI は
-  変更しない**（fixture と運用方針のみ）。**依存/推奨マージ順: PR #268
-  (#196) → 本 PR**。#196 未マージでも本 suite（シナリオ固定）は単独で
-  有効（CLI 連携のみ #196 に従属）。
+  変更しない**（fixture と運用方針のみ）。本 suite（シナリオ固定）は CLI と
+  独立に有効（CLI 連携のみ #196 に従属）。
 
 ## 6. Fixture 追加ルール
 
@@ -106,8 +108,8 @@ PlanGateBench は **シナリオ参照点**であり、eval は実 TASK に対�
 
 ## 8. 関連
 
-- [`eval-runner.md`](./eval-runner.md) — eval CLI（§ハーネス変更比較は
-  #196/PR #268 で追加。マージ後に有効）
+- [`eval-runner.md`](./eval-runner.md) — eval CLI（「ハーネス変更比較」節は
+  #196/PR #268 で追加）
 - [`eval-comparison-template.md`](./eval-comparison-template.md) — 比較テンプレ
 - [`eval-baseline-procedure.md`](./eval-baseline-procedure.md) — baseline 確立
 - [`harness-improvement-roadmap.md`](./harness-improvement-roadmap.md) — EPIC #193

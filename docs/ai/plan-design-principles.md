@@ -1,6 +1,9 @@
 # Plan Design Principles
 
-Status: Draft for #1335
+> **種別**: 規範
+> **効力**: あり（v8.22.0 で正本化。#1335 / PR #1336。導入先では `ai-dev-plan` skill の「Plan Design Principles」節が配布用の実行サマリ）
+> **対象読者**: 両方
+> **要約**: Plan を Evidence に基づく最小十分・検証可能な設計の選択として書くための判断原則。plan フェーズの各ゲートとの位置関係は下の「plan フェーズのゲート全体図」を参照。
 
 ## Purpose
 
@@ -32,6 +35,43 @@ Execute / TDD
         ↓
 Independent Review Gate
 ```
+
+## plan フェーズのゲート全体図
+
+plan に関わる文書は 6 本に分かれ、それぞれ別の時点を受け持つ。次の図はそれらがどの順で効くかを 1 枚にまとめたもの（各文書の流れ図の要約であり、順序の正本は各文書と [`working-context.md`](../../.claude/rules/working-context.md) の「C-3ゲート」節）。破線は条件付きの経路、「仕様のみ」は機械判定が未実装のもの。
+
+```mermaid
+flowchart TD
+  A["A: PBI INPUT"] --> B1["B-1: 確認質問"]
+  B1 --> MV["事前メトリクス検証<br/>plan-metrics-verification.md"]
+  MV -.->|"実数/見積 ≥ 3 倍"| MVP["MVP 分割<br/>codex-mvp-split.md"]
+  MVP -.->|"Phase 1 に絞る"| B2
+  MV --> B2["B-2: trade-off 比較"]
+  B2 --> B3["B-3: plan / todo / test-cases 生成<br/>設計判断: 本書"]
+  B3 --> RG{"Plan Review Readiness Gate<br/>plan-review-readiness-gate.md"}
+  RG -->|"needs_revision"| B3
+  RG -->|"blocked"| HS["人間判断まで停止"]
+  RG -->|"pass"| C1["C-1 セルフレビュー"]
+  PQ["Plan Quality Check（advisory score）<br/>plan-quality-checks.md"] -.->|"助言のみ"| C1
+  C1 --> C2["C-2 外部レビュー（mode により任意）"]
+  C2 --> RN["R-NNN を 1 回確定反映"]
+  RN --> NZ["Plan Normalization<br/>plan-normalization-gate.md"]
+  NZ --> C1S["簡易 C-1 再実行"]
+  C1S --> C3["C-3 人間承認<br/>plan_hash 固定"]
+  C1 -.->|"C-2 を行わない場合"| C3
+  C3 --> EX["exec / L-0"]
+  EX --> QC["品質コマンド証跡（仕様のみ）<br/>quality-command-evidence.md"]
+  QC --> V1["V-1 受け入れ検査"]
+```
+
+| 文書 | 受け持つ時点 | 返すもの |
+|---|---|---|
+| [`plan-metrics-verification.md`](./plan-metrics-verification.md) | B-1 と B-2 の間 | 実数と見積もりの比率 → Mode・スコープ |
+| [`codex-mvp-split.md`](./codex-mvp-split.md) | 比率が大きいとき | MVP（Phase 1）の範囲 |
+| 本書 | B-3（plan 生成） | 設計判断の原則 |
+| [`plan-review-readiness-gate.md`](./plan-review-readiness-gate.md) | plan 生成直後・C-1 前 | `pass` / `needs_revision` / `blocked` |
+| [`plan-quality-checks.md`](./plan-quality-checks.md) | C-1 前後（任意） | advisory score。通過判定を代替しない |
+| [`plan-normalization-gate.md`](./plan-normalization-gate.md) | C-2 反映後・C-3 前 | 正規化後の `plan.md`（Canonical Plan） |
 
 ## Core Principles
 

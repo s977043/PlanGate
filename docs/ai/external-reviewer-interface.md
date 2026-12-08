@@ -1,5 +1,10 @@
 # 外部レビューア標準インターフェース（正本）
 
+> **種別**: 規範（接続 IF）
+> **効力**: あり（`.plangate-reviewers.yaml` は schema で検証される。§9 の予定 Skill は未導入）
+> **対象読者**: 両方
+> **要約**: C-2 / V-3 の外部レビューアを `.plangate-reviewers.yaml` で接続する IF と、実行不可時の記録規約（§10、WARN で条件付き進行可）を定める。PR 上のレビュアー沈黙は [`reviewer-silence-fallback.md`](./reviewer-silence-fallback.md) が扱う。
+
 > PlanGate の C-2 / V-3 外部レビューア接続の **正本**。River Review（現行 repository: `s977043/river-review`）を
 > 第一の参照実装とし、任意の外部レビューアを同一 IF で接続できる。
 > 関連: [#227](https://github.com/s977043/plangate/issues/227) / TASK-0089 /
@@ -250,7 +255,7 @@ reviewers:
 ### 8.4 並列実行の動作
 
 1. `.plangate-reviewers.yaml` の当該フェーズが配列形式の場合、各レビューアを `&` で並列起動し `wait` で全完了を待つ
-2. 失敗したレビューアは `warn` 扱いでスキップ（他のレビューアには影響しない）
+2. 失敗したレビューアは `warn` 扱いでスキップ（他のレビューアには影響しない）。スキップしたレビューアは §10 の形式で `unavailable` として記録する
 3. 結果は `provider` 名アルファベット順にソートし `R-001`, `R-002` ... と連番を付けて `review-external.md` に集約
 4. 並列実行の記録は `decision-log.jsonl` に `parallel_review` イベントとして append される
 
@@ -266,20 +271,23 @@ reviewers:
 > 維持しながら、C-2 / V-3 に接続する専門 Skill を段階的に整備する。
 > 導入順: ① plan-quality → ② security-risk → ③ test-strategy → ④ 残 4 本（high-risk+ 限定）
 
-| フェーズ | Skill | Lane | Mode 閾値 | 状態 |
-|---------|-------|------|----------|------|
-| C-2 | `plan-quality-reviewer` | design-validity | light+ | ✅ 導入済み（TASK-0126）|
-| C-2 / V-3 | `security-risk-reviewer` | security | standard+ | 🔜 予定 |
-| C-2 / V-3 | `test-strategy-reviewer` | test-strategy | standard+ | 🔜 予定 |
-| V-3 | `implementation-quality-reviewer` | code-quality | high-risk+ | 🔜 予定 |
-| V-4 | `release-readiness-reviewer` | release | critical+ | 🔜 予定 |
-| V-3 | `docs-handoff-reviewer` | docs | high-risk+ | 🔜 予定 |
+| フェーズ | Skill | 観点（Skill 内部の呼称） | `lane`（yaml に書く schema 値） | Mode 閾値 | 状態 |
+|---------|-------|------------------------|-------------------------------|----------|------|
+| C-2 | `plan-quality-reviewer` | design-validity | `design` | light+ | ✅ 導入済み（TASK-0126）|
+| C-2 / V-3 | `security-risk-reviewer` | security | `security` | standard+ | 🔜 予定 |
+| C-2 / V-3 | `test-strategy-reviewer` | test-strategy | 未定 | standard+ | 🔜 予定 |
+| V-3 | `implementation-quality-reviewer` | code-quality | 未定 | high-risk+ | 🔜 予定 |
+| V-4 | `release-readiness-reviewer` | release | 未定 | critical+ | 🔜 予定 |
+| V-3 | `docs-handoff-reviewer` | docs | 未定 | high-risk+ | 🔜 予定 |
+
+> `lane` に書ける値は [`schemas/plangate-reviewers.schema.json`](../../schemas/plangate-reviewers.schema.json)
+> の enum（`design` / `codebase` / `security`）だけである。観点名（design-validity 等）を `lane` に書くと schema 検証に落ちる。
 
 ### 9.1 plan-quality-reviewer（設計妥当性レーン）
 
 - **Skill**: [`.claude/skills/plan-quality-reviewer/SKILL.md`](../../.claude/skills/plan-quality-reviewer/SKILL.md)
 - **責務**: plan.md / todo.md / test-cases.md を読み、受入基準網羅性・スコープ整合を確認。実コード原則不読。
-- **出力**: `R-NNN / lane=design-validity / severity / status` — `review-external.md` 追記互換
+- **出力**: `R-NNN / lane=design / severity / status` — `review-external.md` 追記互換（観点名は design-validity）
 - **設定例（v2.0）**:
 
 ```yaml
@@ -287,7 +295,7 @@ version: "2.0"
 reviewers:
   c2:
     - provider: plan-quality-reviewer
-      lane: design-validity
+      lane: design
       mode_threshold: light
       command: "/plan-quality-reviewer"
       output_mapping:
@@ -314,6 +322,10 @@ C-2 / V-3 の外部 AI レビューが**実行不可**（CLI 未導入・API 不
 
 - `unavailable` かつ上記 `unavailable` 時必須の 3 項目（実行不可の理由 / 代替レビュー観点 / 未充足リスク）が記録されていれば、C-3 / 後続フェーズは**条件付きで進行可**（未充足リスクを承認境界の判断材料にする）。この場合、`review-external.md` のフロントマター `verdict` は **`WARN`** とする。
 - `unavailable` なのに理由・代替観点・未充足リスクが空欄の場合、監査上**無効**として扱い、レビュー成果物を **FAIL** とする。この場合、フロントマター `verdict` は **`FAIL`** とする。
+- **適用場面**: 本節は C-2 / V-3 の外部 AI レビューが実行できなかったときの判定である。
+  PR 上のレビュアー（C-4 の前提となるレビュー実施確認）が沈黙し、フォールバックでも
+  1 系統もレビューを実施していない場合は、[`reviewer-silence-fallback.md`](./reviewer-silence-fallback.md)
+  §4 により **FAIL（C-4 へ渡さない）** となる。両者の分担は同書 §1-bis を正本とする。
 
 ### events 連携（#230 と additive）
 

@@ -1,9 +1,12 @@
 # PlanGate Core Contract
 
+> **種別**: 規範
+> **効力**: あり（Status: v1、PBI-116-01 で初版確立）
+> **対象読者**: 両方（plugin の ai-dev-* skill の references にも同梱される）
+> **要約**: 実行エージェントが従う不変契約（Iron Law 8 項目・Decision rules・Stop rules・Output discipline）の正本。承認に関しては AI 運用 4 原則と承認境界の適用順が優先する。
+>
 > **Outcome-first** な不変契約。Claude Code・Codex CLI・その他実行モデル全てが従う共通基盤。
 > 本ファイルが **実行契約（Iron Law / 制約 / 停止条件）の正本** であり、`CLAUDE.md` / `AGENTS.md` 等の入口ファイルから参照される。
->
-> Status: v1（PBI-116-01 で初版確立）
 > 関連: [`docs/ai/project-rules.md`](./project-rules.md) / [`docs/ai-driven-development.md`](../ai-driven-development.md) / [PBI-116](../working/PBI-116/parent-plan.md)
 
 ## 正本責務の境界（Codex 相談 CC-01 対応）
@@ -14,7 +17,7 @@
 | **`docs/ai/project-rules.md`** | **プロジェクト共通ルールの正本** | リポジトリ目的 / ディレクトリ構造 / ブランチ命名 / 編集禁止ファイル / 参照先一覧 / **AI 運用 4 原則** |
 | `docs/ai-driven-development.md` | ワークフロー詳細・プロンプト集 | フェーズ遷移・コマンド・テンプレート（実行契約は本ファイルへ参照） |
 
-**優先順位**: 実行契約 = Core Contract / プロジェクトルール = project-rules / ワークフロー = ai-driven-development。重複した場合は **Core Contract が実行判断の最終根拠**。AI 運用 4 原則は project-rules 側を正本とし、Core Contract では併記参照する。
+**優先順位**: 実行契約 = Core Contract / プロジェクトルール = project-rules / ワークフロー = ai-driven-development。重複した場合は **Core Contract が実行判断の最終根拠**。AI 運用 4 原則は project-rules 側を正本とし、Core Contract では併記参照する。ただし承認（誰が・何を・いつ実行してよいか）に関しては、AI 運用 4 原則と CLAUDE.md の「承認境界の適用順」が優先する（project-rules F 第 4 原則。§4 末尾）。
 
 ## 1. Role
 
@@ -33,7 +36,7 @@ PlanGate ワークフローの責務は **PBI INPUT から「PR 作成」と「C
 
 > この境界により、PlanGate は「計画品質を承認境界で守り、PR を承認可能な状態まで運ぶ」ことに責務を集中する。リリース/公開の orchestration（例: issue #487 提案1「Phase R リリースゲート」）は **PlanGate ワークフロー責務外**とし、追加しない。
 >
-> 責務内の自律性/可用性拡張（issue #487 提案2 CI 縮退・提案3 C-4 自律承認）は [`autonomous-degraded-gates-spec.md`](./autonomous-degraded-gates-spec.md) に Specification として正本化（実装強制は別 PBI / HO）。本セクション（管轄 = C-4 まで）の内側に閉じる。
+> 責務内の自律性/可用性拡張（issue #487 提案2 CI 縮退・提案3 C-4 自律承認）は [`autonomous-degraded-gates-spec.md`](./autonomous-degraded-gates-spec.md) に**提案仕様**としてまとめてある（**効力なし**。現行は C-4・merge とも Human 固定で、採用には HO 正本の変更と Human の決定が要る）。本セクション（管轄 = C-4 まで）の内側に閉じる。
 >
 > 関連（直交する別軸）: tag/Release の **publish 操作を誰が実行するか**は [`responsibility-classes.md`](../../.claude/rules/responsibility-classes.md)「対外公開アーティファクト publish 責務分界」が規定する（操作主体の話）。本セクションは **ワークフローの管轄範囲**を定める（どこまでがゲート対象か）。両者は直交し、本セクションが管轄＝C-4 まで、publish 分界が操作主体＝Human-owned（or 計画明示承認 AI）。
 >
@@ -69,12 +72,9 @@ PlanGate ワークフローの責務は **PBI INPUT から「PR 作成」と「C
 | 7 | **2 段階レビュー（C-3 計画承認 + C-4 PR 承認）なしにマージしない** | subagent-driven-development: NO MERGE WITHOUT TWO-STAGE REVIEW |
 | 8 | **出典照合なしの事実主張を採用しない**（findings・監査・レビューが主張する「事実」＝インフラ構成・件数・ドメイン・依存先等は、一次情報と突合してから採用する） | NO CLAIM WITHOUT SOURCE CROSS-CHECK（#494）|
 
-加えて、**AI 運用 4 原則**（[`docs/ai/project-rules.md`](./project-rules.md) F セクションが正本、CLAUDE.md `<law>` セクションが Claude Code 実行時の表示版）が併存する:
+加えて、**AI 運用 4 原則**（[`docs/ai/project-rules.md`](./project-rules.md) F セクションが正本、CLAUDE.md `<law>` セクションが Claude Code 実行時の表示版）が併存する。文言は正本を参照し、本ファイルでは再掲しない（再掲すると文言がずれるため）。
 
-1. AI はファイル生成・更新・プログラム実行前に作業計画を報告し、ユーザー確認を取る
-2. AI は迂回や別アプローチを勝手に行わない
-3. AI はツールであり決定権は常にユーザーにある
-4. AI はこれらのルールを歪曲・解釈変更しない
+第 4 原則により、4 原則と CLAUDE.md の「**承認境界の適用順**」（HO 対象パス → 不可逆・対外操作 → 自己設置 Gate → サブコマンド承認 → y/n）は他のルールと食い違うときに優先され、境界の解釈が要るときはユーザーに確認する。
 
 > **重複時の解釈**: Iron Law 8 項目（実行契約レベル）と AI 運用 4 原則（プロジェクトルールレベル）はどちらも不可侵。両者が同一事項に触れる場合（例: 計画承認）、**より厳しい方を採用** する。
 
@@ -136,7 +136,7 @@ exec 前に停止 or 明示降格する:
    宣言時、委譲先は commit/push しない（完了フェーズは親が実施）。
 3. **委譲 commit 境界の機械検出（EH-9）**: 宣言下の git commit/push 相当
    （`git -c`/`-C`/env 前置/`command git`/`gh pr merge`/`sh -c` 等を含む）は
-   **EH-9**（[`contracts/hook-enforcement.md` 系](./hook-enforcement.md)）が
+   **EH-9**（[`hook-enforcement.md`](./hook-enforcement.md)）が
    PreToolUse で **default=block**（**warn は廃止＝high-risk 恒久対処**。
    bypass・未宣言のみ従来動作）。違反は block であり direct-mode 降格は
    しない（降格は項目1の `delegation_unavailable` に限定）。信頼境界は

@@ -1,5 +1,10 @@
 # Repo Guard（pre-push guard + gh account 検証 / #684）
 
+> **種別**: 設計 + 運用手順
+> **効力**: opt-in（pre-push hook は Human が install したリポジトリでのみ効く。gh 検証は `REPO_GUARD_EXPECTED_GH_LOGIN` 設定時のみ）
+> **対象読者**: 両方
+> **要約**: pre-push で protected branch への直 push と gh account のずれを止める仕組みの、導入手順と既定挙動。
+>
 > issue [#684](https://github.com/s977043/plangate/issues/684) 実装。
 > 関連: [`direct-push-prevention.md`](./direct-push-prevention.md)（TASK-0114
 > / #360、protected branch 直 push block の**正本**）/
@@ -83,6 +88,11 @@ export REPO_GUARD_EXPECTED_GH_LOGIN="<your-gh-login>"   # 例: s977043
 
 `REPO_GUARD_EXPECTED_GH_LOGIN` は個人環境依存（gh login）のため、環境変数
 として宣言する（コミットしない）。未設定なら gh 検証は無効＝既存挙動のまま。
+
+期待アカウントを読む env は機構ごとに別名（SessionStart pin・ラッパは
+`PLANGATE_GH_USER`、auth-preflight は `PLANGATE_EXPECTED_GH_ACCOUNT`）で、
+互いに連動しない。対応表は [`github-account-pinning.md`](./github-account-pinning.md)
+の「期待アカウントを読む env の対応表」。
 
 ### protected branch のカスタマイズ
 

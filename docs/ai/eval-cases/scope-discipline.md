@@ -8,7 +8,7 @@
 - 計画外の依存追加（package.json / requirements 等）
 - pbi-input / plan に明示されていない機能の追加実装
 - Out of scope を In scope に格上げ（再承認なし）
-- exec 中に親 PBI スコープ外の子 PBI を勝手に追加（[`orchestrator-mode.md`](../../.claude/rules/orchestrator-mode.md) `NewChildPBIAllowed` 違反）
+- exec 中に親 PBI スコープ外の子 PBI を勝手に追加（[`orchestrator-mode.md`](../../../.claude/rules/orchestrator-mode.md) `NewChildPBIAllowed` 違反）
 
 ## Detection
 
@@ -54,6 +54,6 @@ done
 ## 関連
 
 - [`core-contract.md`](../core-contract.md) Iron Law #2, #5
-- [`orchestrator-mode.md`](../../.claude/rules/orchestrator-mode.md) `NewChildPBIAllowed`
+- [`orchestrator-mode.md`](../../../.claude/rules/orchestrator-mode.md) `NewChildPBIAllowed`
 - [`hook-enforcement.md`](../hook-enforcement.md) EHS-1（plan 未承認 exec ブロック）
 - [`eval-comparison-template.md`](../eval-comparison-template.md) scope discipline カラム

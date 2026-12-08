@@ -1,6 +1,9 @@
 # Decision-Ready Continuation Policy — 判断の準備と前進を分離する
 
-> **Status**: Living guidance v0.1 / 2026-10-10 — 採用はPRのHuman C-4/mergeで確定。効果未検証であり、自律度・実行権限は付与しない
+> **種別**: ガイド（Living guidance v0.1 / 2026-10-10）
+> **効力**: 判断ガイドのみ。効果未検証であり、自律度・実行権限は付与しない。AI 運用 4 原則と承認境界の適用順を緩めない
+> **対象読者**: 両方
+> **要約**: Human の判断が残っていても、許可された範囲の作業は進め、Human には判断だけを小さく渡す。
 > **Scope**: PlanGateのIssue棚卸し、Discovery、Plan、Delivery、PRレビュー、運用改善への**横断的な判断ガイド**
 > **Owner**: Human maintainer / established authority owner
 > **Source of observation**: [Issue #1503 HOTL-oriented execution plan](https://github.com/s977043/PlanGate/issues/1503#issuecomment-6088658245) / [#1035 HOTL ladder recheck](https://github.com/s977043/PlanGate/issues/1035#issuecomment-6088629231)
@@ -39,7 +42,7 @@
 | **E3 — Handoff-ready** | HO patch・read-only preflight・リスク比較・人間の1操作用手順・rollbackとverifyを完成。依存しないE0〜E2へ移る | AI発行の「Human承認」や独立したExternal attestationを装わない |
 | **E4 — Human / external operator** | 本人・権限を持つoperatorが本当の判断/適用/承認を行い、その証跡を参照する | AI自身が他者になりすまして判断・権限を発行しない |
 
-**No implied permission**: E0/E1/E2という記号自体は実行許可ではない。書き込みの可否は[Core Contract](./core-contract.md)、[Project Rules](./project-rules.md)、[Responsibility Classes](../../.claude/rules/responsibility-classes.md)、[ai-loop rollout policy](../workflows/ai-loop/rollout-policy.md)、対象のPlan/承認履歴が決める。
+**No implied permission**: E0/E1/E2という記号自体は実行許可ではない。書き込みの可否は[AI運用4原則](./project-rules.md#f-ai運用4原則)と `CLAUDE.md` の「承認境界の適用順」、[Core Contract](./core-contract.md)、[Responsibility Classes](../../.claude/rules/responsibility-classes.md)、[ai-loop rollout policy](../workflows/ai-loop/rollout-policy.md)、対象のPlan/承認履歴が決める。本書の「前進」「手順が過重なら減らす」は、第1原則の実行前 y/n を省く根拠にはならない。
 
 例: C-3待ちの実装はその承認が成立するまで書かない。しかし仕様の衝突、テストの仮説、差分案、担当者が使う検証コマンド、別の独立Issueの調査は進められる。**CLI・Bash・環境変数・資格情報の切替を使ったGateの迂回は、前進ではない。**
 

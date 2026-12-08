@@ -1,5 +1,10 @@
 # improvement-seeds hygiene（統合フェーズ）正本仕様（#754）
 
+> **種別**: 設計
+> **効力**: 仕様のみ（起動手段は未実装）。digest を生成する skill / `bin/plangate` サブコマンドは無い。digest は本書の「処理」「出力」に沿って手作業で作る（手作業で作ったサンプル: [`docs/working/improvement-digest.md`](../working/improvement-digest.md) #001）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: append-only の `improvement-seeds.md` を変更せずに読み、重複統合・矛盾検出・陳腐化判定をした digest を別ファイルに作り、人間レビューで採用する仕様。
+>
 > 本書は `docs/working/improvement-seeds.md`（[`retro-phase.md`](./retro-phase.md) §2
 > 正本スキーマ）に対する **統合フェーズ（hygiene）** の正本仕様である。
 > 起源: issue #754（Anthropic Managed Agents（Memory Store / Dreams / Outcomes）
@@ -117,7 +122,9 @@ PR の C-4 レビューが兼ねる。AI は digest の生成・検証までを�
 ## 実行トリガー（v1）
 
 - **v1 = 手動起動のみ**。skill もしくは `bin/plangate` サブコマンド経由で
-  人間が明示的に起動する。
+  人間が明示的に起動する。**ただし該当する skill / サブコマンドは未実装**
+  であり、現状は本書の「処理」「出力」に沿って digest を手作業で生成する
+  （担当は「責務分類」節のとおり）。
 - **scheduled 実行は宣言のみ**（設計メモ）。LoopSpec の `trigger.type: scheduled` 互換のトリガー形式を将来的に採用できるよう、起動条件を
   `{type: manual}` として明示しておく。scheduled 実装（cron 等での自動起動）
   は本書のスコープ外であり、v2 候補として扱う。
