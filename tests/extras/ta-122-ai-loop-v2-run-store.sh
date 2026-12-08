@@ -29,16 +29,20 @@ if pg_extra_contract_is_standalone; then
     PLANGATE_ALLOW_MASS_DELETE 2>/dev/null || true
 fi
 
+# ST-32 / 32a (Q-3 a): judged in the sequential harness run only. A standalone run is
+# ta-61's parallel re-run, so the latency is measured and printed but not judged.
 if [ "$_pg_extra_mode" = harness ]; then
   _T122_ROOT="$(CDPATH= cd -- "$FIXTURES_DIR/../.." && pwd)"
+  _T122_PERF_GATE=1
 else
   _T122_ROOT="${_pg_extra_dir%/tests/extras}"
+  _T122_PERF_GATE=0
 fi
 
 printf 'TA-122: ai-loop V2 RunState store (model B)\n'
 
 _T122_RC=0
-_T122_OUT=$(python3 "$_T122_ROOT/scripts/ai-loop-v2/test_run_store.py" -v 2>&1) || _T122_RC=$?
+_T122_OUT=$(RUN_STORE_PERF_GATE=$_T122_PERF_GATE python3 "$_T122_ROOT/scripts/ai-loop-v2/test_run_store.py" -v 2>&1) || _T122_RC=$?
 if [ "$_T122_RC" -eq 0 ] &&
   printf '%s\n' "$_T122_OUT" | awk '
     /^Ran [0-9]+ tests? in / { count = $2; ran++ }

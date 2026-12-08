@@ -1193,16 +1193,22 @@ class PerformanceTests(StoreCase):
             readers = [workers.submit(timed_reader) for _ in range(2)]
             concurrent_loads = [value for reader in readers for value in reader.result(timeout=30)]
 
+        # Q-3 (a): the gate is judged only in a sequential run; ta-61 re-runs TA-122 in
+        # parallel with other children and sets RUN_STORE_PERF_GATE=0 through TA-122.
+        gate = os.environ.get("RUN_STORE_PERF_GATE", "1") != "0"
         for label, times in (
             ("commit", commits), ("load", loads), ("concurrent load", concurrent_loads)
         ):
             measured = p95(times)
             self.addClassCleanup(
-                print, f"ST-32 {label} p95={measured:.3f}s (n={len(times)}, bytes={len(data)})",
+                print,
+                f"ST-32 {label} p95={measured:.3f}s (n={len(times)}, bytes={len(data)})"
+                + ("" if gate else " [measure-only]"),
                 flush=True
             )
-            with self.subTest(operation=label):
-                self.assertLessEqual(measured, RS.PERF_P95_SECONDS, times)
+            if gate:
+                with self.subTest(operation=label):
+                    self.assertLessEqual(measured, RS.PERF_P95_SECONDS, times)
 
 
 class StaticBoundaryTests(unittest.TestCase):
