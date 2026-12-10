@@ -651,3 +651,33 @@ Ledger additions (append-only):
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-144〜R-153 | reflected | (Replan B C-2 R5 commit) | not converged: 1 new class (lanes split; counted new on the safe side), created by the R4 fix |
+
+## C-2 Replan B round 6 (2026-12-11 / reviewed head `52ba2479`)
+
+Focus (§7-quater): R5 fixes that do not work, holes created by them (strict ref grammar, bump enforcement, frozen golden + `/0` variant, fold-read inventory, restored-fixture samples), fail-closed breaking the normal path. Design (Codex): major 4 / minor 2 — **no new class**. Adversarial (Claude, plan reading, no scratch run): major 2 / minor 2 — **no new class**. Both lanes: the R5 fixes do not break the normal path; no remaining dependence on the derived identity.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-154 | design 1, adv 1 | major | the in-tree bump check passes when behaviour and expectations are regenerated together; constant == recorded ref not required | stale-validator-identity | repeat (R-146) | reflected: constant == recorded ref always; CI diff against merge-base on existing vectors is the guarantor; added vectors need no bump |
+| R-155 | design 2, adv 2 | major | `/0` is a legal declared value, so the ST-52k variant can equal the current ref and skip full validation; `/00` vs `/0` | recovery-oracle-weak / acceptance-checklist-coverage-gap | repeat (R-147) | reflected: `/0` reserved, never declared; ST-52k asserts inequality and the full path via a spy |
+| R-156 | design 5, adv 3 | minor | Python `$` matches before a trailing LF (28 bytes, over budget); non-ASCII digits; leading zeros | validator-ref-format-incompatibility | repeat (R-144) | reflected: `re.fullmatch`, no `\d`, no leading zeros; ST-52a negatives |
+| R-157 | design 3, adv 4 | major / minor | the inventory covers key presence, not operand types (`to_state = []` → `TypeError` in set membership); static scan can be circular | closed-outcome-masks-defects | repeat (R-148) | reflected: per-operation preconditions in the inventory; dynamic access recording with a mutation control; ST-52c (4) |
+| R-158 | design 5 | minor | ST-52a positive controls share the row whose expectation is `SnapshotInvalid` | acceptance-checklist-coverage-gap | repeat (R-152) | reflected: ST-52a+ row |
+| R-159 | design 4 | major | advancing samples may start from an empty stored tail | sample-drifts-off-worst-case | repeat (R-150) | reflected: largest realizable stored tail per axis |
+| R-160 | design 6 | minor | ST-52b / 52g mismatch fixtures could use an out-of-grammar ref and pass on `checkpoint` | validator-ref-format-incompatibility | repeat (R-144) | reflected: in-grammar ref, assert `per_event` |
+| R-161 | adv (note) | info | stricter bump enforcement + every bump re-encodes checkpoints | validator-identity-thrash | repeat (R-126) | reflected via R-154 (additions need no bump) |
+
+No ledger additions.
+
+### Convergence (Replan B)
+
+Round 6 produced **no new failure class** in either lane (R5: 1, counted new on a lane split; R4: 2; R3: 2; R2: 6; R1: 9). By §7-quater the convergence criterion is "no new class", not "no findings"; the R6 repeats were fixed as fix gaps (R-154〜R-161). Not a completeness claim.
+
+Residual threat model (Replan B, in addition to the plan's Trust limit and earlier residuals):
+- protects: accidental corruption of the prefix (`prefix_sha256` / `snapshot_ref`), stream and fold rules over the whole stream on every load, per-event rules on the tail and on any ref mismatch, closed outcomes with reason codes, crash consistency of the checkpoint with its snapshot
+- does not protect: deliberate tampering with recomputed hashes (Trust limit, R-031); a #1391 behaviour change that no golden vector exercises and is shipped without a bump, or two branches bumping to the same number (guarantor: #1391 review + CI diff check); mixed `VALIDATOR_REF` writers on one root (cost, R-126); fold reads outside the inventory (surface as `internal_exception`, still closed); rollback after merge (Human decision, R-142)
+- this is one layer: guarantors are the #1391 golden vectors and CI diff check, ST-32b on the CI runner (performance is unproven until then), and C-4 Human review
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-154〜R-161 | reflected | (Replan B C-2 R6 commit) | converged: no new class |

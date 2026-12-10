@@ -16,6 +16,7 @@
 | 2026-12-09 01:17 | verify（L-0 / V-1） | Q-3 Human 決定 (a)。TA-122 は harness（逐次）でのみ ST-32 / 32a を判定し、standalone（ta-61 の並行再実行）では計測・出力のみ。閾値 0.2 秒は不変 |
 | 2026-12-09 04:08 | BLOCKED | Q-3 を (c) Replan に再決定。原因を計測し `replan-proposal.md` を作成（推奨 B: compaction / checkpoint）。`blocker`: ST-32 が逐次実行でも閾値超過 / `owner`: human（C-3 再承認）/ `unblock_condition`: Replan 後の C-3 APPROVED |
 | 2026-12-10 11:28 | plan | Replan 案 B を Human が選択（2026-12-09、下記「Human 決定」）。試作で実測 → plan 反映 → C-2 → 簡易 C-1 へ |
+| 2026-12-11 01:54 | C-3 待ち | Replan B の C-2 R5（新クラス 1、レーン判定が割れ安全側で新扱い）→ 是正 → R6（両レーン新クラス 0）で収束。是正漏れ R-154〜R-161 を反映。簡易 C-1 は **PASS with WARN**。Human による `approvals/c3.json` の発行待ち（plan.md sha256 `d635144b…`）。exec は #1391 増分 API が main に入るまで BLOCKED のまま |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 

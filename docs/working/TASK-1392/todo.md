@@ -59,7 +59,7 @@
 - [x] pending marker (write before replace, resolve on every operation)
 - [x] fault injection
 - [x] concurrency test
-- [ ] Replan B: snapshot schema "4" + verified-prefix checkpoint (ST-52 / 52a〜52k, ST-30f; R-122), then ST-32b on the CI runner — rollback: before merge, revert the B commits; after merge, rollback is a Human decision naming the `runtime_root`s in use, otherwise a v4→v3 migration (R-129 / R-142 / R-151)
+- [ ] Replan B: snapshot schema "4" + verified-prefix checkpoint (ST-52 / 52a / 52a+ / 52b〜52k, ST-30f; R-122 / R-158), then ST-32b on the CI runner — rollback: before merge, revert the B commits; after merge, rollback is a Human decision naming the `runtime_root`s in use, otherwise a v4→v3 migration (R-129 / R-142 / R-151)
 - [ ] TA integration — TA-122 を追加済み（main の #1674 と番号が重複したため 120 から改名）。delivery_runtime の移行は Q-2（status.md）
 
 ## Review

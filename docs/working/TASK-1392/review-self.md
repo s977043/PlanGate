@@ -287,3 +287,18 @@ Verdict: **PASS with WARN** — ready for Human C-3 (c3.json issuance).
 | open items | WARN — ST-30c and the plan sentence keep the wording "#1391 payload validation" (owner kept as instructed; with the whole-event bound the check is #1391 event validation — wording left for C-3); plan_hash changed, so `approvals/c3.json` must be re-issued by a Human; exec still blocked by #1391 consumable / `limits.py` on main / #1329 preflight |
 
 Verdict: **PASS with WARN** — ready for Human C-3 re-approval (c3.json issuance).
+
+## C-1 simple re-run after Replan B C-2 convergence (2026-12-11)
+
+| item | result |
+|---|---|
+| Replan B decision reflected once (plan "Verified-prefix checkpoint", Replan trigger, strict-load guarantee narrowed, residuals, #1391 dependency) | PASS |
+| C-2 R1〜R6 findings R-109〜R-161 each have a disposition and a ledger / status row in `review-external.md` | PASS |
+| convergence by §7-quater: R6 no new class in either lane; residual threat model recorded in `review-external.md` "Convergence (Replan B)" and in plan residual bullets | PASS |
+| no stale derived-identity form: grep of `[0-9]{1,6}$` / `` `sha256:` + 64 `` / "from the #1391 API" — only historical "replacing / replaces" mentions remain (plan:315 / 326) | PASS |
+| AC / TC linkage: new rules map to ST-30f, ST-32b, ST-52a / 52a+ / 52b / 52c / 52g / 52k; todo RED/GREEN item lists them (R-158) | PASS |
+| Stop condition / Replan triggers with machine values (C1-LOOP-01 / 02): threshold p95 ≤ 200 ms unchanged; next trigger stated (plan "Size and cost bound") | PASS |
+| request §8 consistent (items 1〜7 in order; grammar, reserved `/0`, CI diff bump check) | PASS |
+| open items | WARN — performance unproven until ST-32b on the CI runner with final shape checks (R-149); exec blocked until the #1391 incremental API (incl. `VALIDATOR_REF` grammar and golden vectors) is on main (request posted by a Human); plan_hash changed, so `approvals/c3.json` must be issued by a Human |
+
+Verdict: **PASS with WARN** — ready for Human C-3 (c3.json issuance; plan.md sha256 `d635144b91d94298fca7ddfbafa0f7d1185f18592382021d936fdfaaabfaeaa6` at this commit).

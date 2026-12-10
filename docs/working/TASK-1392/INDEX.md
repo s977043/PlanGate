@@ -1,6 +1,6 @@
 # TASK-1392 INDEX
 
-> 最終更新: 2026-10-23
+> 最終更新: 2026-12-11
 > 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」に従い、
 > plan 完了時に生成し、**以降はフェーズ遷移のたびに更新する**
 > （C-3 承認 / plan 確定反映・再編集 / exec 完了 / V-1 判定確定 / WF-05 発行 / BLOCKED 化・解除）。
@@ -11,7 +11,9 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 ## 現在のフェーズ
 
-BLOCKED
+C-3 待ち
+
+> **2026-12-11 追記**: Replan B（Human 決定 2026-12-09）を plan / todo / test-cases に反映し、C-2 を R1〜R6（R-109〜R-161）実施。R6 で両レーンとも新クラス 0 となり収束（`review-external.md` "Convergence (Replan B)"）。簡易 C-1 は **PASS with WARN**（`review-self.md`）。次: Human が現行 plan.md（sha256 `d635144b…`）で `approvals/c3.json` を発行。exec は承認後も #1391 増分 API が main に入るまで進めない。詳細は `status.md`
 
 > **2026-12-09 追記**: ST-32 が CI の逐次実行でも閾値 0.2 秒を超え、Q-3 = (c) Replan（Human）。原因の内訳と候補・推奨（B: compaction / checkpoint）は `replan-proposal.md`。`blocker`: ST-32 未達 / `owner`: human（C-3 再承認）/ `unblock_condition`: Replan 後の C-3 APPROVED。詳細は `status.md`
 
