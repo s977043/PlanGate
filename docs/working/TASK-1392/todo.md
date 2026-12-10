@@ -27,34 +27,40 @@
 - [x] C-3 preparation revision (R-099〜R-104): #1422 owner freeze (B-3 / B-4 / B-5), `SnapshotInvalid` stricter than INCONCLUSIVE, #1393 I-11 / PF-5 reference, #1391 status re-check, Human decisions P1〜P4 (2026-10-21)
 - [ ] handoff: state the accepted residual threat model (Human decision P4, R-103)
 - [ ] before the first production adapter: Git common-dir resolver + primary / linked worktree same-lock-domain test (Human decision P2, R-103)
+- [x] Replan B (Human 2026-12-09): prototype measured under 200 ms (CI-converted), reflected once in plan / todo / test-cases
+- [ ] C-2 on Replan B (design lane + adversarial lane, ≥ 2 rounds, until no new failure class)
+- [ ] simple C-1 after the reflection
+- [ ] Human C-3 re-approval for Replan B — `approvals/c3.json` with the reflected plan's `plan_hash` (Human-issued)
 - [ ] Human C-3 — issue `approvals/c3.json` (P1〜P4 decided 2026-10-21, R-103; previously: [P1] no-WAL single snapshot, bounds, durability definition, 5 flushes per commit / [P2] CAS scope limited to one `runtime_root` / provisional constants to be fixed by fixtures / acceptance of the residual threat model))
 
 ## Preflight
 - [x] Human decisions R-017 (model B) / R-023 (#1402 run_state excluded) / R-029 (conflicts outside idempotency) / R-034 (Replan re-binding) / R-043 (ask #1391 for re-binding) / R-046 (no idempotency in the first slice) / R-049 (CAS on revision + position) — 2026-09-25
 - [ ] #1391 merged/consumable — **consumable means**: `validate_append` / `finalize_event` exist on main (0 today), `finalize_event` takes the binding as `bound_context` (not from the draft; R-047), TASK-1391 plan:81 reworded from "idempotency layer" to "#1392 CAS" (R-046), #1391 `validate_append` and projection treat a re-binding `plan_contract_bound` as a binding segment boundary (R-043; otherwise every Replanned Run's RunEvidence is invalid), binding keys live only at the RunEvent top level, and #1391 either defines `state_transitioned` / `state_conflict*` event types (#1402's draft has `state_conflict_recorded` and no `state_transitioned`) or exposes an extension point for #1392-owned types; and the `decision_made` payload keys and size bound are frozen (size bound and `TERMINAL_RESERVE` via #1393 PF-5, R-101 / R-103; PF-5 agreed 2026-10-22 — whole-event bound, constants in `scripts/ai-loop-v2/limits.py` which must exist on main, R-105; status 2026-10-22: #1391 OPEN, TASK-1391 C-3 not done, R-104)
+- [ ] #1391 incremental validation API on main (Replan B; request text in `replan-proposal.md` §8, posted by a Human) — blocks exec of B
 - [ ] exact base SHA
 - [ ] #1329 M-1/M-2/M-3 before/after scope
 - [ ] semantic invalidation YES
 
 ## RED/GREEN
-- [ ] strict loader
-- [ ] state validator
-- [ ] snapshot canonical hash
-- [ ] flock
-- [ ] create_run
-- [ ] commit
-- [ ] transaction envelope (kind only) + derived position / CAS on revision + position (model B, R-049)
-- [ ] binding supplied by API arguments (create binding / commit rebinding)
-- [ ] state fold check on strict load (incl. Replan re-binding, conflict consistency)
-- [ ] conflict evidence
-- [ ] conflict evidence bound
-- [ ] atomic replace/fsync (platform flush table, fail closed)
-- [ ] size bound / terminal reserve / performance fixture
-- [ ] halt marker (`halt_run`, `RunHalted`, `lstat` presence, check after lock, `DURABILITY_UNKNOWN` on flush failure)
-- [ ] pending marker (write before replace, resolve on every operation)
-- [ ] fault injection
-- [ ] concurrency test
-- [ ] TA integration
+- [x] strict loader
+- [x] state validator
+- [x] snapshot canonical hash
+- [x] flock
+- [x] create_run
+- [x] commit
+- [x] transaction envelope (kind only) + derived position / CAS on revision + position (model B, R-049)
+- [x] binding supplied by API arguments (create binding / commit rebinding)
+- [x] state fold check on strict load (incl. Replan re-binding, conflict consistency)
+- [x] conflict evidence
+- [x] conflict evidence bound
+- [x] atomic replace/fsync (platform flush table, fail closed)
+- [ ] size bound / terminal reserve / performance fixture — bound と reserve は済み。performance fixture（ST-32）は CI の実測待ち
+- [x] halt marker (`halt_run`, `RunHalted`, `lstat` presence, check after lock, `DURABILITY_UNKNOWN` on flush failure)
+- [x] pending marker (write before replace, resolve on every operation)
+- [x] fault injection
+- [x] concurrency test
+- [ ] Replan B: snapshot schema "4" + verified-prefix checkpoint (ST-52 / 52a / 52a+ / 52b〜52k, ST-30f; R-122 / R-158), then ST-32b on the CI runner — rollback: before merge, revert the B commits; after merge, rollback is a Human decision naming the `runtime_root`s in use, otherwise a v4→v3 migration (R-129 / R-142 / R-151)
+- [ ] TA integration — TA-122 を追加済み（main の #1674 と番号が重複したため 120 から改名）。delivery_runtime の移行は Q-2（status.md）
 
 ## Review
 - [ ] full CI
