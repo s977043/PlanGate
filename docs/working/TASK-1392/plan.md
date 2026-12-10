@@ -14,6 +14,10 @@ C-3 decisions P1〜P4 (Human, 2026-10-21, R-103): no WAL, single snapshot / CAS 
   one runtime_root, Git common-dir resolver before the first production adapter /
   MAX_* fixed by fixtures, TERMINAL_RESERVE fixed at the #1393 PF-5 agreement /
   residual threat model accepted and stated in the handoff
+Replan B (Human decision 2026-12-09, after ST-32 missed 200 ms on the CI runner):
+  verified-prefix checkpoint in the snapshot (schema "4"); event-level #1391 validation
+  on load only for the tail after the checkpoint; stream rules and fold still over all
+  events; needs a #1391 incremental validation API (Preflight). Threshold unchanged
 ```
 
 ## Storage layout
@@ -79,7 +83,8 @@ Consequences:
 
 ```json
 {
-  "schema_version": "3",
+  "checkpoint": {"tx_count": 0, "prefix_len": 0, "prefix_sha256": "...", "validator_ref": "..."},
+  "schema_version": "4",
   "run_id": "RUN-...",
   "transactions": [
     {
@@ -91,7 +96,7 @@ Consequences:
 }
 ```
 
-`snapshot_ref` = canonical hash of the file excluding `snapshot_ref`.
+`snapshot_ref` = canonical hash of the file excluding `snapshot_ref`. `checkpoint` is #1392 persistence metadata (Verified-prefix checkpoint below); it is not Run truth and adds no derived state.
 
 **Only two kinds of data are stored** (model B, R-017; envelope reduced by R-046):
 
@@ -294,6 +299,23 @@ Every commit rewrites the whole snapshot, so write volume and latency grow with 
 - temp space: the store needs free space for one extra snapshot; ENOSPC during temp write is a pre-replace failure (old snapshot stays authoritative)
 - performance fixture: commit latency at the bound on the CI runner; the threshold is fixed with the fixture (provisional p95 ≤ 200 ms). Missing the threshold is a **Replan trigger** (compaction or WAL slice), not a reason to relax the bound
 - the same fixture measures `load_run` at the bound, alone and with concurrent readers (every read takes the exclusive lock, so reads are serialised; R-068); a miss is also a Replan trigger (e.g. a shared read lock)
+- **Replan trigger fired (2026-12-08〜09)**: CI runs 48036884534 / 48104271679 measured commit p95 0.263 / 0.292 s and concurrent load p95 0.300 / 0.296 s at the bound in the sequential extras run. ~85 % of the time was CPU: the whole stream was validated twice per commit (#1391 `validate_stream` on load and again inside `validate_append`) plus a full canonical re-encode (`replan-proposal.md` §2). Human decision 2026-12-09: **Replan B** (Verified-prefix checkpoint). The threshold stays 200 ms
+- **next Replan trigger**: if ST-32 / 32a still miss 200 ms on the CI runner with B, the next candidate is B + shared read lock (A) for concurrent load; a commit miss goes back to the Human (no relaxation)
+- prototype evidence (local, Apple M4, Python 3.14, 20 samples, `evidence/replan-b/`): at 8,309,361 bytes, commit p95 0.070〜0.087 s, load p95 0.030〜0.048 s, concurrent load p95 0.051〜0.061 s for `CHECKPOINT_TAIL_MAX` 16 / 64 / 256 at the worst tail (K−1); the v3 baseline on the same machine was 0.224〜0.364 / 0.087〜0.203 / 0.164〜0.373 s. With the CI factor 1.7 (CI median / local median of v3 commit) the B worst is commit 0.149 s, concurrent load 0.103 s. This is an estimate; ST-32 on the CI runner is the judge
+
+### Verified-prefix checkpoint (Replan B, Human decision 2026-12-09)
+
+Every event is validated by #1391 at commit time, under the lock, before it is stored. The checkpoint records how much of the stored transactions have already passed that validation, so `load_run` does not re-run the per-event validation on them every time.
+
+- `checkpoint = {tx_count, prefix_len, prefix_sha256, validator_ref}`: the first `tx_count` envelopes are the verified prefix; `prefix_len` is the byte length of their canonical encoding inside the `transactions` array (between `[` and the separator after the `tx_count`-th envelope); `prefix_sha256` is the SHA-256 of those bytes; `validator_ref` is the #1391 validator identity (from the #1391 API) under which the prefix was validated. `tx_count = 0` means no verified prefix (`prefix_len = 0`)
+- **load** (strict, still all-or-nothing): parse the whole file (UTF-8, duplicate keys, NaN as before); the header (`checkpoint`, `run_id`, `schema_version`, `snapshot_ref`) must be canonical; `snapshot_ref` must equal the hash of the file bytes without it; `0 <= tx_count <= len(transactions)` and integer types; the byte at `prefix_len` must be the separator that ends envelope `tx_count`; `prefix_sha256` must match; the tail (envelopes `tx_count..`) must be canonically encoded (re-encoded and compared, only the tail); if `validator_ref` differs from the current #1391 validator, the checkpoint is ignored (`tx_count` treated as 0, full validation). Any failure → `SnapshotInvalid`
+- **what still runs over the whole stream on every load**: #1391 stream rules (contiguous `event_seq`, binding / segment drift, duplicate refs, event after terminal, failure / decision input references, `input_last_event_seq`, `contract_bound_seq`, input freshness, MERGE_READY conditions) through the #1391 incremental API, and the whole #1392 fold (envelope structure, allowlist, Decision-bound checks B-3 / B-4 / B-5, conflict consistency). So ST-33〜38 / 44a / 45 / 51 keep rejecting on load wherever the violating event sits
+- **what runs only on the tail**: #1391 per-event validation (`validate_event`: keys, payload schema, private keys, `event_ref` recomputation) and the canonical re-encode
+- **commit**: after the strict load, each new event gets #1391 per-event validation plus one incremental stream step (no full re-validation); the fold runs over all envelopes; if the tail after this commit has `>= CHECKPOINT_TAIL_MAX` envelopes (provisional 64, fixed by the performance fixture like the other `MAX_*`), the checkpoint advances to the whole new `transactions` (tail 0). The checkpoint is written in the same atomic snapshot replace, so crash semantics, the pending marker and the fault matrix are unchanged (old-or-new snapshot, each with its own consistent checkpoint)
+- capacity: the checkpoint bytes count toward `MAX_SNAPSHOT_BYTES` (the bound is checked on the whole file, as before)
+- no migration: a schema "3" snapshot is `SnapshotInvalid` (no production adapter has written one; the first production adapter is still gated by P2)
+- **strict load guarantee, narrowed (Human decision 2026-12-09)**: a prefix event is checked by #1391 per-event validation once, at its commit, under the validator recorded in `validator_ref`, and afterwards only by the stream rules and the fold. A prefix event whose payload / `event_ref` was changed after commit is detected only through `prefix_sha256` and `snapshot_ref`, i.e. accidental corruption is detected, deliberate tampering with recomputed hashes is not (already outside the guarantee by the Trust limit, R-031). If the fold or a stream rule meets a malformed prefix event, the result is `SnapshotInvalid` (stop class), never another exception
+- [Dependency, Preflight] #1391 provides the incremental validation API (request text in `replan-proposal.md` §8). #1392 does **not** copy #1391 stream logic ("#1391 contract reuse; no event logic copy" still holds); until the API is on main, exec of B is blocked
 
 ## Strict loading
 
@@ -304,7 +326,8 @@ Every commit rewrites the whole snapshot, so write volume and latency grow with 
 - symlink target/lock reject where platform supports no-follow checks
 - snapshot_ref mismatch reject
 - file `run_id` / event run binding mismatch reject
-- event stream (concatenation of envelopes' `events`) invalid by #1391 `validate_stream` => snapshot invalid
+- event stream (concatenation of envelopes' `events`) invalid by #1391 => snapshot invalid: stream rules over the whole stream, per-event validation over the tail after the verified-prefix checkpoint (Replan B, see "Verified-prefix checkpoint")
+- checkpoint inconsistent (types, range, separator, `prefix_sha256`, tail not canonical) => snapshot invalid
 - **envelope structure**: at least one envelope; the first is `kind=create` holding exactly the `plan_contract_bound` event; every envelope holds at least one event; a `conflict` envelope holds exactly one `state_conflict` event and nothing else, and a `state_conflict` appears only in a `conflict` envelope; a `state_transitioned` appears **only** as the last event of a `commit` envelope and at most once per envelope (R-039)
 - **conflict consistency** (R-030 / R-049): `actual_revision == folded revision`, `actual_position == folded position`, the recorded token is stale (`expected_revision <= actual_revision` and `expected_position <= actual_position`, at least one strictly lower)
 - **fold** (the only source of RunState): start from the create rule (`PLAN_VERIFYING`, revision 0, bindings from the first `plan_contract_bound`); every non-transition event and `state_conflict` must carry `revision == running`; `state_transitioned` must carry `running+1`, have `from_state == running state`, and be an edge of the First-slice transition allowlist (re-checked on every load, not only at commit time); bound context changes only as allowed by Replan re-binding (below), otherwise it must not change
@@ -379,6 +402,7 @@ No CLI in this slice.
 - symlink/path traversal
 - no merge/promotion symbols
 - #1391 contract reuse; no event logic copy
+- verified-prefix checkpoint: equivalence with full validation, checkpoint tamper, validator change, advance under crash (ST-52 series)
 
 
 ## Terminal transaction rule

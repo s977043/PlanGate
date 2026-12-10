@@ -1,7 +1,7 @@
 # TASK-1392 Replan 提案（Q-3 = (c)、2026-12-09）
 
-> 状態: **提案（C-3 再承認前）**。plan.md / todo.md / test-cases.md は編集していない。
-> 採否と plan への反映は Human の C-3 判断後に行う。
+> 状態: **B を Human が選択（2026-12-09）**。plan.md / todo.md / test-cases.md へ 1 回で反映済み（§7）。
+> C-3 再承認（c3.json 発行）は Human。
 
 ## 1. Replan trigger
 
@@ -116,3 +116,57 @@ revert せず残す。B を採っても、ta-61 の並行再実行で性能テ�
 3. #1391 への増分検証 API の依頼
 4. B 採用時の C-2（設計レーン + 敵対レーン）の実施範囲
 5. plan.md / todo.md / test-cases.md への反映（C-3 後、Human 承認のもとで 1 回確定反映）
+
+## 7. Human 決定と試作の実測（2026-12-10）
+
+決定: **B**（2026-12-09、ユーザーの言葉 "Bで再承認します"）。§6 の 2〜5 は推奨どおり。
+
+試作: `evidence/replan-b/proto_b.py.txt`（scratchpad で実行、`run_store` を import して load / commit だけ差し替え。repo のコードは不変）。ST-32 と同じ fixture、各 20 サンプル、Apple M4 / Python 3.14。checkpoint は最悪位置（tail = K−1）から開始。生ログ `evidence/replan-b/measurements.txt`。
+
+| 版（8,309,xxx bytes） | commit p95 | load p95 | 同時 load p95 | commit p95 ×1.7 | 同時 load p95 ×1.7 |
+|----|----|----|----|----|----|
+| v3（現行、同一機・同時刻） | 0.224〜0.364 s | 0.087〜0.203 s | 0.164〜0.373 s | 0.380〜0.619 s | 0.278〜0.634 s |
+| B K=16 | 0.073 s | 0.030 s | 0.054 s | 0.125 s | 0.092 s |
+| B K=64 | 0.070〜0.076 s | 0.034 s | 0.051〜0.052 s | 0.119〜0.129 s | 0.086〜0.089 s |
+| B K=256 | 0.087 s | 0.048 s | 0.061 s | 0.149 s | 0.103 s |
+
+- CI 換算（×1.7）の最悪は commit 0.149 s・同時 load 0.103 s で、**閾値 0.2 s を満たす**。換算は推定で、判定は CI runner の ST-32b
+- 参考: v3 の CI 実測（0.263〜0.292 s）はローカル v3 ×1.7 より小さく、係数 1.7 はこの比較では安全側
+- 試作は prefix に対しても stream 規則（seq・binding・ref・decision 入力）と fold を全件で走らせ、per-event 検証（`validate_event`）だけを tail に限った。plan の「Verified-prefix checkpoint」はこの形を採る（提案 §3 B の「prefix の意味検証を省く」より縮小幅が小さい）
+- 試作の stream 規則は `run_event.validate_stream` の本体を写したもの（計測専用）。本実装では #1391 の API を使い、写しは持たない（§8）
+
+## 8. #1391 への依頼文案（未投稿。投稿は Human の名指し承認後）
+
+> **#1391 への依頼: 増分検証 API（#1392 Replan B 用）**
+>
+> #1392 の strict load / commit は、上限サイズ（2,027 events / 8.3 MB）で CI の p95 が 0.26〜0.30 s となり、閾値 0.2 s を超えました。時間の大半は `validate_stream` の全件実行（load で 1 回、`validate_append` の中でもう 1 回）です。#1392 は snapshot に「検証済み prefix の checkpoint」を持たせ、per-event 検証を tail に限る設計（Replan B）に移ります。stream 規則のロジックを #1392 に写さないため、#1391 に次の API をお願いします。
+>
+> 必要な API（名前は #1391 に委ねます）:
+>
+> ```python
+> VALIDATOR_REF: str
+>     # per-event 検証と stream 規則の版を表す値。規則を変えたら必ず変わる
+>
+> class StreamState:  # 不透明。#1392 は中身を読まない
+>     event_count: int
+>
+> def resume_stream(events: list[dict], *, verified_prefix: int) -> tuple[list[dict], StreamState]:
+>     # events[verified_prefix:] に validate_event を適用し、全 events に stream 規則を適用する。
+>     # 0 <= verified_prefix <= len(events)。verified_prefix=0 なら validate_stream と同じ結果・同じ例外
+>     # prefix の event が想定外の形でも EventContractError だけを送出（KeyError / TypeError を漏らさない）
+>
+> def append_event(state: StreamState, candidate: dict) -> StreamState:
+>     # 現 validate_append の candidate 側の検査（_validate_append_only 相当）+ validate_event + stream 規則 1 件。
+>     # 入力の state は変更しない（拒否時に #1392 の状態が汚れないこと）
+> ```
+>
+> 理由: commit 1 回あたり O(全 event 数) の検証が 2 回走るのが主因で、これを tail と 1 件の増分にすると、試作でローカル commit p95 0.07〜0.09 s（v3: 0.22〜0.36 s）になりました。
+>
+> テスト観点:
+> 1. 等価性: 既存の `validate_stream` の全 fixture（受理・拒否とも）で、`resume_stream(events, verified_prefix=k)` が k = 0 / 中間 / len(events) のいずれでも `validate_stream` と同じ受理結果と同じ例外クラスを返す（per-event だけの違反は k を超えた位置にあるときに限り検出される、を明記したうえで）
+> 2. 増分の等価性: 任意の受理 stream について、`append_event` を 1 件ずつ畳んだ結果が `validate_append` の逐次適用と一致。拒否ケースも同じ例外クラス
+> 3. 非破壊: `append_event` が例外を送出したあと、同じ state に正しい candidate を足せる
+> 4. 例外の閉包: prefix に payload キー欠落・型違いの event を置いても `EventContractError` 以外を送出しない
+> 5. `VALIDATOR_REF` の変更検知: 規則を変える変更で値が変わることをテストで固定（例: 規則表の digest から導出）
+>
+> 範囲: `validate_stream` / `validate_append` の既存の挙動と署名は変えないでください（#1392 以外の呼び出し元のため）。

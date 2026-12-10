@@ -15,6 +15,7 @@
 | 2026-12-08 10:00 | verify（L-0 / V-1） | `abceb924` の CI（run 47752079107）で ta-61 TC-12 が TA-122 の stage-1 rc=1 を検出。ST-32 の Replan trigger 候補として Q-3 を起票し停止（下記） |
 | 2026-12-09 01:17 | verify（L-0 / V-1） | Q-3 Human 決定 (a)。TA-122 は harness（逐次）でのみ ST-32 / 32a を判定し、standalone（ta-61 の並行再実行）では計測・出力のみ。閾値 0.2 秒は不変 |
 | 2026-12-09 04:08 | BLOCKED | Q-3 を (c) Replan に再決定。原因を計測し `replan-proposal.md` を作成（推奨 B: compaction / checkpoint）。`blocker`: ST-32 が逐次実行でも閾値超過 / `owner`: human（C-3 再承認）/ `unblock_condition`: Replan 後の C-3 APPROVED |
+| 2026-12-10 11:28 | plan | Replan 案 B を Human が選択（2026-12-09、下記「Human 決定」）。試作で実測 → plan 反映 → C-2 → 簡易 C-1 へ |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 
@@ -78,6 +79,7 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 
 ## Human 決定
 
+- **Replan = B（compaction / checkpoint）**（2026-12-09 決定、2026-12-10 11:28 記録）: ユーザーの言葉 "Bで再承認します"。`replan-proposal.md` §6 の残りの論点は推奨どおり: strict load の保証範囲の縮小を受け入れる / #1391 に増分検証 API を依頼する（`run_event.py` は編集せず依頼文案のみ。投稿は Human）/ C-2 は設計妥当性レーン + 敵対レーンの 2 ラウンド以上 / `89caa6ea` は残す。c3.json は Human が確定後の plan_hash で発行する
 - **Q-3 = (c) Replan に再決定**（2026-12-09 04:08 記録）: ユーザーの言葉 "(c) Replan で進める"。
   - (a) を取り下げた理由: (a) の前提は「逐次実行なら閾値内」だったが、run 48036884534 で逐次実行でも commit p95 0.263 秒・同時 load p95 0.300 秒（run 48104271679 でも 0.292 / 0.296 秒）と閾値 0.2 秒を超えた。plan の Replan trigger に該当する
   - 原因の内訳と候補（A shared read lock / B compaction / C WAL slice）、推奨（B）は `replan-proposal.md`。主因は全件再検証の CPU（commit で全 event の検証が 2 回）で、fsync は約 15%、ロック待ちは単独ではほぼゼロ
