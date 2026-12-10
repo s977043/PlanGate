@@ -155,9 +155,12 @@ revert せず残す。B を採っても、ta-61 の並行再実行で性能テ�
 >     # 0 <= verified_prefix <= len(events)。verified_prefix=0 なら validate_stream と同じ結果・同じ例外
 >     # prefix の event が想定外の形でも EventContractError だけを送出（KeyError / TypeError を漏らさない）
 >
-> def append_event(state: StreamState, candidate: dict) -> StreamState:
+> def append_event(state: StreamState, candidate: dict) -> dict:
 >     # 現 validate_append の candidate 側の検査（_validate_append_only 相当）+ validate_event + stream 規則 1 件。
->     # 入力の state は変更しない（拒否時に #1392 の状態が汚れないこと）
+>     # state を更新し、検証済み event のコピーを返す。拒否されたら #1392 は呼び出しごと state を捨てる
+>     # （C-2 R3 で改訂 R-132 / R-137: コピー・fork は不要。履歴比例のコピーをしないこと）
+>
+> # EventContractError は失敗段階を機械可読に持つ（例: .stage in {"per_event", "stream_rule"}）。R-131
 > ```
 >
 > 理由: commit 1 回あたり O(全 event 数) の検証が 2 回走るのが主因で、これを tail と 1 件の増分にすると、試作でローカル commit p95 0.07〜0.09 s（v3: 0.22〜0.36 s）になりました。
@@ -165,16 +168,14 @@ revert せず残す。B を採っても、ta-61 の並行再実行で性能テ�
 > テスト観点:
 > 1. 等価性: 既存の `validate_stream` の全 fixture（受理・拒否とも）で、`resume_stream(events, verified_prefix=k)` が k = 0 / 中間 / len(events) のいずれでも `validate_stream` と同じ受理結果と同じ例外クラスを返す（per-event だけの違反は k を超えた位置にあるときに限り検出される、を明記したうえで）
 > 2. 増分の等価性: 任意の受理 stream について、`append_event` を 1 件ずつ畳んだ結果が `validate_append` の逐次適用と一致。拒否ケースも同じ例外クラス
-> 3. 非破壊: `append_event` が例外を送出したあと、同じ state に正しい candidate を足せる
-> 4. 例外の閉包: prefix に payload キー欠落・型違いの event を置いても `EventContractError` 以外を送出しない
-> 5. `VALIDATOR_REF` の変更検知: 規則を変える変更で値が変わることをテストで固定（例: 規則表の digest から導出）
+> 3. 拒否後の再試行: `append_event` が例外を送出したら、`resume_stream` からやり直した新しい state で正しい candidate を足せる
+> 4. 例外の閉包: prefix / tail に payload キー欠落・型違い・unhashable な `event_type` の event を置いても `EventContractError`（`.stage` 付き）以外を送出しない
+> 5. `VALIDATOR_REF`: import 時に 1 回、宣言したモジュールの**コードオブジェクト**（marshal）と `sys.version` 全体から算出（ソース文字列ではない。unchecked-hash の .pyc やソースなし配布でも実行コードを表す）。宣言一覧が `run_event` から推移的に import されるプロジェクトのモジュールと一致することをテストで固定。R-134
+> 6. 互換契約: 保存済み event の `canonical_bytes` / `digest` と受理形を変える変更は `VALIDATOR_REF` の変更ではなく snapshot schema の変更（移行付き、別 PBI）として扱う。R-128
 >
 > 補足（C-2 R1 反映、R-111 / R-114）:
-> - `VALIDATOR_REF` は規則表の digest ではなく、受理を決めるモジュール（`run_event.py`・`limits.py`）のバイト列と Python の major.minor から導出してください（関数本体の修正でも値が変わるように）
 > - 初期 state: `resume_stream` は空配列を受け付けず、#1392 の create は従来どおり `validate_append([], first_event)` を使います。`append_event` の初期 state は `resume_stream` の戻り値だけです
 > - envelope 数 → event 数の変換は #1392 が行います（`verified_prefix` は event 数）
-> - （C-2 R2 で改訂、R-121 / R-125）非破壊は transaction 単位にしてください: `StreamState.fork()`（O(参照数)、transaction 開始時に 1 回）と、fork を更新する `append_event(fork, candidate) -> dict`（検証済み event のコピーを返す）。event ごとに履歴比例のコピーをしないこと
-> - `VALIDATOR_REF` は import 時に 1 回、受理判定に関わるモジュール（#1391 が一覧を宣言しテストで固定）の**読み込まれたソース**（`__spec__` / loader 経由）から算出してください
 > - テスト観点 2 には rebind・prefix と tail をまたぐ参照 / decision 入力・terminal 以後・append 専用の件数 / サイズ上限を含めてください
 >
 > 範囲: `validate_stream` / `validate_append` の既存の挙動と署名は変えないでください（#1392 以外の呼び出し元のため）。

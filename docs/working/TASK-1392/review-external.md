@@ -568,3 +568,31 @@ Ledger additions (append-only):
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-119〜R-127 | reflected | (Replan B C-2 R2 commit) | not converged: 6 new classes (5 created by R1 fixes) |
+
+## C-2 Replan B round 3 (2026-12-10 / reviewed head `eb84b064`)
+
+Design (Codex): major 4 / minor 2 — **2 new classes**, 4 repeats. Adversarial (Claude, `advR3/p1.py`, `p2.py`): major 1 / minor 3 / info 2 — **no new class**, all repeats.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-128 | design 1 | major | a #1391 change of `canonical_bytes` / `digest` makes full validation after a ref change reject old snapshots (stop), not just cost time | validator-upgrade-read-incompatibility | new | reflected: stored representation is a #1391 compatibility contract; such changes are schema changes with migration; ST-52k; request §8 point 6 |
+| R-129 | design 2 | major | reverting B leaves v4 snapshots unreadable by v3 | rollback-format-incompatibility | new | reflected: rollback only while no non-test root holds v4 (true until the first production adapter); afterwards migration + Human decision |
+| R-130 | design 3 | major | `create_run` with a 300 KiB `plan_contract_bound` stays at `tx_count = 0` above the tail byte bound | tail-workload-undercoverage | repeat (R-120) | reflected: create applies the advance rule; ST-32b load after an oversized create |
+| R-131 | design 4, adv F1 | major | per-event stage missing from the mapped phases; unhashable `event_type` raises raw `TypeError`; stages not distinguishable from #1391 errors | closed-outcome-masks-defects | repeat (R-124) | reflected: per-event stage mapped; `.stage` requested from #1391; ST-52c tail shapes; ST-52i injection fixture separate |
+| R-132 | design 5 | minor | §8 code example and test point 3 still describe the non-mutating API | incremental-api-contract-gap | repeat (R-114) | reflected: §8 rewritten consistently |
+| R-133 | design 6 | minor | `tx_count` / `prefix_len` pointing at different envelope boundaries not a required fixture | acceptance-checklist-coverage-gap | repeat (R-122) | reflected: ST-52j |
+| R-134 | adv F2, F6 | minor / info | source hashing misses unchecked-hash `.pyc`, sourceless install, patch-level Python; module list completeness; reload | stale-validator-identity | repeat (R-125) | reflected: code objects + full `sys.version`; transitive-closure test; reload out of guarantee |
+| R-135 | adv F3 | minor | ST-52h passes by construction | recovery-oracle-weak | repeat | reflected: labelled regression guard; commit result included |
+| R-136 | adv F4 | minor | "one below the advance point" undefined with three axes | sample-drifts-off-worst-case | repeat (R-119) | reflected: per-axis worst tail |
+| R-137 | adv F5 | info | the fork protects nothing (state discarded per call) | fix-cost-outside-evidence | repeat (R-123) | reflected: no copy, no fork |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| validator-upgrade-read-incompatibility | old snapshot with non-ASCII `evidence_ref`, #1391 changes escaping | R3 | R-128 | R1 / R2 treated a ref change as a cost (R-111 / R-126); R3 asked whether full validation can *fail* on old data |
+| rollback-format-incompatibility | revert B after a v4 write on the same root | R3 | R-129 | R1 / R2 reviewed forward paths only; the rollback line in todo was not examined |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-128〜R-137 | reflected | (Replan B C-2 R3 commit) | design lane: 2 new classes (not converged); adversarial lane: none |
