@@ -173,7 +173,8 @@ revert せず残す。B を採っても、ta-61 の並行再実行で性能テ�
 > - `VALIDATOR_REF` は規則表の digest ではなく、受理を決めるモジュール（`run_event.py`・`limits.py`）のバイト列と Python の major.minor から導出してください（関数本体の修正でも値が変わるように）
 > - 初期 state: `resume_stream` は空配列を受け付けず、#1392 の create は従来どおり `validate_append([], first_event)` を使います。`append_event` の初期 state は `resume_stream` の戻り値だけです
 > - envelope 数 → event 数の変換は #1392 が行います（`verified_prefix` は event 数）
-> - `append_event` は検証済みの event のコピーも返してください（`-> tuple[dict, StreamState]`）。入力 state を変えないための O(参照数) のコピーは許容します
+> - （C-2 R2 で改訂、R-121 / R-125）非破壊は transaction 単位にしてください: `StreamState.fork()`（O(参照数)、transaction 開始時に 1 回）と、fork を更新する `append_event(fork, candidate) -> dict`（検証済み event のコピーを返す）。event ごとに履歴比例のコピーをしないこと
+> - `VALIDATOR_REF` は import 時に 1 回、受理判定に関わるモジュール（#1391 が一覧を宣言しテストで固定）の**読み込まれたソース**（`__spec__` / loader 経由）から算出してください
 > - テスト観点 2 には rebind・prefix と tail をまたぐ参照 / decision 入力・terminal 以後・append 専用の件数 / サイズ上限を含めてください
 >
 > 範囲: `validate_stream` / `validate_append` の既存の挙動と署名は変えないでください（#1392 以外の呼び出し元のため）。

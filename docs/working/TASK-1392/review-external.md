@@ -537,3 +537,34 @@ Crash safety / atomicity / pending marker: no break found by either lane.
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-109〜R-118 | reflected | (Replan B C-2 R1 commit) | not converged: 9 new classes |
+
+## C-2 Replan B round 2 (2026-12-10 / reviewed head `fc757ce7`)
+
+Focus (§7-quater): fixes that do not work, holes created by fixes, fail-closed breaking the normal path. Design (Codex): major 3 / minor 1, 2 new classes + 1 repeat. Adversarial (Claude, local measurement `advR2/copycost.py`): major 4 / minor 2, 3 new classes (outcome-misattribution merged into closed-outcome-masks-defects) + 2 repeats.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-119 | design 1 | major | a commit from tail K−1 always advances, so "non-advancing commit at K−1" cannot be measured | sample-drifts-off-worst-case | repeat (R-115) | reflected: non-advancing from one below the advance point; advancing from it; checkpoint asserted per sample |
+| R-120 | design 2 | major | envelope-count bound lets multi-event envelopes concentrate per-event work in the tail | tail-workload-undercoverage | new | reflected: advance also on tail events / bytes; ST-32b concentrated-tail fixture |
+| R-121 | design 3 | major | per-event non-mutating copies make an M-draft commit O(M·N) under the lock | per-event-state-copy-amplification | new | reflected: one fork per transaction; API request revised |
+| R-122 | design 4 | minor | todo RED/GREEN item omitted ST-30f / 52g / 52h | acceptance-checklist-coverage-gap | new | reflected: todo |
+| R-123 | adv F1 | major | R-118 copy adds ~37 ms local (~75 ms CI) per load / commit, outside the evidence; commit would exceed 200 ms | fix-cost-outside-evidence | new | reflected: no copy; fresh parse, no cache, so nothing is shared |
+| R-124 | adv F2, F6 | major / minor | mapping every `Exception` to `SnapshotInvalid` makes negative tests pass for #1392's own bugs; `MemoryError` / read errors misattributed | closed-outcome-masks-defects | new | reflected: reason codes, `internal_exception` only in ST-52c, `MemoryError` not mapped, narrow try scope |
+| R-125 | adv F3, F5 | major / minor | `VALIDATOR_REF` source unspecified (lazy read, sys.path shadowing, .pyc, extra modules); canonical encoder changes | stale-validator-identity | repeat (R-111) | reflected: computed once at import from loaded modules declared by #1391; prefix bytes reused only on matching ref |
+| R-126 | adv F4 | major / minor | mixed-version writers on one root thrash the checkpoint; every active Run's first call after upgrade pays v3 cost | validator-identity-thrash | new | reflected: stated residual (mixed versions outside the guarantee), handoff |
+| R-127 | adv (note) | info | tail comparison must be anchored at `prefix_len` | — | — | reflected: one sentence |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| tail-workload-undercoverage | 63 envelopes each holding many events at the byte bound | R2 | R-120 | R1 looked at sample drift within one fixture, not at legal redistributions of the tail |
+| per-event-state-copy-amplification | 50-draft commit over a 2,000-ref history | R2 | R-121 | the O(refs) copy allowance was introduced by the R1 fix (R-114) |
+| acceptance-checklist-coverage-gap | close the RED/GREEN item with ST-30f / 52g / 52h missing | R2 | R-122 | those STs were added by the R1 fixes |
+| fix-cost-outside-evidence | deepcopy of the 9.7 MB stream on each load | R2 | R-123 | the copy was added by the R1 fix (R-118) after the evidence was taken |
+| closed-outcome-masks-defects | inject `TypeError` into a B-4 check; negative fixtures still pass | R2 | R-124 | the blanket mapping was introduced by the R1 fix (R-113) |
+| validator-identity-thrash | two Python versions writing one root alternately | R2 | R-126 | re-issue on write was introduced by the R1 fix (R-111) |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-119〜R-127 | reflected | (Replan B C-2 R2 commit) | not converged: 6 new classes (5 created by R1 fixes) |
