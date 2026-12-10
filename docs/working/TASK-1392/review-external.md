@@ -622,3 +622,32 @@ Note (§7-quater): validator identity produced a new class in R1, R2, R3 and R4 
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-138〜R-143 | reflected | (Replan B C-2 R4 commit) | 2 new classes, both from the R3 fix; model replaced |
+
+## C-2 Replan B round 5 (2026-12-11 / reviewed head `710b5ebb`)
+
+Focus (§7-quater, rounds 2+): R4 fixes that do not work, holes created by the R4 model change (declared `VALIDATOR_REF` + golden vectors), fail-closed breaking the normal path. Design (Codex): major 6 / minor 3 — 1 new class claimed, 8 repeats. Adversarial (Claude, plan reading, no scratch run): major 1 / minor 3 / info 1 — no new class; it classed the same defect as a repeat of `reserve-underbudget`.
+
+Class decision: the two lanes disagree on R-144. Per the safe-side rule (judgement uncertain → treat as applying) it is counted as **new**: a strict loader rejecting the value its own writer stores on the normal path (same version, no upgrade) is a different failure from under-reserving bytes.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-144 | design 1, adv F1 | major | the load checks `validator_ref` as `sha256:` + 64 hex (R-109) while R-140 declares `"run-event-validator/1"`: every snapshot B writes is `SnapshotInvalid(checkpoint)` on its next load; plan still said "from the #1391 API" | validator-ref-format-incompatibility | **new** | reflected: grammar `^run-event-validator/[0-9]{1,6}$` declared by #1391 and checked exactly; ST-52a negatives + same-version positive control; request §8 item 5 |
+| R-145 | design 2, adv F1 | major | a declared value without a length bound breaks the fixed-width reserve | reserve-underbudget | repeat (R-109) | reflected: max 26 bytes budgeted; ST-30f with short → max-width ref re-issue |
+| R-146 | design 3, adv F3 | major / minor | golden vectors can be updated without a bump; same number bumped on two branches | stale-validator-identity | repeat (R-134) | reflected: vector file records its ref, test fails on changed expectations with unchanged ref; residual names same-number collisions |
+| R-147 | design 4, adv F2 | major / minor | ST-52k mismatch path never runs while the golden is "current"; regeneration loses coverage | acceptance-checklist-coverage-gap | repeat (R-143) | reflected: frozen golden + derived `run-event-validator/0` variant; both on every upgrade |
+| R-148 | design 5, adv F4 | minor | unhashable `event_type` in prefix not fixed; "always an input reason" backed by a finite shape list | closed-outcome-masks-defects | repeat (R-141) | reflected: claim bounded by a fold-read inventory checked against the code; ST-52c (3) |
+| R-149 | design 7 | major | R-141 shape checks run on the prefix every load, cost outside the evidence | fix-cost-outside-evidence | repeat (R-123) | reflected: ST-32b measured with final shape checks; stated in plan |
+| R-150 | design 6 | major | advancing samples start "at the advance point", which a legal writer never stores | sample-drifts-off-worst-case | repeat (R-138) | reflected: restored fixture below every axis that the new write first reaches |
+| R-151 | design 8 | minor | todo rollback line still the R3 wording | rollback-format-incompatibility | repeat (R-142) | reflected: todo |
+| R-152 | design 9 | minor | request items ordered 5 → 7 → 6 | acceptance-checklist-coverage-gap | repeat (R-122) | reflected: reordered |
+| R-153 | adv F5 | info | downgrade to an older constant → full validation, may stop | validator-upgrade-read-incompatibility | repeat (R-128) | no change: covered by R-126 / R-128 |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| validator-ref-format-incompatibility | create with `VALIDATOR_REF = "run-event-validator/1"`, reload with the same version | R5 | R-144 | the stored format and the derived value were the same until R4 changed the model; R4 reviewed the identity source, not the stored-format check |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-144〜R-153 | reflected | (Replan B C-2 R5 commit) | not converged: 1 new class (lanes split; counted new on the safe side), created by the R4 fix |
