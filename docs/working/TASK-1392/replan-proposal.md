@@ -170,7 +170,8 @@ revert せず残す。B を採っても、ta-61 の並行再実行で性能テ�
 > 2. 増分の等価性: 任意の受理 stream について、`append_event` を 1 件ずつ畳んだ結果が `validate_append` の逐次適用と一致。拒否ケースも同じ例外クラス
 > 3. 拒否後の再試行: `append_event` が例外を送出したら、`resume_stream` からやり直した新しい state で正しい candidate を足せる
 > 4. 例外の閉包: prefix / tail に payload キー欠落・型違い・unhashable な `event_type` の event を置いても `EventContractError`（`.stage` 付き）以外を送出しない
-> 5. `VALIDATOR_REF`: import 時に 1 回、宣言したモジュールの**コードオブジェクト**（marshal）と `sys.version` 全体から算出（ソース文字列ではない。unchecked-hash の .pyc やソースなし配布でも実行コードを表す）。宣言一覧が `run_event` から推移的に import されるプロジェクトのモジュールと一致することをテストで固定。R-134
+> 5. `VALIDATOR_REF`（C-2 R4 で改訂 R-140）: 自動導出ではなく **#1391 が宣言する定数**（例 `"run-event-validator/1"`）。検証の挙動を変えるたびに #1391 が上げる。**golden vector テスト**（受理・拒否の event 一式と期待結果・`canonical_bytes`・`digest`。非 ASCII と境界値を含む）で固定し、挙動が変わるとベクトルと定数を同時に更新しない限り失敗するようにしてください。定数なのでプロセス・配置パス・インタプリタによらず同じ値で、import 時の I/O も不要です
+> 7. 形の検査は明示的に: 検証が読む形（キー・型・hashable）を明示チェックして `EventContractError` にし、広い `except TypeError` で包まないでください（#1391 内部の不具合が入力違反に見えなくなるため）。R-141
 > 6. 互換契約: 保存済み event の `canonical_bytes` / `digest` と受理形を変える変更は `VALIDATOR_REF` の変更ではなく snapshot schema の変更（移行付き、別 PBI）として扱う。R-128
 >
 > 補足（C-2 R1 反映、R-111 / R-114）:

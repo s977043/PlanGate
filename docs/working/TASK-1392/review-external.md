@@ -596,3 +596,29 @@ Ledger additions (append-only):
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-128〜R-137 | reflected | (Replan B C-2 R3 commit) | design lane: 2 new classes (not converged); adversarial lane: none |
+
+## C-2 Replan B round 4 (2026-12-10 / reviewed head `b0569b2c`)
+
+Design (Codex): major 5 / minor 1 — 1 new class (conditional hypothesis), 5 repeats. Adversarial (Claude, `advR4/h.py`): major 2 / minor 2 — 1 new class (reproduced), 3 repeats.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-138 | design 3 | major | envelope and event axes (both 64) always fire together, so "one below each axis" cannot be built | sample-drifts-off-worst-case | repeat (R-136) | reflected: post-write definition, coinciding axes as one case |
+| R-139 | design 2 | major | two contradictory create rules; ST-32b passes without advancing | tail-workload-undercoverage | repeat (R-130) | reflected: one create rule; assert `tx_count = 1`, empty tail |
+| R-140 | adv F-1, design 1 | major | marshal of code objects depends on `co_filename` (install path) and refcount (`FLAG_REF`): identical code thrashes the checkpoint; re-reading `.pyc` at import can fail and take `halt_run` down | non-deterministic-identity-encoding; validator-identity-bootstrap-failure | **new ×2** | reflected by **changing the model**: `VALIDATOR_REF` is a constant declared by #1391 and enforced by golden vectors (no derivation, no I/O). Residual: an unexercised behaviour change shipped without a bump |
+| R-141 | design 4, adv F-3 | major / minor | fold has no `.stage`; broad `except TypeError` in #1391 turns injected defects into input violations; ST-52c vs ST-52i contradictory | closed-outcome-masks-defects | repeat (R-131) | reflected: explicit shape checks in #1391 and in the fold (`_FoldError`); ST-52i injects in both |
+| R-142 | design 5, adv F-4 | major / minor | rollback condition unobservable; dev callers can create non-test v4 roots before any adapter | rollback-format-incompatibility | repeat (R-129) | reflected: after merge, rollback is always a Human decision naming the roots |
+| R-143 | adv F-2, design 6 | major / minor | compatibility contract has no detector; ST-52k positive only | acceptance-checklist-coverage-gap | repeat (R-133) | reflected: committed golden v4 snapshot (non-ASCII) + #1391 golden vectors |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| non-deterministic-identity-encoding | same `m.py` in two directories → different marshal hashes; extra references → different hash in one process | R4 | R-140 (model change) | marshal was introduced by the R3 fix (R-134); R1〜R3 hashed source text |
+| validator-identity-bootstrap-failure | sourceless `limits.pyc` removed after load; `get_code()` at import raises | R4 | R-140 (model change) | the import-time code capture was introduced by the R3 fix |
+
+Note (§7-quater): validator identity produced a new class in R1, R2, R3 and R4 (stale identity, thrash, read incompatibility, non-determinism / bootstrap). This was taken as a sign the derived-identity model was wrong, and it was replaced by a declared constant + golden vectors instead of a fifth patch.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-138〜R-143 | reflected | (Replan B C-2 R4 commit) | 2 new classes, both from the R3 fix; model replaced |
