@@ -169,4 +169,11 @@ revert せず残す。B を採っても、ta-61 の並行再実行で性能テ�
 > 4. 例外の閉包: prefix に payload キー欠落・型違いの event を置いても `EventContractError` 以外を送出しない
 > 5. `VALIDATOR_REF` の変更検知: 規則を変える変更で値が変わることをテストで固定（例: 規則表の digest から導出）
 >
+> 補足（C-2 R1 反映、R-111 / R-114）:
+> - `VALIDATOR_REF` は規則表の digest ではなく、受理を決めるモジュール（`run_event.py`・`limits.py`）のバイト列と Python の major.minor から導出してください（関数本体の修正でも値が変わるように）
+> - 初期 state: `resume_stream` は空配列を受け付けず、#1392 の create は従来どおり `validate_append([], first_event)` を使います。`append_event` の初期 state は `resume_stream` の戻り値だけです
+> - envelope 数 → event 数の変換は #1392 が行います（`verified_prefix` は event 数）
+> - `append_event` は検証済みの event のコピーも返してください（`-> tuple[dict, StreamState]`）。入力 state を変えないための O(参照数) のコピーは許容します
+> - テスト観点 2 には rebind・prefix と tail をまたぐ参照 / decision 入力・terminal 以後・append 専用の件数 / サイズ上限を含めてください
+>
 > 範囲: `validate_stream` / `validate_append` の既存の挙動と署名は変えないでください（#1392 以外の呼び出し元のため）。

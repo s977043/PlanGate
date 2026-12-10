@@ -500,3 +500,40 @@ Unchanged on purpose: `MAX_EVENTS_PER_RUN` / `MAX_SNAPSHOT_BYTES`, ST-30c (rejec
 | R-106 | reflected | (PF-5 follow-up commit) | |
 | R-107 | reflected | (PF-5 follow-up commit) | |
 | R-108 | no change | — | |
+
+## C-2 Replan B round 1 (2026-12-10 / reviewed head `6c85de21`)
+
+Lanes: design — Codex (codex-rescue); adversarial — independent Claude agent (scratch reproductions under the session scratchpad, no repo writes). Design: major 6 / minor 2. Adversarial: critical 0 / major 4 / minor 5 / info 2. Merged by class below.
+
+| ID | lanes | severity | finding | class | disposition |
+|---|---|---|---|---|---|
+| R-109 | design 1, adv F8 | major | checkpoint bytes grow (digits, unbounded `validator_ref`) and can push a terminal Decision out of the reserve | reserve-underbudget | reflected: fixed-width checkpoint budgeted at its maximum; ST-30f |
+| R-110 | design 2, adv F4 | major | only commit described; create / conflict recording / commit step 7 undefined, conflict keeps O(N) | writer-path-coverage-gap | reflected: every writer uses `append_event` and the same advance rule; ST-32b / 52e cover conflict |
+| R-111 | design 3, adv F3 | major | rules-table digest misses code changes; stale checkpoint never refreshed (terminal Runs forever at v3 cost) | stale-validator-identity | reflected: `VALIDATOR_REF` from module bytes + Python version; re-issue on next write; terminal residual stated; ST-52b (2) |
+| R-112 | design 4, adv F1 | major | ST-52 "same outcome" impossible for per-event-only rules (ST-41) and `snapshot_ref` differs across files | equivalence-claim-overreach | reflected: ST-52 limited to stream / fold rules with logical comparison; ST-52g for per-event rules |
+| R-113 | adv F2, F6 | major | fold reads unvalidated prefix events; `AttributeError` / `UnicodeEncodeError` / non-dict checkpoint escape the closed set | fold-input-trust-shift | reflected: any `Exception` on load → `SnapshotInvalid`; ST-52a / 52c shapes |
+| R-114 | design 5, adv F9 | major | API lacks initial state, envelope↔event unit, returned event; ST-52f passes with first-event failure only | incremental-api-contract-gap | reflected: request §8 supplement; ST-52f with later-event failure, byte equality, no temp / pending |
+| R-115 | design 6, adv F7 | major / minor | prototype samples drift off the worst tail after the first advancing commit; ×1.7 is not an upper bound | sample-drifts-off-worst-case | reflected: evidence labelled observation / estimate; adversarial fixed-tail measurement (tail 255: load max 0.035 s, commit max 0.076 s) recorded; ST-32b measures each case separately |
+| R-116 | design 7, adv F5, F10 | minor | `tx_count = 0` accepts any `prefix_len`; empty / full framing and `snapshot_ref` byte relation ambiguous | non-unique-checkpoint-encoding | reflected: framing bullet; ST-52a negatives and positive controls |
+| R-117 | design 8 | minor | ST-52e oracle too weak (any old-or-new-or-halt); §3 B wording superseded | recovery-oracle-weak | reflected: per-point expectations from ST-18 / 19 with exact file comparison |
+| R-118 | adv F11 | info | prefix events returned as shared objects | — | reflected: load returns copies; ST-52h |
+
+Crash safety / atomicity / pending marker: no break found by either lane.
+
+### Failure-class ledger (Replan B, append-only)
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| reserve-underbudget | terminal commit at byte bound that advances the checkpoint | R1 | R-109 | first review of B |
+| writer-path-coverage-gap | stale CAS conflict at tail K−1 | R1 | R-110 | first review of B |
+| stale-validator-identity | validator bug fix in a function body, same rules table | R1 | R-111 | first review of B |
+| equivalence-claim-overreach | ST-41 event inside checkpointed prefix | R1 | R-112 | first review of B |
+| fold-input-trust-shift | lone surrogate / list payload in prefix | R1 | R-113 | first review of B |
+| incremental-api-contract-gap | create with empty stream; second event rejected | R1 | R-114 | first review of B |
+| sample-drifts-off-worst-case | K=64 run, commits after the first | R1 | R-115 | first review of B |
+| non-unique-checkpoint-encoding | `tx_count=0`, `prefix_len=-5` | R1 | R-116 | first review of B |
+| recovery-oracle-weak | unnecessary halt before replace passes ST-52e | R1 | R-117 | first review of B |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-109〜R-118 | reflected | (Replan B C-2 R1 commit) | not converged: 9 new classes |
