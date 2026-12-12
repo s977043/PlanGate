@@ -90,3 +90,9 @@ high-risk
 | T-10 TC-R3 ta-72 standalone | rc=0、9 PASS |
 | T-10 TC-R1 ta-61 standalone | 未実行（手元で長時間止まるため。Human 指示 2026-12-06） |
 | T-02 / T-11 全件・2 shard（AC-1 / AC-3） | 未実施（ローカルは ta-100 で中断、CI は分割前で timeout）。H-4 適用後の CI で確認 |
+
+## 追記 2026-12-11 20:39
+
+| 日時 | フェーズ | 内容 |
+|---|---|---|
+| 2026-12-11 20:39 | done | test.yml の分割（#1694、b76c6430）後の CI で AC-1 / AC-3 / AC-5 を照合し、V-1 は PASS（5/5）。根拠は handoff.md §1。`bin/plangate doctor --check-settings` PASS。TC-R1（ta-61 standalone）は未実施のまま既知課題に残す |
