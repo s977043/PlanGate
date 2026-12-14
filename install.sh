@@ -35,7 +35,6 @@ MANIFEST_NAME="plangate-manifest.json"
 
 _log()  { printf '\033[1;32m[plangate]\033[0m %s\n' "$1"; }
 _warn() { printf '\033[1;33m[plangate]\033[0m %s\n' "$1"; }
-_skip() { printf '\033[0;90m[plangate]\033[0m skip (exists): %s\n' "$1"; }
 _dry()  { printf '\033[1;36m[dry-run] \033[0m %s\n' "$1"; }
 
 # python3 が必要な操作（manifest 生成・読み込み・アンインストール）の前に呼ぶ
@@ -99,6 +98,14 @@ fi
 
 # Claude direct-install ownership is tracked per regular file. Legacy manifests
 # cannot prove ownership and are deliberately left untouched.
+#
+# Residual threat model. Protected: writes and deletions through symlinks below
+# the resolved target root, files this installer did not create (or that changed
+# since), and deletion on the basis of a legacy manifest. Not protected: where a
+# symlinked target points (the user chose it), a path replaced between the check
+# and the write or unlink (no TOCTOU defence against concurrent processes), and
+# running an older installer on a target that has a legacy manifest. This is one
+# layer; the user's backup and human review remain the safeguards.
 _claude_files() {
   _require_python3
   python3 - "$1" "${TARGET_DIR:-$(pwd)/.claude}" "$PLUGIN_DIR" "$PLUGIN_VERSION" "$DRY_RUN" "$FORCE" <<'PYEOF'
@@ -106,23 +113,37 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import shlex
 import shutil
 import stat
 import sys
 import tempfile
 from datetime import datetime, timezone
 
+sys.stdout.reconfigure(errors='backslashreplace')
 operation, target, source, version, dry, force = sys.argv[1:]
 dry, force = dry == '1', force == '1'
-root = Path(os.path.abspath(target))
 src = Path(source)
-manifest = root / 'plangate-owned-v2.json'
-legacy = root / 'plangate-manifest.json'
 allowed = {'agents', 'skills', 'commands', 'rules'}
+migration = 'See "Migrating from a v1 manifest" in docs/plangate-plugin-migration.md'
 
 def fail(message):
     print('[plangate] ERROR: ' + message, file=sys.stderr)
     sys.exit(1)
+
+# realpath follows a dangling symlink to a path that would then be created, so
+# resolve one component at a time and stop at links that do not resolve.
+current = '/'
+for part in os.path.join(os.getcwd(), target).split('/'):
+    if part in ('', '.'):
+        continue
+    current = os.path.join(current, part)
+    if os.path.islink(current) and not os.path.exists(current):
+        fail('unresolved symlink in target path: ' + current)
+    current = os.path.realpath(current)
+root = Path(os.path.realpath(target))
+manifest = root / 'plangate-owned-v2.json'
+legacy = root / 'plangate-manifest.json'
 
 def safe_rel(value):
     if not isinstance(value, str) or not value or '\\' in value:
@@ -194,10 +215,19 @@ def save(files):
 if not no_symlinks(root):
     fail('symlink in target path')
 records = read_records()
-if legacy.exists() or legacy.is_symlink():
-    print('[plangate] legacy manifest retained; do not use an older installer to uninstall')
+legacy_found = os.path.lexists(legacy)
+if legacy_found and os.path.lexists(manifest):
+    print('[plangate] legacy manifest retained; do not use an older installer to uninstall. ' + migration)
 
 if operation == 'install':
+    # The legacy manifest is never read: it cannot prove which files we own.
+    if legacy_found and not os.path.lexists(manifest):
+        if force:
+            fail('legacy manifest found (plangate-manifest.json) and no ownership manifest; '
+                 '--force cannot update files this installer does not own. Nothing was changed. ' + migration)
+        print('[plangate] WARNING: legacy manifest found (plangate-manifest.json) and no ownership manifest; '
+              'files already present stay protected and will not be updated or removed by this installer. ' + migration)
+    copied = updated = protected = 0
     # A missing file loses ownership as soon as its absence is observed.
     for rel in list(records):
         dest = root / rel
@@ -220,14 +250,17 @@ if operation == 'install':
                 dest = root / rel
                 if not no_symlinks(dest):
                     print('[plangate] protected symlink: ' + rel)
+                    protected += 1
                     continue
                 present = os.path.lexists(dest)
                 if present:
                     if not (force and rel in records and matches(dest, records[rel])):
                         print('[plangate] protected existing: ' + rel)
+                        protected += 1
                         continue
                     # Avoid overwriting anything changed by the user.
                     print(('[dry-run] WOULD UPDATE: ' if dry else '[plangate] update: ') + rel)
+                    updated += 1
                     if not dry:
                         fd, tmp = tempfile.mkstemp(prefix='.plangate-copy-', dir=dest.parent)
                         try:
@@ -245,6 +278,7 @@ if operation == 'install':
                                 os.unlink(tmp)
                     continue
                 print(('[dry-run] WOULD COPY: ' if dry else '[plangate] copy: ') + rel)
+                copied += 1
                 if not dry:
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     # Exclusive creation prevents claiming an existing file.
@@ -253,10 +287,25 @@ if operation == 'install':
                     shutil.copymode(origin, dest)
                     records[rel] = receipt(dest)
                     save(records)
+    print('[plangate] summary: copied=%d updated=%d protected=%d%s'
+          % (copied, updated, protected, ' (dry-run)' if dry else ''))
+    if not dry and copied + updated > 0 and os.environ.get('PLANGATE_SETUP_HINT', '1') != '0':
+        repo = src.parent.parent
+        installer = shlex.quote(str(repo / 'install.sh'))
+        print('\n━━━ PlanGate v%s インストール完了 ━━━' % version)
+        print('\nStep 1: Claude Code セッションで確認\n  /subagent-team-design')
+        print('\nStep 2: プラグインパスを settings.json に追加（任意）')
+        print('  .claude/settings.json の "plugins" に以下を追記:\n  ' + json.dumps(str(src), ensure_ascii=False))
+        print('\nアップデート:\n  git -C %s pull && sh %s --claude --force --target %s'
+              % (shlex.quote(str(repo)), installer, shlex.quote(str(root))))
+        print('\nアンインストール:\n  sh %s --uninstall --target %s' % (installer, shlex.quote(str(root))))
+        print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n')
 elif operation == 'uninstall':
     if not manifest.exists():
-        print('[plangate] no verified ownership manifest; all files retained')
-        sys.exit(0)
+        if legacy_found:
+            fail('no ownership manifest (plangate-owned-v2.json); nothing was removed. '
+                 'Legacy manifest found (plangate-manifest.json): ' + migration)
+        fail('no ownership manifest (plangate-owned-v2.json); nothing was removed')
     for rel, expected in sorted(records.items()):
         dest = root / rel
         if no_symlinks(dest) and not os.path.lexists(dest):
@@ -287,23 +336,6 @@ install_claude() {
 
 uninstall_claude() {
   _claude_files uninstall
-}
-
-# インストール後案内（caveats）
-_print_caveats() {
-  dest="$1"
-  [ "${PLANGATE_SETUP_HINT:-1}" = "0" ] && return 0
-  printf '\n\033[1;34m━━━ PlanGate v%s インストール完了 ━━━\033[0m\n' "$PLUGIN_VERSION"
-  printf '\n\033[1mStep 1\033[0m: Claude Code セッションで確認\n'
-  printf '  /subagent-team-design\n'
-  printf '\n\033[1mStep 2\033[0m: プラグインパスを settings.json に追加（任意）\n'
-  printf '  .claude/settings.json の "plugins" に以下を追記:\n'
-  printf '  "%s"\n' "$REPO_ROOT/plugin/plangate"
-  printf '\n\033[1mアップデート\033[0m:\n'
-  printf '  cd %s && git pull && sh install.sh --force\n' "$REPO_ROOT"
-  printf '\n\033[1mアンインストール\033[0m:\n'
-  printf '  sh %s/install.sh --uninstall\n' "$REPO_ROOT"
-  printf '\033[1;34m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\033[0m\n\n'
 }
 
 # ===== Codex インストール =====

@@ -1,0 +1,70 @@
+# TASK-1636 作業ステータス
+
+> 最終更新: 2026-12-14 00:20
+> 現在フェーズ: exec
+> モード: high-risk
+> 発行時点 SHA (issued_at_commit): 未発行（WF-05 で記入）
+
+## フェーズ履歴
+
+| 日時 (YYYY-MM-DD HH:mm) | フェーズ | 結果 / メモ |
+|------------------------|---------|------------|
+| 2026-12-04 10:00 | C-3 待ち | 計画一式を Human 決定 Q-1〜Q-6 に合わせて改訂（`2030b5e3`） |
+| 2026-12-11 16:11 | C-3 Gate | APPROVED（`bin/plangate approve`、`plan_hash` sha256:86d27930…） |
+| 2026-12-13 23:50 | exec | `plan_hash` 一致と `PLANGATE_HOOK_TASK=TASK-1636` を確認して開始（direct-implementer-mode） |
+| 2026-12-14 00:20 | exec | T-01〜T-13 完了。41 件 GREEN、変異 19 件すべて検出 |
+
+## C-3 Gate: APPROVED
+
+`docs/working/TASK-1636/approvals/c3.json`（`source: cli`、2026-12-11T07:11:05Z）。exec 開始時に `plan.md` の SHA-256 が `plan_hash` と一致することを確認した。
+
+## 全体構成（PR 一覧）
+
+| PR | ブランチ | 状態 |
+|----|---------|------|
+| #1639 | fix/task-1636-installer-ownership | OPEN（draft） |
+
+## 残タスク
+
+- [ ] T-14: 敵対レビュー R1
+- [ ] T-15: 敵対レビュー R2 と収束判定
+- [ ] T-16: macOS 実機 1 周（fixture）
+- [ ] T-17: 差分範囲の確認
+- [ ] T-18: 完了記録の更新
+
+## 計画からの変更点
+
+- **小**: 事前検査（`plan.md` Task 2 Step 1）は「正規化せずにたどる」ではなく、1 成分ずつ `realpath` で解決しながら dangling を検査する形にした。未正規化のままでは `missing/../dangling` のように、存在しない成分の後の `..` を経て dangling に届く経路を検査できないため（kernel は存在しない成分で ENOENT を返し、`islink` が偽になる）。TC-08 の 4 形はどちらでも止まる。
+- **小**: 移行手順 Step 3 の比較コマンドの前に `git cat-file -e` を足した。tag やファイルがないと `git show` は空を出すので、空のファイルを「一致」と誤判定する。TC-14 で空ファイルと存在しない tag の両方を固定した。
+- **小**: TC-E03 の撤去の期待は rc=0 ではなく rc=1 + E-3 とした。TC-E03 は Q-2 の決定前に書かれており、配布元を target にした導入では v2 が作られないので、Q-2 の決定どおり何も消さずに rc=1 になる。
+- **小**: TC-09 と TC-23 は RED 列では PASS だが、`e683fd4d` で FAIL した。TC-09 は新しい文言 `unresolved symlink in target path` を、TC-23 は `summary:` 行を検証に加えたため（変異 MU-2 / MU-14 の検出力は保たれている）。
+- **小**: W-B は v1 と v2 が共存するときだけ出す。v1 だけのときは W-A / E-1 / E-2 が代わりに出る（`plan.md` の状態と挙動の一覧どおり）。
+
+## 仮定と degrade
+
+- **ローカル全体実行の degrade（D-004）**: macOS ローカルの `sh tests/run-tests.sh` は ta-10 TC-7（doctor JSON への `/Users/` の混入）と ta-100（出力先の symlink 検査で harness が rc=2 で終了）で失敗し、最後まで走らない。どちらも installer と無関係で、`e683fd4d` との差分が `docs/working/TASK-1636/` だけの `2030b5e3` の PR CI は全緑。ベースラインは CI とし、本変更の全体確認も PR CI（Linux）で行う。証跡: `evidence/test-runs/t02-baseline-local-macos.log`。
+
+## V 系ステップ進捗
+
+| ステップ | 結果 |
+|---------|------|
+| L-0 | — |
+| V-1 | — |
+| V-2 | — |
+| V-3 | — |
+| V-4 | 対象外（high-risk） |
+
+## 検証結果（途中）
+
+| 検証 | 結果 | Evidence |
+| --- | --- | --- |
+| RED（`e683fd4d`） | 30 FAIL / 41。理由は TC ごとの想定どおり | `evidence/test-runs/t06-red-e683fd4d.log` |
+| GREEN（実パス TMPDIR / 既定 TMPDIR） | 41 OK / 41 OK | `evidence/test-runs/t12-green-*.log` |
+| wrapper `ta-1636` | 1 passed | — |
+| `sh -n` / `py_compile` | rc=0 / rc=0 | — |
+| TC-17 / TC-18 / TC-19 | `ok=False` 0 件、`installer_tests.py` 0 件、TOCTOU 両ファイル、旧記述 0 件 | — |
+| 変異 MU-1〜MU-19 | 全件 KILLED、未変異は GREEN | `evidence/verification/t13-mutation.log` |
+
+## 次の作業（Claude Code プロンプト）
+
+`/ai-dev-workflow TASK-1636 exec` を再開し、`todo.md` の T-14 から進める。敵対レビュー R1 は `review-principles.md` §7-quater に従い、差分だけを独立レビュアーに渡す。回避クラス台帳は `installer-ownership-review.md` に追記する。

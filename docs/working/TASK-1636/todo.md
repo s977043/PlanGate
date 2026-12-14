@@ -8,19 +8,19 @@
 
 ### 1. 準備
 
-- [ ] T-00: `plan.md` を配置し、下書きとの一致を確認して、フェーズを `C-3 待ち` に更新する
+- [x] T-00: `plan.md` を配置し、下書きとの一致を確認して、フェーズを `C-3 待ち` に更新する
   - Owner: agent
   - depends_on: H-00
   - files: `docs/working/TASK-1636/plan.md`, `docs/working/TASK-1636/INDEX.md`, `docs/working/TASK-1636/current-state.md`
   - rollback: 当該 commit を `git revert`
   - 🚩 チェックポイント: EH-3 が再び block したら停止
-- [ ] T-01: `decision-log.jsonl` を初期化し、`plan.md` の棄却案を `alternatives_rejected` として記録する。`status.md` を作る
+- [x] T-01: `decision-log.jsonl` を初期化し、`plan.md` の棄却案を `alternatives_rejected` として記録する。`status.md` を作る
   - Owner: agent
   - depends_on: H-01
   - files: `docs/working/TASK-1636/decision-log.jsonl`, `docs/working/TASK-1636/status.md`
   - rollback: `git checkout -- docs/working/TASK-1636/`
   - 🚩 チェックポイント: `plan_hash` 一致と `PLANGATE_HOOK_TASK=TASK-1636` を確認。不一致なら停止
-- [ ] T-02: `sh tests/run-tests.sh` のベースラインを記録する
+- [x] T-02: `sh tests/run-tests.sh` のベースラインを記録する
   - Owner: agent
   - depends_on: T-01
   - files: `docs/working/TASK-1636/evidence/test-runs/`
@@ -29,25 +29,25 @@
 
 ### 2. テスト（RED）
 
-- [ ] T-03: `setUp` の realpath 化、docstring 修正、`run_installer(rc=, expect=)` への置き換え。`test_legacy_manifest_never_authorizes_deletion` の撤去の期待を rc=1 + E-2 に変える（Q-2 の決定。`plan.md` Task 1 Step 2b）
+- [x] T-03: `setUp` の realpath 化、docstring 修正、`run_installer(rc=, expect=)` への置き換え。`test_legacy_manifest_never_authorizes_deletion` の撤去の期待を rc=1 + E-2 に変える（Q-2 の決定。`plan.md` Task 1 Step 2b）
   - Owner: agent
   - depends_on: T-02
   - files: `tests/test_installer_ownership.py`
   - rollback: `git checkout -- tests/test_installer_ownership.py`
   - 🚩 チェックポイント: なし
-- [ ] T-04: TC-01〜09、TC-E01、TC-E03 を追加する
+- [x] T-04: TC-01〜09、TC-E01、TC-E03 を追加する
   - Owner: agent
   - depends_on: T-03
   - files: `tests/test_installer_ownership.py`
   - rollback: `git checkout -- tests/test_installer_ownership.py`
   - 🚩 チェックポイント: なし
-- [ ] T-05: TC-10〜16、TC-22〜25、TC-E02、TC-E04 を追加し、legacy テストの if/else を除く
+- [x] T-05: TC-10〜16、TC-22〜25、TC-E02、TC-E04 を追加し、legacy テストの if/else を除く
   - Owner: agent
   - depends_on: T-04
   - files: `tests/test_installer_ownership.py`
   - rollback: `git checkout -- tests/test_installer_ownership.py`
   - 🚩 チェックポイント: なし
-- [ ] T-06: TC-20 を実行し、`e683fd4d` の installer に対する RED を保存する
+- [x] T-06: TC-20 を実行し、`e683fd4d` の installer に対する RED を保存する
   - Owner: agent
   - depends_on: T-05
   - files: `docs/working/TASK-1636/evidence/test-runs/`
@@ -56,30 +56,31 @@
 
 ### 3. 実装
 
-- [ ] T-07: target の事前検査と `realpath` 正規化
+- [x] T-07: target の事前検査と `realpath` 正規化
   - Owner: agent
   - depends_on: T-06
   - files: `install.sh`
   - rollback: 当該 commit を `git revert`
   - 🚩 チェックポイント: TC-01〜09、TC-E01、TC-E03 が GREEN
-- [ ] T-08: `--force` の v1 ガード（E-1）、`--force` なし導入の警告（W-A）、撤去の rc≠0（E-2 / E-3）、共存時の案内（W-B）
+- [x] T-08: `--force` の v1 ガード（E-1）、`--force` なし導入の警告（W-A）、撤去の rc≠0（E-2 / E-3）、共存時の案内（W-B）
   - Owner: agent
   - depends_on: T-07
   - files: `install.sh`
   - rollback: 当該 commit を `git revert`
-  - 🚩 チェックポイント: TC-10〜13、TC-25、TC-E02、TC-E04 が GREEN- [ ] T-09: 移行手順の節を追加する
+  - 🚩 チェックポイント: TC-10〜13、TC-25、TC-E02、TC-E04 が GREEN
+- [x] T-09: 移行手順の節を追加する
   - Owner: agent
   - depends_on: T-08
   - files: `docs/plangate-plugin-migration.md`
   - rollback: 当該 commit を `git revert`
   - 🚩 チェックポイント: TC-14、TC-22 が GREEN（TC-22 の件数表示は T-10 の後）
-- [ ] T-10: 件数の表示、Python からの案内、`_print_caveats` と `_skip` の削除（Q-5 で範囲に含めると決定、2026-12-04）
+- [x] T-10: 件数の表示、Python からの案内、`_print_caveats` と `_skip` の削除（Q-5 で範囲に含めると決定、2026-12-04）
   - Owner: agent
   - depends_on: T-08
   - files: `install.sh`
   - rollback: 当該 commit を `git revert`
   - 🚩 チェックポイント: TC-15、TC-23、TC-24 が GREEN
-- [ ] T-11: 残存脅威を `install.sh` と review 文書に書き、旧記述を置き換える
+- [x] T-11: 残存脅威を `install.sh` と review 文書に書き、旧記述を置き換える
   - Owner: agent
   - depends_on: T-07, T-08
   - files: `install.sh`, `docs/working/TASK-1636/installer-ownership-review.md`
@@ -88,13 +89,13 @@
 
 ### 4. 検証
 
-- [ ] T-12: TC-16〜19 と全テストを既定 TMPDIR と実パス TMPDIR の両方で実行する
+- [x] T-12: TC-16〜19 と全テストを既定 TMPDIR と実パス TMPDIR の両方で実行する
   - Owner: agent
   - depends_on: T-09, T-10, T-11
   - files: 読取: `tests/test_installer_ownership.py`
   - rollback: 不要（検証のみ）
   - 🚩 チェックポイント: なし
-- [ ] T-13: TC-21（MU-1〜19）をスクラッチパッドのコピーで実行し、結果を保存する
+- [x] T-13: TC-21（MU-1〜19）をスクラッチパッドのコピーで実行し、結果を保存する
   - Owner: agent
   - depends_on: T-12
   - files: `docs/working/TASK-1636/evidence/verification/`
@@ -136,13 +137,13 @@
 
 ## 👤 Human タスク
 
-- [ ] H-00: `PLANGATE_HOOK_TASK=TASK-1636` を付けて Claude Code を再起動する
+- [x] H-00: `PLANGATE_HOOK_TASK=TASK-1636` を付けて Claude Code を再起動する
   - Owner: human
   - depends_on: なし
   - files: なし
   - rollback: 不要
   - 🚩 チェックポイント: `plan.md` の配置と `.md` 以外の編集の前提
-- [ ] H-01: **C-3 ゲート**（`plan.md` Q-1〜Q-6 の判断を含む）。`bin/plangate approve TASK-1636` を TTY で実行する
+- [x] H-01: **C-3 ゲート**（`plan.md` Q-1〜Q-6 の判断を含む）。`bin/plangate approve TASK-1636` を TTY で実行する
   - [x] Q-1: いいえ。`--force` なしは従来どおり通し、`--force` ありは rc≠0 で書き込み前に停止（根拠: 2026-12-04 Human 回答）
   - [x] Q-2: v1 のみ・manifest なしの撤去は rc≠0。何も消さない点は維持し文言で明示（根拠: 2026-12-04 Human 回答）
   - [x] Q-3: RiverReview の計画レビューを C-2 として十分とみなす（根拠: 2026-12-04 Human 回答）
