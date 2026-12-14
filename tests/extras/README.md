@@ -672,3 +672,25 @@ extras は `pass` / `fail` / `register_cleanup` を共有しており、サブ�
 | `PG_EXTRA_WATCHDOG_ACTION` | `warn` | `kill` にすると閾値超過で run を打ち切る |
 
 回帰テスト: `tests/extras/ta-72-extras-progress.sh`。
+
+## extras の選択（#1684）
+
+CI の shard 分割用に、source する extras を basename で選べる。
+
+| env | 意味 |
+|---|---|
+| `PG_EXTRAS_INCLUDE` | 列挙した extras だけを source する（空白・タブ・改行区切りの basename） |
+| `PG_EXTRAS_EXCLUDE` | 列挙した extras を source しない。両方あるときは INCLUDE で絞った後に引く |
+
+- 未指定・空文字は従来どおり全件。照合は basename の完全一致のみ（glob・前方一致はしない）
+- 実在しない名前・空白だけの値・選択結果が 0 件はいずれも `[FAIL] extras selection: ...` として fail に数える
+- 指定したときは `[extras] selection: ... → N of M files` を出し、Step Summary にも selection 行と `selection failures: N` を書く
+- base テストの合否は stdout の `[base] pass=N fail=M` 行に出る（shard の合計から base を 1 回分引いて全件と照合するため）
+
+規約上の制約:
+
+- runner は値を読み取った直後に空代入し、子プロセスへ渡さない。**`unset` には足さない**（`unset` 集合は `ta-26` TC-33 / `ta-62` が各 extras の standalone unset と照合する。隔離・後始末の規約 7 / 8）
+- runner の `for extra in "$EXTRAS_DIR"/ta-*.sh` 行は変えない（`ta-61` TC-28 が固定文字列で検査する）。選択はループ内の `continue` で行う
+- runner を子として起動する extras（`ta-61` の nested / per-file 実行）は `PG_EXTRAS_INCLUDE= PG_EXTRAS_EXCLUDE=` を前置する
+
+回帰テスト: `tests/extras/ta-121-extras-selection.sh`。

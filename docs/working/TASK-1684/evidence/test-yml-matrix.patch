@@ -1,0 +1,32 @@
+diff --git a/.github/workflows/test.yml b/.github/workflows/test.yml
+--- a/.github/workflows/test.yml
++++ b/.github/workflows/test.yml
+@@ -15,9 +15,19 @@ concurrency:
+
+ jobs:
+   plangate-cli:
+-    name: plangate CLI tests
++    name: plangate CLI tests (${{ matrix.shard.name }})
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
++    strategy:
++      fail-fast: false
++      matrix:
++        shard:
++          - name: main
++            extras_exclude: ta-61-extra-contract.sh
++            extras_include: ""
++          - name: ta-61
++            extras_exclude: ""
++            extras_include: ta-61-extra-contract.sh
+     steps:
+       - name: Checkout
+         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+@@ -25,4 +35,7 @@ jobs:
+           persist-credentials: false
+
+       - name: Run CLI tests
++        env:
++          PG_EXTRAS_INCLUDE: ${{ matrix.shard.extras_include }}
++          PG_EXTRAS_EXCLUDE: ${{ matrix.shard.extras_exclude }}
+         run: sh tests/run-tests.sh
