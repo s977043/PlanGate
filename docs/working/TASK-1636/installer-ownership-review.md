@@ -29,3 +29,22 @@ target は `realpath` で解決してから扱う（2026-12 の是正。PR #1639
 | 5 完了 | 最終差分・CI・必須レビューと Human C-4 は未確認。Draft とし、マージしない。 |
 
 独立レビューの指摘: stale receipt、同内容の別 inode、Python 3.8/3.9 の `Path.stat` 互換性、旧版アンインストール、target のリンク祖先、並行変更。前3件は修正と fixture を実施し、後3件は上記制約として記録。実機導入、全OS・全ファイルシステム、並行変更は未検証。
+
+## 敵対レビューの回避クラス台帳（追記専用、`review-principles.md` §7-quater）
+
+| クラス | 代表例（最小再現） | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
+| --- | --- | --- | --- | --- |
+| `..` の物理解決と shell の論理解決の食い違い | `ln -s real/a la` のあと `--target la/../x` → `real/x` に導入 | R1（`6ef6de63`） | 是正なし。Q 決定の `realpath` 正規化どおりで、導入先は外ではなく解決先として案内に表示される。V2 候補 | 初回の敵対レビュー（PR #1639）は symlink 祖先の有無を見ており、`..` と symlink の組み合わせの解決順を対象にしていなかった |
+| OSError が整形されず traceback で終わる | target を `chmod 500` で導入 → rc=1、`PermissionError` の traceback、`summary:` なし | R1 | 是正なし。rc=1 で書き込みはなく、成功に見せかけない。整形は V2 候補 | 初回は rc と書き込みの有無を判定軸にしており、失敗時の表示形式を観点に持っていなかった |
+| 撤去の結果件数が出ない | 導入後に `agents/` を symlink にして撤去 → 全件 retained で rc=0、件数表示なし | R1 | 是正なし（info）。外は消えず失敗の隠蔽ではない。V2 候補 | 件数表示（T-10）の対象を導入に限っていた |
+
+| dry-run が失敗する本実行を成功と報告する | `: > reg; sh install.sh --claude --dry-run --target reg` → `WOULD COPY` と rc=0。本実行は `NotADirectoryError` で rc=1（FIFO・ソケット・`/dev/null`・ファイルを指す symlink・祖先が非ディレクトリでも同じ） | R2（`6ef6de63`） | 未定（Human 判断待ち） | R1 は本実行の rc と書き込みだけを見ており、dry-run と本実行の判定の一致を観点に持っていなかった。事前検査は dangling だけを止め、非ディレクトリを対象にしていない |
+| ASCII stdout で印字コマンドが壊れる | `mkdir "nb é"; env PYTHONIOENCODING=ascii sh install.sh --claude --target "nb é"` → `'.../nb \xe9'` を印字。貼り付けると存在しない場所を指す（撤去は rc=1 で安全側） | R2 | 未定（Human 判断待ち） | `backslashreplace`（H-10 の是正）が新たに作った穴。R1 は別 cwd と空白・`'` の引用だけを試し、非 ASCII と出力エンコーディングの組み合わせを見ていなかった |
+
+R2 の収束判定: 所有検査（dangling の停止・realpath 正規化・v1 ガード・撤去）を回避する新クラスはなし。ただし R1 と R2 の両方で表示・出力層の新クラスが出たため、`todo.md` T-15 の停止条件（2 ラウンド連続で新クラス）に該当し停止した。Human が 2026-12-15 に「台帳に記録して収束扱い」と判断し、R2-01 / R2-02 はコードを直さず V2 候補とした（上表の「未定」はこの判断で確定）。
+
+打ち切りにあたり完全性は主張しない。本検査は多層防御の 1 層で、守る範囲は冒頭の残存脅威モデルのとおり。保証の主体は C-4 Human レビューと利用者のバックアップである。
+
+R1 の範囲外（本差分にないコード）: `--version` が v1 manifest だけの環境で `Installed: v<version>` と表示する。v1 を所有の根拠にしない方針と食い違うため、別 Issue 候補として扱う。
+
+R1 で塞がっていた経路: dangling symlink の target、manifest の symlink、配布ファイルと `agents/` の symlink 置換後の撤去、FIFO と `--force`、編集・hard link されたファイル、v1 + `--force`（auto モード含む）、manifest なしの撤去、`--dry-run --uninstall`、別 cwd からの印字コマンド。

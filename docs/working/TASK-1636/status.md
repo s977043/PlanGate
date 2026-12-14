@@ -13,6 +13,8 @@
 | 2026-12-11 16:11 | C-3 Gate | APPROVED（`bin/plangate approve`、`plan_hash` sha256:86d27930…） |
 | 2026-12-13 23:50 | exec | `plan_hash` 一致と `PLANGATE_HOOK_TASK=TASK-1636` を確認して開始（direct-implementer-mode） |
 | 2026-12-14 00:20 | exec | T-01〜T-13 完了。41 件 GREEN、変異 19 件すべて検出 |
+| 2026-12-15 05:40 | exec | T-01〜T-13 を `6ef6de63` に commit。R1（critical/major 0）、T-16 PASS |
+| 2026-12-15 06:10 | exec | R2（critical/major 0、minor の新クラス 2 件）で T-15 停止条件に該当。Human 判断で収束扱い。T-14〜T-18 完了 |
 
 ## C-3 Gate: APPROVED
 
@@ -26,11 +28,12 @@
 
 ## 残タスク
 
-- [ ] T-14: 敵対レビュー R1
-- [ ] T-15: 敵対レビュー R2 と収束判定
-- [ ] T-16: macOS 実機 1 周（fixture）
-- [ ] T-17: 差分範囲の確認
-- [ ] T-18: 完了記録の更新
+- [x] T-14: 敵対レビュー R1（minor 3 / info 1。台帳に記録、是正なし）
+- [x] T-15: 敵対レビュー R2 と収束判定（minor 2 は新クラス。2026-12-15 Human 判断「台帳に記録して収束扱い」、V2 候補）
+- [x] T-16: macOS 実機 1 周（PASS。`evidence/verification/t16-macos-real.md`）
+- [x] T-17: 差分範囲の確認（`e683fd4d...HEAD` は plan の Files と `docs/working/TASK-1636/` 内）
+- [x] T-18: 完了記録の更新
+- [ ] L-0 / V-1 / V-3、PR #1639 の更新（push は未実施）
 
 ## 計画からの変更点
 

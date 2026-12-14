@@ -101,25 +101,25 @@
   - files: `docs/working/TASK-1636/evidence/verification/`
   - rollback: 不要（検証のみ）
   - 🚩 チェックポイント: 検出できない変異があれば Replan Trigger を判定
-- [ ] T-14: 敵対レビュー R1 を実施し、台帳に記録して是正する
+- [x] T-14: 敵対レビュー R1 を実施し、台帳に記録して是正する
   - Owner: agent
   - depends_on: T-13
   - files: `docs/working/TASK-1636/installer-ownership-review.md`
   - rollback: 不要（記録のみ。是正は個別 commit）
   - 🚩 チェックポイント: なし
-- [ ] T-15: 敵対レビュー R2（R1 の是正を疑う）を実施し、収束を判定する
+- [x] T-15: 敵対レビュー R2（R1 の是正を疑う）を実施し、収束を判定する
   - Owner: agent
   - depends_on: T-14
   - files: `docs/working/TASK-1636/installer-ownership-review.md`
   - rollback: 不要（記録のみ。是正は個別 commit）
   - 🚩 チェックポイント: 2 ラウンド連続で新クラスなら停止
-- [ ] T-16: macOS の実機 1 周を fixture で実行する（実 `~/.claude` には触れない）
+- [x] T-16: macOS の実機 1 周を fixture で実行する（実 `~/.claude` には触れない）
   - Owner: agent
   - depends_on: T-13
   - files: `docs/working/TASK-1636/evidence/verification/`
   - rollback: 不要（検証のみ）
   - 🚩 チェックポイント: なし
-- [ ] T-17: `git diff --stat e683fd4d...HEAD` が plan の Files 内か確認する
+- [x] T-17: `git diff --stat e683fd4d...HEAD` が plan の Files 内か確認する
   - Owner: agent
   - depends_on: T-15, T-16
   - files: 読取のみ
@@ -128,7 +128,7 @@
 
 ### 5. 完了
 
-- [ ] T-18: `status.md` / `current-state.md` / `INDEX.md` を更新する
+- [x] T-18: `status.md` / `current-state.md` / `INDEX.md` を更新する
   - Owner: agent
   - depends_on: T-17
   - files: `docs/working/TASK-1636/status.md`, `docs/working/TASK-1636/current-state.md`, `docs/working/TASK-1636/INDEX.md`
