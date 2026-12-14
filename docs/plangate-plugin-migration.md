@@ -49,7 +49,7 @@ cd path/to/your-project
 sh ~/plangate/install.sh   # .claude/ と .codex/ を自動検出
 ```
 
-`install.sh` は、自分で作成したファイルだけを `plangate-owned-v2.json` に記録し、`--force` の更新と `--uninstall` の対象をそのファイルに限ります。`--target` に symlink を指定した場合は、解決後のディレクトリへ導入します。
+`install.sh` は、自分で作成したファイルだけを `plangate-owned-v2.json` に記録し、`--force` の更新と `--uninstall` の対象をそのファイルに限ります。`--target` に symlink を指定した場合は、解決後のディレクトリへ導入します。この所有の記録と保護は `.claude/` への導入（`--claude`）に限ります。`.codex/` への導入（`--codex`）は別のスクリプトが行い、既存の `SKILL.md` を上書きし、同梱リソースのディレクトリを作り直して同期します。`.codex/skills/` の中に自分のファイルを置いている場合は、先にバックアップしてください。
 
 #### Migrating from a v1 manifest
 
@@ -68,10 +68,14 @@ v1 から移行する手順は次のとおりです。installer はファイル�
 3. 各ファイルを、manifest の `version` の tag の配布物と 1 件ずつ比較する。`files` のディレクトリは、中のファイルごとに比較する。`<clone>` は PlanGate の clone、`<相対パス>` は導入先の `.claude/` からの相対パス。
 
    ```sh
-   git -C <clone> cat-file -e "v<version>:plugin/plangate/<相対パス>" && git -C <clone> show "v<version>:plugin/plangate/<相対パス>" | cmp -s - <導入先のファイル>
+   git -C <clone> show "v<version>:plugin/plangate/<相対パス>" > "${TMPDIR:-/tmp}/plangate-v1.cmp" && cmp -s "${TMPDIR:-/tmp}/plangate-v1.cmp" <導入先のファイル>
    ```
 
-   終了コードが 0 のファイルだけを手で削除してよい。不一致のもの、tag やファイルが見つからないもの、判断できないものは残す。空になったディレクトリは `rmdir` で消す（`rm -r` は使わない）。
+   `<clone>` と `<導入先のファイル>` に空白などを含む場合は `'...'` で囲む。tag やファイルがなく `git show` が失敗したときは `cmp` を実行せず、終了コードは 0 にならない。
+
+   終了コードが 0 のファイルだけを手で削除してよい。ただし削除の前に次の 2 点を確かめ、どちらかに当てはまるものは残す。
+   - 導入前に、同じ内容のファイルを自分で置いていないか（内容が一致しても、旧版は導入前からあったファイルを記録している場合がある）
+   - そのファイルから導入先の `.claude/` までの親ディレクトリに symlink がないか（`ls -ld` で確かめる。symlink があると、比較と削除が導入先の外のファイルに及ぶ）不一致のもの、tag やファイルが見つからないもの、判断できないものは残す。空になったディレクトリは `rmdir` で消す（`rm -r` は使わない）。
 4. `plangate-manifest.json` を `plangate-manifest.json.bak` に改名する（削除しない）。
 5. `sh <clone>/install.sh --claude --target <導入先の .claude>` を実行する。新しく置いたファイルは `plangate-owned-v2.json` で管理される。
 6. 残したファイルは `protected existing` と表示され、**以後 `--force` でも更新されず、撤去もされない**。新しい版が欲しいファイルは、内容を確認してから手で削除し、再度導入する。すべて残した場合は `copied=0` で `plangate-owned-v2.json` は作られないが、導入は rc=0 で正常に終わる。このとき所有の記録がないので、`--uninstall` は rc=1 で何も消さない。

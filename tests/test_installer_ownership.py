@@ -457,6 +457,10 @@ class InstallerTests(unittest.TestCase):
             (self.dest / rel).unlink()
         self.manifest.rename(self.dest / 'plangate-manifest.json.bak')
         self.install(expect=('protected existing: agents/existing.md',))
+        recorded = json.loads(self.v2.read_text())['files']
+        for rel in matched:
+            self.assertEqual((self.dest / rel).read_text(), files[rel])
+            self.assertIn(rel, recorded)
         self.uninstall()
         self.assertFalse((self.dest / 'agents/new.md').exists())
         for rel in ('agents/existing.md', 'agents/empty.md', 'skills/example/user.txt', 'plangate-manifest.json.bak'):
