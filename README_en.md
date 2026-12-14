@@ -12,8 +12,9 @@
 
 > PlanGate has earned the OpenSSF Best Practices Passing badge. This indicates that the project follows a baseline set of open source best practices for documentation, licensing, contribution process, quality, and security reporting. It is not a security guarantee or proof of being vulnerability-free.
 
-PlanGate is a governance-first workflow harness for AI coding agents.
-It prevents AI agents from writing production code until a human-approved plan, task list, and acceptance test set exist.
+PlanGate is a governance-first workflow harness that helps AI coding agents create and check their own plans and task lists.
+It keeps work state and decision rationale outside the conversation so work can continue across sessions and agents.
+In the gated, plan-first flow, agents prepare a plan, task list, and acceptance tests before implementation and do not write production code until the required approval is in place.
 The plan is where quality is shaped first; the approval gates and verification then carry that quality through to the implementation without leaks — quality originates in the plan and is preserved downstream.
 
 Unlike agent frameworks that focus on autonomy, PlanGate focuses on **approval boundaries, auditability, and Scrum-friendly delivery**.
@@ -33,6 +34,12 @@ To decide "is PlanGate right for our team", see [Philosophy (Japanese)](./docs/p
 ## What PlanGate Distributes
 
 PlanGate distributes **"a safe pattern for AI-driven development"** — not a framework that lets AI do everything autonomously.
+
+- **A checklist for the AI itself**: The agent uses `plan.md` to check the goal, scope, and steps; `todo.md` to track work and progress; and `test-cases.md` to check acceptance conditions. These are shared working artifacts that the AI creates and updates, not a list of steps that a human must perform in full. ToDo checkmarks track progress; verification outcomes are determined by acceptance criteria and fresh evidence.
+- **Recovery and handoff**: After context compaction or an interruption, the agent can recover its current position and remaining work from up-to-date `INDEX.md` / `current-state.md` and the relevant plan, ToDo, and evidence. Shared artifacts also support handoff between Claude Code and Codex CLI. Before resuming execution, the agent rechecks the required approval and plan binding ([Context Lifecycle](docs/ai/context-lifecycle.md)).
+- **Reusable decision history**: Keeping the plan, changes, decision rationale (for example, `decision-log.jsonl`), reviews, and verification evidence in the working context allows humans and other agents to inspect what happened and reuse the knowledge for similar tasks.
+
+**Who approves?** When human approval before implementation (Human C-3) is required, the developer responsible for the task normally makes the decision if authorized. PlanGate does not assume that a tech lead approves every task. If the developer lacks authority or additional approval is required, the designated approver makes the decision. Modes, delegation conditions, and approval routes follow the existing contracts, including the [PlanGate guide](docs/plangate.md) and [Core Contract](docs/ai/core-contract.md). Neither CLI nor conversation-based approval ([settings contract](docs/ai/settings-wiring-contract.md)) removes the need for the required approval record.
 
 | What PlanGate **does**                                                                             | What PlanGate **does not do**                        |
 | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -194,7 +201,7 @@ cp -r ~/plangate/.claude/ path/to/your-project/.claude/
 
 ## How It Works
 
-PlanGate enforces two human-approval gates before and after AI implementation:
+The following is the baseline flow through Human C-3. AI handles most workflow steps and verification; the applicable steps and human decision points follow the existing modes and approval routes. C-4/merge remains Human-owned.
 
 | Gate    | When                                     | Decision                       |
 | ------- | ---------------------------------------- | ------------------------------ |
@@ -262,10 +269,10 @@ AI produces: `plan.md`, `todo.md`, `test-cases.md`, `review-self.md`
 
 ### Step 4: C-3 Gate — Human reviews and approves (human)
 
-Read `docs/working/TASK-0001/plan.md` and decide:
+The authorized developer responsible for the task (or the designated approver) reviews `plan.md`, `todo.md`, `test-cases.md`, and the review results, then decides:
 
-- **APPROVE** → proceed to exec
-- **CONDITIONAL** → note required fixes, proceed
+- **APPROVE** → issue the required approval record and proceed to exec
+- **CONDITIONAL** → apply the required fixes, rerun the abbreviated C-1 check, and issue an APPROVED record for the finalized plan before proceeding to exec
 - **REJECT** → revise PBI and regenerate plan
 
 ### Step 5: Execute
