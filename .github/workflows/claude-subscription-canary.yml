@@ -112,7 +112,7 @@ jobs:
 
       - name: Run Claude read-only canary
         id: claude
-        uses: anthropics/claude-code-action/base-action@8691f69327002595490e21392d8cf8d0308763df
+        uses: anthropics/claude-code-action/base-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f
         env:
           HOME: ${{ runner.temp }}/claude-home
           CLAUDE_WORKING_DIR: ${{ runner.temp }}/claude-subscription-canary
