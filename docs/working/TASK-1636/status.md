@@ -15,6 +15,17 @@
 | 2026-12-14 00:20 | exec | T-01〜T-13 完了。41 件 GREEN、変異 19 件すべて検出 |
 | 2026-12-15 05:40 | exec | T-01〜T-13 を `6ef6de63` に commit。R1（critical/major 0）、T-16 PASS |
 | 2026-12-15 06:10 | exec | R2（critical/major 0、minor の新クラス 2 件）で T-15 停止条件に該当。Human 判断で収束扱い。T-14〜T-18 完了 |
+| 2026-12-15 06:20 | verify（L-0 / V-1〜V-3） | L-0 PASS、V-1 条件付き PASS、V-2 PASS・変更なし、V-3 の差分内指摘を `14a66e92` で是正。origin/main を `7418ec9b` で merge、CI 4 本 success |
+| 2026-12-15 07:00 | done | `approvals/c3.json` を内容を変えずに commit（`625a2247`）。WF-05 handoff を発行（`handoff.md`、`issued_at_commit: 625a2247`）。V-1 総合判定は条件付き PASS。C-4 待ち |
+
+## settings タスクロック（WF-05 前提）
+
+| 実行場所 | 結果 |
+| --- | --- |
+| worktree の `bin/plangate doctor --check-settings` | FAIL（worktree に `.claude/settings.json` がない） |
+| 主 checkout（main）の `bin/plangate doctor --check-settings` | PASS（target=user） |
+
+Human 判断（2026-12-15）: 主 checkout の PASS を根拠として handoff を発行する。
 
 ## C-3 Gate: APPROVED
 
