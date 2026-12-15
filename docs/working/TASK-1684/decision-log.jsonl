@@ -1,0 +1,2 @@
+{"ts":"2026-12-03T00:41+09:00","phase":"C-3","decision":"Q-1 は案 A（pass(main)+pass(ta-61)−pass(base)=pass(全件)、[base] 行を stdout に出す。base スキップ env は足さない）。Human 決定","by":"human"}
+{"ts":"2026-12-03T08:37+09:00","phase":"C-3","decision":"C-3 APPROVED（approvals/c3.json、plan_hash sha256:01f9c4f6…1e6a）","by":"human"}

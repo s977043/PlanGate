@@ -1,0 +1,6 @@
+{"ts":"2026-11-30T14:40+09:00","phase":"B-1","decision":"Issue #1673 の AC-1〜AC-6 を増減なしで転記。曖昧点は plan の Q-NNN として Human へ","by":"agent"}
+{"ts":"2026-11-30T14:40+09:00","phase":"B-2","decision":"案 A（単一 sh スクリプト + 引数で許可範囲）を採用。案 B（Python）は Suggested files 不一致、案 C（stdin）は gh との stdin 相互作用の既知の罠で不採用","by":"agent"}
+{"ts":"2026-11-30T14:40+09:00","phase":"B","decision":"Mode=high-risk（受入基準 6 件）。新規テスト番号は git ls-files の最大 ta-119 の次の ta-120","by":"agent"}
+{"ts":"2026-11-30T14:40+09:00","phase":"C-2","decision":"R1(R-001〜R-018)+R2(R-019〜R-027) を 1 回確定反映。R-010 は R-025 で撤回、R-021 は Q-005 として Human 判断。R2 で新クラス 5 件のため未収束（Q-006）","by":"agent"}
+{"ts":"2026-11-30T15:18+09:00","phase":"C-3","decision":"Human 回答: Q-001〜Q-004 推奨どおり / Q-005 コマンドパスも除外 / Q-006 approve 前に R3","by":"human"}
+{"ts":"2026-11-30T15:18+09:00","phase":"C-2","decision":"R3(R-028〜R-035) と Human 回答を 1 回確定反映。Q-005 の除外は正規化後・/dev 固定一覧・/dev/fd/N・/bin /sbin /usr/bin /usr/sbin 直下 1 セグメントに限定。/usr/local/bin・/opt/homebrew/bin は Q-007。R3 で新クラス 2 件のため未収束、R4 は回さず Q-009。R3 サブエージェントの中間報告と最終報告が食い違い、最終報告を正本とした","by":"agent"}
