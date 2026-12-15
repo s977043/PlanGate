@@ -10,6 +10,36 @@ PlanGate の主要リリース履歴。
 
 ## Unreleased
 
+## v8.26.0 - 2026-12-15
+
+feat: ai-loop v2 を上流 clone で試せる preview と、意見を受ける Issue テンプレートを追加する
+
+v8.25.0 タグ以降、main へ蓄積した変更を `0e6a0564`（#1690 の merge commit）まで反映する。
+主題は **ai-loop v2 を早く試してもらい、意見を受け取れるようにすること**（Human 決定 2026-12-02「早く出して、早くフィードバックを得る」）。
+
+- 収録範囲は **v8.25.0..`0e6a0564` の first-parent 18 件**（PR 17 件と release-docs-sync の merge 1 件。実測: `git log --first-parent v8.25.0..0e6a0564`）
+- **配布物（`plugin/`）の変更は 0 行**（実測: `git diff --shortstat v8.25.0..0e6a0564 -- plugin/` が空）。今回の preview は Plugin では配布しない。`plugin.json` の version だけを本リリース準備で 8.26.0 に bump する
+- **`bin/plangate`・`schemas/`・`scripts/hooks/` の変更は 0 行**（実測: `git diff --numstat v8.25.0..0e6a0564 -- bin/plangate schemas/ scripts/hooks/` が空）
+- 破壊的変更を宣言した commit は **0 件**（実測: 件名 `type!:` と本文 `BREAKING CHANGE` の検索）
+
+（数値はいずれも **終端 `0e6a0564` 時点の測定値**であり、本リリース準備 PR 自身の commit は含まない）
+**PlanGate 本番フロー WF-00〜07 は不変・NO MERGE BY AI／C-4・merge は Human-owned 固定**。
+
+### ai-loop v2 preview（非正式）
+
+- **上流 clone で試す縦切り**（#1690 / TASK-1682）: `python3 -I -B scripts/ai-loop-v2-preview/try_delivery.py` で、暫定 runtime の Verify FAIL → Repair → PASS（`MERGE_READY`）と NO_PROGRESS 停止（`HUMAN_ESCALATED`）を非正式の表示つきで見られる。手順は `docs/ai/ai-loop-v2/preview-try.md`。試せるのは同梱 2 シナリオとその写しの変種のみ。Production runtime / Decision Engine ではない
+- **意見の受け皿**: `.github/ISSUE_TEMPLATE/ai-loop-v2-preview-feedback.yml`（ラベル `feedback` / `ai-loop`）。Time to Learning・手順外確認の回数・出力の読み取り結果を記入する
+- **`feedback` ラベルを source 軸として定義**（#1683）
+- **V2 RunEvent / RunEvidence Phase 1B**（#1667 / TASK-1391）と **イベントのバイト上限・算定 fixture**（#1669 / TASK-1623）
+- 実行計画を早期 preview リリースに切り替え（#1679 ほか #1666 / #1675）
+
+### 開発基盤
+
+- **派遣前 preflight 検査スクリプトと TA-120**（#1674 / TASK-1673）
+- **CLI tests を 2 shard の matrix で実行**（#1685 / #1694 / TASK-1684）。遅い方の shard は 6 分 25 秒（分割前 7 分 47 秒）
+- 図解アーキテクチャ解説と日本語リファレンス（#1692）
+- GitHub Actions の更新（#1671 / #1693 / #1702）
+
 ## v8.25.0 - 2026-11-26
 
 feat: EH-3 の no-task セッションで未承認 TASK の plan.md 初回作成を許可し、plugin skill の検証規約（CI と同じ経路・変更前でも成立する期待値の無効化）と plugin README の導入・成功確認・撤去手順を整える
