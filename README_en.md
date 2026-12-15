@@ -243,6 +243,8 @@ Details: [docs/plangate.md](docs/plangate.md)
 
 ## 10-Minute Tutorial
 
+This example uses an approval route that requires Human C-3. The gates for your task depend on its mode and approval route. See the [PlanGate guide](docs/plangate.md).
+
 ### Step 1: Create working context
 
 ```bash
@@ -274,6 +276,8 @@ The authorized developer responsible for the task (or the designated approver) r
 - **APPROVE** → issue the required approval record and proceed to exec
 - **CONDITIONAL** → apply the required fixes, rerun the abbreviated C-1 check, and issue an APPROVED record for the finalized plan before proceeding to exec
 - **REJECT** → revise PBI and regenerate plan
+
+In the default CLI mode, the approver runs `bin/plangate approve TASK-0001` and confirms `docs/working/TASK-0001/approvals/c3.json` has status `APPROVED` before moving to Step 5. If conversation mode is explicitly configured, follow the [settings contract](docs/ai/settings-wiring-contract.md).
 
 ### Step 5: Execute
 

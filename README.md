@@ -264,6 +264,8 @@ bin/plangate doctor --fix
 
 ## 10 分チュートリアル
 
+この例は Human C-3 が必要な承認経路を使います。実際の作業で適用されるゲートは、[PlanGate ガイド](docs/plangate.md)のモードと承認経路に従います。
+
 ### ステップ 1: 作業コンテキストを作成する
 
 ```bash
@@ -295,6 +297,8 @@ AI が `plan.md`、`todo.md`、`test-cases.md`、`review-self.md` を生成し�
 - **APPROVE** → 所定の承認記録を発行して exec に進む
 - **CONDITIONAL** → 指摘を反映し、簡易 C-1 を再実行して、確定後の計画に対する APPROVED の承認記録を発行してから exec に進む
 - **REJECT** → PBI を修正して計画を再生成する
+
+既定の CLI モードでは、承認者が `bin/plangate approve TASK-0001` を実行し、`docs/working/TASK-0001/approvals/c3.json` が `APPROVED` になったことを確認してからステップ 5 に進みます。会話モードを明示的に設定している場合は、[設定契約](docs/ai/settings-wiring-contract.md)の手順に従います。
 
 ### ステップ 5: 実行する
 
