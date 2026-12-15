@@ -22,6 +22,8 @@ No approved plan, no code.
 | [Demo Script](./guides/product-demo-script.md) | 5分 / 15分のデモ手順 |
 | [Value Proposition Canvas](./explanation/product/value-proposition-canvas.md) | Customer Jobs / Pains / Gains の整理 |
 | [高品質な実行計画ができるまで](./explanation/product/plan-creation-process.md) | PBI INPUT から C-3 承認まで、計画を生むプロセスの解説 |
+| [アーキテクチャ解説](./explanation/product/architecture.md) | 統制層・実行層・計画・検証・ai-loop を図解で理解する |
+| [日本語リファレンス](./reference/architecture-reference.md) | Gate・Workflow・CLI・配布定義の索引 |
 | [Documentation Management](./guides/governance/documentation-management.md) | River-Reviewerを参考にしたドキュメント管理方針 |
 
 ## ドキュメント配置方針
