@@ -277,7 +277,7 @@ The authorized developer responsible for the task (or the designated approver) r
 - **CONDITIONAL** → apply the required fixes, rerun the abbreviated C-1 check, and issue an APPROVED record for the finalized plan before proceeding to exec
 - **REJECT** → revise PBI and regenerate plan
 
-In the default CLI mode, the approver runs `bin/plangate approve TASK-0001` and confirms `docs/working/TASK-0001/approvals/c3.json` has status `APPROVED` before moving to Step 5. If conversation mode is explicitly configured, follow the [settings contract](docs/ai/settings-wiring-contract.md).
+The approver follows the [C-3 approval mode contract](docs/ai/settings-wiring-contract.md#c-3-approval-mode-設定eh-3-conversation-経路-task-0144) for the default CLI mode or the configured conversation mode. Proceed to Step 5 once the approval record is `APPROVED`.
 
 ### Step 5: Execute
 
