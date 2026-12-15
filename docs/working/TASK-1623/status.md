@@ -2,7 +2,7 @@
 
 - Issue: s977043/PlanGate#1623
 - Mode: high-risk
-- 現在フェーズ: exec
+- 現在フェーズ: done（前半 #1623-a のみ。#1623 は後半 #1623-b 待ちで Open のまま）
 - スライス: 前半（#1623-a）のみ本計画の exec 対象。後半（#1623-b、I-11 / AC-2）は #1393 core と同時かその直後・別 C-3。#1623 は前半マージ後も Open
 
 ## フェーズ履歴
@@ -22,6 +22,10 @@
 | 2026-11-27 18:50 | exec | C-3 APPROVED（前半のみ）。`approvals/c3.json` approved_at 2026-11-27T04:52:05Z、plan_hash は plan.md 実測と一致 |
 | 2026-11-27 18:50 | exec | H-01e（R-032）充足: `origin/feat/1391-phase1b-exec`（`924e45c0`）の TASK-1391 todo.md:75（C-4 行）と status.md:99 が `c4-preconditions.md` を参照。exec-1391 worktree の tracked な未 commit 変更 0 件（オーガナイザー実測 2026-11-27） |
 | 2026-11-27 18:50 | exec | Q-2 確定: Human がチャットで「この値で確定」と回答（2026-11-27）。値は「## Q-2 確定値」節 |
+| 2026-11-27 20:43 | verify | （時刻は CI 実行 11:43Z の JST）T-11（MC-2b）: head `8df59d57` の CI で TA-118 7 件 PASS・skip 0・expected failures 0（`evidence/mc2b-ci.txt`）。T-05c: `evidence/mc2a-c4.txt` を記録 head `8df59d57` で作成 |
+| 2026-11-29 08:15 | done | C-4: #1669 が s977043 により squash merge（`841b23fa`、2026-11-28T23:15:42Z。PR head `18a9df0b`） |
+| 2026-12-01 16:49 | done | T-12（MC-4）: #1391 へ投稿（2026-12-01T07:49:26Z、https://github.com/s977043/PlanGate/issues/1391#issuecomment-7304523649 ） |
+| 2026-12-04 09:24 | done | Human 回答（2026-12-04 チャット、オーガナイザーセッション経由）で H-03b / H-03c / H-04 を記録。handoff.md 発行。#1623 は後半待ちで Open |
 
 ## C-3 Gate: APPROVED
 
@@ -31,6 +35,28 @@
 - `shasum -a 256 docs/working/TASK-1623/plan.md` の実測値と一致（2026-11-27 18:50）
 - C-1 Rev 8 の WARN 4 件を Human が確認のうえ承認
 - exec 開始条件 H-01e（R-032）は充足（フェーズ履歴参照）
+
+## C-4 Gate: APPROVED（前半 #1623-a）
+
+- PR: [#1669](https://github.com/s977043/PlanGate/pull/1669)、squash merge `841b23fa`、2026-11-28T23:15:42Z、merge 実施者 s977043
+- Human が 2026-12-04 のチャットで「#1669 の merge を C-4 APPROVE として記録する」と回答（H-04）
+- #1623 は Close しない（PR 本文は `Refs #1623` のみ = MC-1）。後半 #1623-b（AC-2）待ちで Open
+
+## Human 回答（2026-12-04 チャット）
+
+オーガナイザーセッションが Human に確認し、次の回答を得た。
+
+| 項目 | 回答 | 照合した事実 |
+|---|---|---|
+| H-03b（MC-2a の C-4 時点分） | 確認済み | `git diff --name-only 8df59d57 18a9df0b`（記録 head → merge 時 PR head）は `docs/working/TASK-1623/evidence/mc2a-c4.txt` と `evidence/mc2b-ci.txt` の 2 件のみ。fixture と `scripts/ai-loop-v2/` 配下を含まない |
+| H-03c（MC-4 本文と投稿先） | T-12 の投稿文面を投稿前に名指しで承認した | 下記「H-03c の記録」 |
+| H-04（C-4） | #1669 の merge を C-4 APPROVE として記録する | 上記「C-4 Gate」 |
+
+### H-03c の記録
+
+- 投稿先: #1391、https://github.com/s977043/PlanGate/issues/1391#issuecomment-7304523649 （2026-12-01T07:49:26Z、s977043）
+- 投稿文は `evidence/mc4-draft.md` の文案（H-1391-1〜6 の未チェックリスト）ではなく、H-1391-1〜6 が #1667（main `2ac20bc5`）で満たされたことを報告する完了報告の形だった
+- Human は、その投稿文面を投稿前に名指しで承認したと回答した。H-03c が前半 C-4 前に `mc4-draft.md` を確認したことの記録は無い
 
 ## Q-2 確定値
 
@@ -59,7 +85,9 @@ Human がチャットで「この値で確定」と回答（2026-11-27）。T-01
 - [x] C-2（R1〜R6、R6 で収束）
 - [x] Human: C-3（前半のみ）→ APPROVED（2026-11-27）
 - [x] Human: H-01e exec 開始条件（R-032）→ 充足（2026-11-27）
-- [ ] 前半マージ条件 MC-1〜MC-3（plan.md）。MC-2 は #1391 PR の CI で確認
+- [x] 前半マージ条件 MC-1 / MC-2a / MC-2b / MC-4（MC-3 は D-3 で移管）→ #1669 merge（2026-11-28）。Human 確認は 2026-12-04 に記録
+- [x] T-12（MC-4 投稿）→ 2026-12-01
+- [ ] 後半 #1623-b（I-11 byte 検査 = AC-2）。#1393 core と同時かその直後・別 C-3（H-05）
 
 BLOCKED 相当:
 
@@ -77,7 +105,9 @@ BLOCKED 相当:
 
 ## 次の作業（Claude Code プロンプト）
 
-`docs/working/TASK-1623/plan.md` Rev 2（前半スコープ）に対し C-2 を 2 レーン・2 ラウンドで実施し、review-external.md に R-NNN で集約する。c3.json は作らない。
+前半は done（handoff.md 参照）。次は後半 #1623-b: #1393 core の plan 側で I-11 byte 検査（AC-2）の接続を計画し、別 C-3 を取る。C-3 条件は MC-4 投稿 URL（handoff.md）と H-1391-1〜6 すべての evidence（H-05）。
+
+（旧記載・2026-11-26: `docs/working/TASK-1623/plan.md` Rev 2（前半スコープ）に対し C-2 を 2 レーン・2 ラウンドで実施し、review-external.md に R-NNN で集約する。c3.json は作らない。）
 
 ## #1623-a 着手前照合（2026-11-27）
 

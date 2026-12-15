@@ -89,13 +89,13 @@
 | #1391 スライス A + B（P1B-7 の append 時 byte 再検査・P1B-13 の owner 境界文書） | **merge 済み**（#1667 → `2ac20bc5`、2026-11-30T01:10:35Z、14 commit）。27,042 bytes ちょうどを受理・1 byte 超過を拒否。H-1391-1〜6 の証跡と I4 の証跡（`reviewed_at_sha` = `663318e0`、別コンテキストでの再実行、再現コマンド）を PR 本文に記載 | #1667 本文 |
 | H-13（TC-03 の CI 実行先） | (a) で解消。#1667 を TC-03 の CI 実行先にし、#1623-a の後に #1391 を merge した | #1667 / #1669 |
 | #1392 exec | **着手**。Draft #1672（`codex/task-1392-event-types`、head `be7be811`、CI 11 チェック PASS）。状態イベントの新型の登録と旧型・新旧混在の拒否、TA-93 の正対照。PR 本文によれば「#1392 の最初の差分」で、Model B の実装は後続差分 | `gh pr view 1672` |
-| TASK-1623 の記録 | main の `todo.md` で H-03b / H-03c / H-04 が未チェックのまま（PR は merge 済み）。**T-12（MC-4: #1391 Issue へ H-1391-1〜6 のチェックリストをコメント）が未実施**（#1391 の最新コメントは 2026-10-09）。MC-4 の投稿 URL は #1623-b の C-3 の前提（H-05） | `git grep` / `gh issue view 1391` |
+| TASK-1623 の記録 | main の `todo.md` で H-03b / H-03c / H-04 が未チェックのまま（PR は merge 済み）。**T-12（MC-4: #1391 Issue へ H-1391-1〜6 についてコメント）は 2026-12-01 に投稿済み**（[issuecomment-7304523649](https://github.com/s977043/PlanGate/issues/1391#issuecomment-7304523649)）。MC-4 の投稿 URL は #1623-b の C-3 の前提（H-05） | `git grep` / `gh issue view 1391` |
 | issue | #870 / #1383 / #1391 / #1392 / #1393 / #1395 / #1623 / #1643 / #1329 はすべて OPEN（#1391・#1623 は `Refs` で紐づくため PR merge でも閉じない。#1623 は後半完了まで Open の方針） | `gh issue list` |
 
 ### 最適化した実行順
 
 1. **#1392 exec を完了させる**（Draft #1672 の後続差分で Model B → V-1 → C-4）。TASK-1392 の C-3 は 2026-10-23 の APPROVED（`plan_hash` `f02d69cf…`）。exec の blocker だった「#1391 が consumable でない」は #1667 で解消した。`limits.py` の byte 定数も #1669 で入った
-2. **並行（#1392 と独立）**: TASK-1623 の記録を閉じる。H-03b / H-03c / H-04 の実施事実を status.md / todo.md に記録し、T-12（MC-4 投稿）を名指し承認のうえで行う。#1623-b の C-3 の前提なので、3 より前に済ませる
+2. **並行（#1392 と独立）**: TASK-1623 の記録を閉じる。H-03b / H-03c / H-04 の実施事実を status.md / todo.md に記録し、T-12（MC-4 投稿）は 2026-12-01 に投稿済み。#1623-b の C-3 の前提なので、3 より前に済ませる
 3. **#1393 core exec + #1623-b**（I-11 の byte 検査 = AC-2）: #1392 が consumable になってから。TASK-1393 の exec 前依存（status.md の BLOCKED 行）のうち #1391 は解消、残りは #1392 と #1422 の owner 実装と PF-2〜PF-8
 4. **#1395** owner-backed E2E → **#1383 / #870**
 
@@ -105,7 +105,7 @@
 
 | いつ | 操作 |
 |---|---|
-| 今 | TASK-1623 T-12: MC-4 の本文（`docs/working/TASK-1623/evidence/mc4-draft.md`）と投稿先 #1391 を名指しで承認する |
+| 済（2026-12-01） | TASK-1623 T-12: #1391 へ投稿済み（[issuecomment-7304523649](https://github.com/s977043/PlanGate/issues/1391#issuecomment-7304523649)） |
 | #1392 の PR が Ready になったら | #1672 の C-4 |
 | #1623-b の plan の C-2 完了後 | TASK-1623（後半）の C-3。MC-4 の投稿 URL と H-1391-1〜6 の evidence が条件（H-05） |
 | 継続 | #1643（canon 7 本の I4 扱い）の裁定、#1655（ブランチ名から TASK を導出し、TASK ごとの再起動を不要にする）の採否 |
