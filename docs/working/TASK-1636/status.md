@@ -53,7 +53,7 @@
 |---------|------|
 | L-0 | PASS（`sh -n` / `py_compile` rc=0）。markdownlint はローカル未導入のため PR CI で確認 |
 | V-1 | 条件付き PASS（`2cb60998`、FAIL 0 / WARN 1）。WARN は TC-20 の RED 列と実測のずれ（TC-09 / TC-23、上の「計画からの変更点」）。`14a66e92` で 41 件 OK を再確認 |
-| V-2 | 未実施 |
+| V-2 | PASS・変更なし（`e5a84566`、2026-12-15。候補 5 件を検討して見送り。テストの定数はすべて使用済みと確認） |
 | V-3 | 敵対レビュー R1・R2 と Codex 独立レビュー。Codex の差分内 4 件を `14a66e92` で是正し、差分外 3 件は別 Issue 候補（`installer-ownership-review.md`） |
 | V-4 | 対象外（high-risk） |
 
