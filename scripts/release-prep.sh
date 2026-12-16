@@ -117,7 +117,7 @@ import json, re, sys
 root, v, date = sys.argv[1], sys.argv[2], sys.argv[3]
 p = f"{root}/CHANGELOG.md"
 s = open(p, encoding="utf-8").read()
-m = re.search(r"## Unreleased\n(.+?)\n## v", s, re.S)
+m = re.search(r"^## Unreleased\n(.*?)(?=^## )", s, re.M | re.S)
 assert m and m.group(1).strip(), "Unreleased が空（リリース対象なし）"
 s = s.replace("## Unreleased\n", f"## Unreleased\n\n## v{v} - {date}\n", 1)
 open(p, "w", encoding="utf-8").write(s)
