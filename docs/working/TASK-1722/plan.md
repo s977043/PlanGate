@@ -74,18 +74,24 @@ arbiter（`scripts/ai-loop/arbiter.py`）が読む `docs/ai/ai-loop/ho-paths.md`
   2. 対応表 `EH3_TO_HO_PATHS`（下表。キー = EH-3 パターン文字列、値 = ho-paths.md のパターン + 代表パス 1〜3 件）に対して次の 4 点を検査する:
      - (i) **キー集合の完全一致**: 抽出した EH-3 パターン集合 == 対応表のキー集合。EH-3 に増えた（転記漏れ）・消えた（対応表の陳腐化）の両方を FAIL にする。本 Issue の型はここで止まる
      - (ii) **写像先の実在**: 値の ho-paths.md パターンが、`resolve_ho_patterns` で読んだ上流の表に文字列として存在する
+     - (p) **パスの正規形**（R-025 / R-034）: 代表パス・`KNOWN_GAPS` のパスはすべて文字集合 `[A-Za-z0-9_./-]` だけからなる正規の Git 相対パス（空・`.`・`..` セグメントなし、先頭 `/`・`./` なし、`//` なし。NUL・制御文字・空白は文字集合で拒否）であること。(iv) で `unsafe-path` 分類の一致は失敗扱い。代表パスと `KNOWN_GAPS` のパスは、キーのリテラル部分を**大文字小文字まで同じ表記**で含むこと（`fnmatchcase` を小文字化せずに当てる。例外は K-2 の `AGENTS.md` / `CLAUDE.md` の 2 キーのみ。R-026）
      - (o) **代表パスの件数**: 各行の代表パスが 1〜3 件であること。空リストで (iii)(iv) を 1 回も実行せずに通る経路を塞ぐ（R-020）
      - (iii) **代表パスが EH-3 の範囲内**: 各代表パスを小文字化し、Python `fnmatch.fnmatchcase`（`*` が `/` をまたぐ。抽出文法で `?`・`[` を禁止済みのためシェル `case` と同じ意味）でキーの EH-3 パターンに一致すること。代表パスが EH-3 の範囲外へずれて「通るが何も守らない」状態を防ぐ
      - (iv) **代表パスが arbiter で HO**: 次の 2 点を別々に検査する。first-match で返るパターン文字列には依存しない（表の並べ替えで正常な HO 判定が FAIL しないように / R-022）
-       - 写像先パターン単体（`_ho_pattern_to_regex` で変換）が代表パスに直接一致する
-       - 解決済みパターン集合での `boundary_check([代表パス])` が touches-HO を返し、一致エントリが非空
+       - `iv-a`: 写像先パターン単体（`_ho_pattern_to_regex` で変換）が代表パスに直接一致する
+       - `iv-b`: 解決済みパターン集合での `boundary_check([代表パス])` が touches-HO を返し、一致エントリが非空
+       - 失敗検査項目は `iv-a` / `iv-b` を区別して返す（R-040）
   3. 既知の差の明示（K-1 / R-009 の陳腐化対策を対応表モデルで引き継ぐ）: Q-1 で V2 に送った深さの差は `KNOWN_GAPS`（**EH-3 キーと具体パスの組**の集合）としてテストに持ち、次を検査する（R-021）:
      - (v) 各組のパスがそのキーの EH-3 パターンの範囲内（iii と同じ判定）かつ arbiter で clean。誰かが是正して HO になったら FAIL し、組を外す作業を強制する
-     - (vi) **深さ代表の必須化**: `*` を含む EH-3 キーごとに、`*` 位置に 2 セグメント以上が入るパス（深さ代表）が、そのキーの代表パス（HO であること）か `KNOWN_GAPS` の組（clean であること）のどちらかに少なくとも 1 件あること。これにより `KNOWN_GAPS` の組を是正せずに消す・別キーのパスへ差し替える操作は、そのキーの深さ代表が欠けて FAIL する
+     - (vi) **深さ代表の必須化**: `*` を含む EH-3 キーごとに、キーをリテラル部分と `*` に分けて照合したとき、いずれかの `*` の一致範囲が `/` を 1 つ以上含むパス（深さ代表。(p) を満たすもの）が、そのキーの代表パス（HO であること）か `KNOWN_GAPS` の組（clean であること）のどちらかに少なくとも 1 件あること。これにより `KNOWN_GAPS` の組を是正せずに消す・別キーのパスへ差し替える操作は、そのキーの深さ代表が欠けて FAIL する
      - 組の追加・削除は C-3 / C-4 の Human レビュー対象（テストは自身の書き換えを防げない。K-4）
-  4. 表の解決元の固定（R-023）: AC-4 テストは ho-paths.md を既定解決（cwd 依存）に任せず、テストファイルの位置から求めた checkout の `docs/ai/ai-loop/ho-paths.md` を絶対パスで `resolve_ho_patterns(cli_path)` に渡し、返った `ho_paths_source` が同じ実体（`realpath` 一致）であることを確認したうえで、同じパターン集合を (ii)(iv)(v)(vi) に渡す
+  4. 表の解決元の固定（R-023 / R-027）: AC-4 は 2 つの関数に分ける
+     - 解決: テストファイルの位置から checkout ルートを**物理解決**し、`<root>/docs/ai/ai-loop/ho-paths.md` の経路上に symlink が無いこと（`os.path.islink` を各要素で確認）を読む前に検査してから、その絶対パスを `resolve_ho_patterns(cli_path)` に渡し、`ho_paths_source` が同じ文字列であることを確認する
+     - 検査: 解決済みのパターン集合・EH-3 テキスト・対応表・`KNOWN_GAPS` を引数で受けて (i)〜(vi) を行う。TC-09 は解決→検査、TC-10 / TC-10b の変異は検査関数に直接入力を渡す（正本固定と変異入力が衝突しない / R-028）
+  5. 検査関数は最初の失敗で打ち切らず、失敗を**種別付き**で全件返す（R-029 / R-031）: `extract`（抽出・文法）/ `keyset`（(i) の過不足キー）/ `count`（(o)）/ `form`（(p)）/ `pair`（(EH-3 キー, 代表パス, 写像先) 単位の (ii)(iii)(iv)）/ `gap`（(v)）/ `depth`（(vi) のキー）。テストは「失敗リストが空」で PASS とし、変異テストは期待する種別と対象が含まれることを確認する
+  - TC-20（変更前の表での RED）は `test_arbiter.py` に**テストとして追加しない**。exec の証跡手順として、85a25c72 の ho-paths.md を `git show` で scratchpad に取り出してパースし、検査関数に直接渡す。期待は「`pair` の失敗集合が新規 7 パターンを写像先に持つ組と完全一致し、`depth` の失敗キー集合が 6 キー（`.claude/commands/*.md`・`.claude/commands/*/*.md`・`.claude/agents/*.md`・`.claude/agents/*/*.md`・`.codex/hooks/*.sh`・`.cursor/hooks/*.sh`。旧表では深さ代表が clean になる）と完全一致し、それ以外の種別が 0 件」（R-035）。`pair` は 15 組（9 キー）で、各組の失敗検査項目が `{ii, iv-b}` と完全一致すること（R-037 / R-040。旧表でも写像先単体は代表パスに一致するため `iv-a` は失敗しない）。`form` の失敗は理由（`charset` / `segment` / `literal`）を持つ（R-041）。`pair` の各失敗は失敗した検査項目（`ii` / `iii` / `iv`）を持つ（通常の全件実行と旧版入力が衝突しない / R-032）
   4. 照合でパターン文字列どうしを直接比べない理由: EH-3 の `_ho_key` は小文字化済み（`agents.md|claude.md`）、arbiter は大文字小文字を区別し `CLAUDE.md` / `AGENTS.md` で登録している（K-2）。対応表は代表パスを実在の表記（`CLAUDE.md`）で持ち、(iii) は小文字化して判定する
-  5. 実行経路（Q-2 案 A / Human 決定）: 上流の `test_arbiter.py` は CI で直接は走らない（`ta-30` TC-08 が plugin 同梱の写しを実行するのみで、写しには `check-plan-hash.sh` が無い）。新規 `tests/extras/ta-125-ho-paths-parity.sh` で上流の AC-4 テストを実行し、skip を FAIL として扱う（R-003 / R-012）。`check-plan-hash.sh` が見つからないときテストは skip するが、ta-125 側が skip を FAIL にする
+  6. 実行経路（Q-2 案 A / Human 決定）: 上流の `test_arbiter.py` は CI で直接は走らない（`ta-30` TC-08 が plugin 同梱の写しを実行するのみで、写しには `check-plan-hash.sh` が無い）。新規 `tests/extras/ta-125-ho-paths-parity.sh` で上流の AC-4 テストを実行し、skip を FAIL として扱う（R-003 / R-012）。`check-plan-hash.sh` が見つからないときテストは skip するが、ta-125 側が skip を FAIL にする
 - 失うもの（Human が受け入れたトレードオフ）: 「代表パスが EH-3 の範囲を網羅しているか」の自動検査。これは対応表の C-3 / C-4 Human レビューに置く。残存脅威として handoff に記録する
 
 #### 対応表（C-3 で Human が確認する内容）
@@ -130,8 +136,8 @@ arbiter（`scripts/ai-loop/arbiter.py`）が読む `docs/ai/ai-loop/ho-paths.md`
 | RED-2 | Issue 再現と同条件で、**`allowed_paths` に対象パスを含めた**入力（priority 1.5 のスコープ違反で escalate しないようにする / R-005）を、変更前の `ho-paths.md` で arbiter CLI に与える | `AUTO_APPROVED` / exit 0 |
 | GREEN | ho-paths.md 変更後に同じ 2 つを同一入力で再実行 | 全 PASS / `HUMAN_ESCALATED`・priority 1 touches-HO・exit 2 |
 | 変異 | 追加 5 行を **1 行ずつ** 消した ho-paths.md を `resolve_ho_patterns(cli_path)` で与え、対応するテストだけが FAIL すること。各回の `ho_paths_source` と FAIL した assertion を記録 | 5/5 で対応テストが FAIL |
-| 変異（深さ） | `.codex/hooks/**/*.sh` を `.codex/hooks/*.sh` に縮めた ho-paths.md で TC-07 と AC-4（(iv) の代表パス `.codex/hooks/a/x.sh`）が FAIL すること（R-001） | FAIL |
-| 変異（AC-4） | 抽出対象テキスト・対応表・`KNOWN_GAPS` を引数で渡せる形にして、HO ファイルを書き換えずに TC-10 の (a)〜(h) を与える | すべて FAIL |
+| 変異（深さ） | `.codex/hooks/**/*.sh` を `.codex/hooks/*.sh` に縮めた ho-paths.md で TC-07 が FAIL し、縮めた表のパース結果と、写像先を同じ文字列に縮めた対応表を検査関数に直接渡したとき `pair` 失敗に代表パス `.codex/hooks/a/x.sh` の失敗検査項目が `{iv-a, iv-b}` で、同じ組に `ii` が出ないこと（写像先欠落だけで合格としない / R-001・R-033） | FAIL |
+| 変異（AC-4） | 抽出対象テキスト・パターン集合・対応表・`KNOWN_GAPS` を検査関数に直接渡し、HO ファイルを書き換えずに TC-10 (a)〜(j)・TC-10b・TC-10c (k)〜(n3)・TC-10d・TC-17 を与える | 期待する種別・対象・検査項目で FAIL（TC-10b は PASS） |
 
 ログは `evidence/test-runs/` に保存する。
 
@@ -140,8 +146,8 @@ arbiter（`scripts/ai-loop/arbiter.py`）が読む `docs/ai/ai-loop/ho-paths.md`
 | Step | 内容 | Output | 🚩 |
 |---|---|---|---|
 | S-0 | ベースライン: 変更前で `test_arbiter.py` 全 PASS、RED-2、`sh tests/run-tests.sh` の所要時間を記録 | evidence/test-runs/baseline.log | 🚩 既存テストが緑であること |
-| S-1 | 新テスト追加（TC-01〜TC-10, TC-17, TC-20）→ RED-1。AC-4 の FAIL が対応表の新規行（7 行）に限られることを実測で確認 | test_arbiter.py / red.log | 🚩 期待どおり FAIL・差が対応表の新規行の範囲内 |
-| S-2 | ho-paths.md の末尾に 7 行と例を追加 → GREEN | ho-paths.md / green.log | 🚩 全 PASS |
+| S-1 | 新テスト追加（TC-01〜TC-10d, TC-17。TC-20 は追加しない）→ RED-1。TC-20 の証跡手順で AC-4 の失敗集合が期待どおり（`pair` 組集合・`depth` 6 キー・他 0 件）であることを実測で確認 | test_arbiter.py / red.log | 🚩 期待どおり FAIL・差が対応表の新規行の範囲内 |
+| S-2 | ho-paths.md の末尾に 7 行と例、「touches-HO 判定ルール」節の残存脅威（K-3）段落を追加し、最終形にしてから GREEN（以後に表・テストを再編集したら S-2〜S-4 の証跡を取り直す / R-030） | ho-paths.md / green.log | 🚩 全 PASS |
 | S-3 | 変異注入（D-4） | mutation.log | 🚩 5/5 + 深さ + AC-4 |
 | S-4 | `sh scripts/sync-plugin-plangate.sh` → コミット済み生成物との差分 0 を確認（drift-check と同じ比較）。plugin 同梱の写しを、**上流の ho-paths.md が無い cwd** で実行し、`ho_paths_source` が同梱の表を指すことを確認（R-004） | plugin 差分 / plugin.log | 🚩 drift 0・PASS・source が同梱 |
 | S-4b | ta-125 を追加し、ta-30 TC-08 を上流表の無い cwd で実行する形に直す。AC-4 を壊した状態で ta-125 が FAIL することを確認（TC-18 / TC-19） | ta-125 / ta-30 / ta125.log | 🚩 positive control |
