@@ -26,7 +26,9 @@ ai-loop の arbiter（`scripts/ai-loop/arbiter.py`）は `docs/ai/ai-loop/ho-pat
 ### In scope
 
 - ho-paths.md の HO パス一覧への 5 パターン追加（分類付き）
+- `.claude/commands/**/*.md`・`.claude/agents/**/*.md` の 2 行追加（EH-3 との深さの差の是正）
 - Plugin 同梱の写しの同期（sync スクリプト経由）
+- `tests/extras/ta-125-ho-paths-parity.sh` の新規追加と `ta-30` TC-08 の修正（AC-4 を CI で回帰を止める層にする）
 - arbiter のテスト追加（5 パターン × touches-HO、arbitrate の HUMAN_ESCALATED）
 - EH-3 正本と ho-paths.md の差を検出するテスト（AC-4 の判断結果。plan.md D-3）
 
@@ -40,16 +42,17 @@ ai-loop の arbiter（`scripts/ai-loop/arbiter.py`）は `docs/ai/ai-loop/ho-pat
 - AC-1: `docs/ai/ai-loop/ho-paths.md` の表に 5 パターンを HO 分類付きで追加する
 - AC-2: Plugin 同梱の `references/ho-paths.md` を `scripts/sync-plugin-plangate.sh` で同期し、drift check が通る
 - AC-3: 5 パターンそれぞれについて arbiter が `HUMAN_ESCALATED`（touches-HO）を返すテストを追加する。変更前の ho-paths.md ではテストが FAIL する
-- AC-4: `check-plan-hash.sh` の HO 対象と `ho-paths.md` の表の差を検出する仕組みの要否を判断し、入れる場合は実装、入れない場合は理由を残す（判断: 入れる。plan.md D-3）
+- AC-4: `check-plan-hash.sh` の HO 対象と `ho-paths.md` の表の差を検出する仕組みの要否を判断し、入れる場合は実装、入れない場合は理由を残す（判断: 入れる。方式は「EH-3 パターン → ho-paths.md パターン + 代表パス」の対応表で照合する。CI では ta-125 で実行し skip を FAIL とする。plan.md D-3 / Human 決定 2026-12-16）
 - AC-5: 追加パターンが本来 clean であるべきパスを巻き込まない（negative control）。既存の arbiter テストが回帰しない
 
 ## Notes from Refinement
 
 - Issue 本文の AC-1〜AC-4 を採用し、AC-5（巻き込み・回帰）を追加した
+- Human 決定（2026-12-16、「全部推奨案で」）: `.claude/commands/`・`.claude/agents/` に `**/*.md` 行を追加 / `.claude/rules/`・`.github/workflows/` の入れ子は V2 / ta-125 追加と ta-30 TC-08 の修正 / AC-4 は対応表方式
 - ho-paths.md 自身が HO-contract のため、この変更を含む run は ai-loop では escalate される（想定どおり）
 
 ## Estimation Evidence
 
 - Risks: パターン記法の意味論の差（arbiter の `*` は 1 セグメント、EH-3 の `case` の `*` は `/` をまたぐ）。plan.md D-2
-- Unknowns: 上流の `test_arbiter.py` が CI で直接実行されない（plan.md Q-2）
+- Unknowns: 上流の `test_arbiter.py` が CI で直接実行されない（plan.md Q-2 → ta-125 で解消する計画）
 - Assumptions: sync スクリプトと drift-check job は現行どおり動く

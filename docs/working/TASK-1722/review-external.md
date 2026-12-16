@@ -47,6 +47,11 @@ created_by: orchestrator
 | R-017 | R3 | major | **新クラス**: 独立直積の候補数に上限が無い | reflected | plan D-3-4 / TC-10(c3) | |
 | R-018 | R3 | major | **新クラス**: `git ls-files` が別 index を読んでも検知できない | reflected | plan D-3-4 | |
 | R-019 | R3 | minor | `ho_paths_source` が symlink 先・パス表記差を保証しない | reflected | TC-19 | |
+| R-020 | R4 | major | **新クラス**: 代表パスを空にすると (iii)(iv) を実行せずに通る | reflected | plan D-3-2(o) / TC-10(i) | 件数 1〜3 |
+| R-021 | R4 | major | `KNOWN_GAPS` の削除・差し替えを検出できない | reflected | plan D-3-3(vi) / TC-10(j) | 「例外の陳腐化」と同型。深さ代表の必須化 |
+| R-022 | R4 | major | **新クラス**: (iv) が first-match の返却パターンに依存し、表の並べ替えで正常な HO が FAIL | reflected | plan D-3-2(iv) / TC-10b | 写像先単体の一致 + boundary を分離 |
+| R-023 | R4 | major | ta-125 の HO 表が cwd 依存で解決される | reflected | plan D-3-4 / TC-18(e) | 「解決元のすり替え」と同型 |
+| R-024 | R4 | minor | **新クラス**: 同期後に元文書を変更でき、drift 証跡が失効 | reflected | todo T-08 ← T-08c、T-08b ← T-08 | |
 
 `reflected_in(commit)` は本 plan パッケージの初回コミット（C-3 前の draft）。
 
@@ -61,6 +66,9 @@ created_by: orchestrator
 | 例外の陳腐化 | 是正済みの差が例外表に残り、同じ組の退行を再び許す | R2 | 完全一致（R-009） | R1 には例外表そのものが無かった（R-001 の是正で生まれた） |
 | 候補数の爆発 | `*` 15 個で 1,400 万候補、CI 10 分枠を消費 | R3 | 上限で即 FAIL（R-017） | R2 は直積展開（R-011）を導入した直後で、量の軸を見ていなかった |
 | 検査母集団のすり替え | `GIT_INDEX_FILE` 等で別 index を読ませても exit 0 | R3 | env 隔離 + toplevel 照合（R-018） | R2 は「テストが実行されたか」（testsRun）を見ており、実行の入力が正しいかの層を見ていなかった |
+| 代表検査の空集合通過 | 対応表の代表パスを `[]` にすると (iii)(iv) が 0 回実行で PASS | R4 | 件数 1〜3 を検査（R-020） | R1〜R3 は展開モデルで、代表パスを渡す入口が存在しなかった（Q-3 のモデル変更で生まれた） |
+| 先行一致への誤依存 | 表の行順を入れ替えると HO のままでも (iv) が FAIL | R4 | 写像先単体の一致と boundary を分離（R-022） | 旧モデルは HO 判定の値だけを見ており、返却パターン文字列への依存は R4 の設計で入った |
+| 同期後の証跡失効 | T-08（同期・drift）の後に T-08c で元文書を変更できる | R4 | 依存順の固定（R-024） | R1〜R3 の配布版指摘は実行時の解決元に集中し、作業順と証跡の鮮度の層を見ていなかった |
 
 ## 未収束の扱い
 
