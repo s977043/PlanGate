@@ -1,0 +1,5 @@
+{"ts":"2026-12-16T10:00+09:00","phase":"plan","decision":"Mode=high-risk（承認境界周辺の変更。mode-classification.md 例外ルール）","by":"ai"}
+{"ts":"2026-12-16T10:00+09:00","phase":"plan","decision":"5 パターンの分類: hooks.json 2 件=HO-settings、hooks/**/*.sh 2 件と check-approval-token-write.sh=HO-hook。新分類は作らない","by":"ai"}
+{"ts":"2026-12-16T10:00+09:00","phase":"plan","decision":"hooks の .sh は **/*.sh を採る（EH-3 の case の * は / をまたぐため。1 セグメントではサブディレクトリが素通り）","by":"ai"}
+{"ts":"2026-12-16T10:00+09:00","phase":"plan","decision":"AC-4 の差の検出は今回入れる（同型の取りこぼしが次の HO 拡張でも起きるため）","by":"ai"}
+{"ts":"2026-12-16T10:50+09:00","phase":"C-2","decision":"C-2 R3 で新クラス 2 件。§7-quater に従い打ち切らず、AC-4 の設計モデル見直しを Q-3 として Human に上げ、R4 は保留","by":"ai"}
