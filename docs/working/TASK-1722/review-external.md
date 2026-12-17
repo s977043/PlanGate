@@ -12,7 +12,7 @@ created_by: orchestrator
 
 > レビュー日時: 2026-12-16（R1〜R3、Human 決定後に R4〜R9）
 > レビューア: Codex CLI 0.171.0（`codex exec --sandbox read-only`、モデルは CLI 既定。ファイル変更・テスト実行なし）。各ラウンドで設計妥当性レーンとコードベース整合レーンを 1 プロンプトに併記
-> 判定: **WARN**（R9 で収束）— 累計 critical=0, major=32, minor=9（R-NNN 単位。R-036 は R7 の 3 件を集約した 1 件）。全件を plan / test-cases / todo に反映済み。WARN の理由: R9 の同型指摘の是正後ラウンドを行っていないこと、K-4 を Human レビューに置いていること
+> 判定: **WARN**（R9 で収束、R10 で R9 是正の有効性を確認・新クラス 0）— 累計 critical=0, major=32, minor=12（R-NNN 単位。R-036 は R7 の 3 件を集約した 1 件）。全件を plan / test-cases / todo に反映済み。WARN の理由: K-4 を Human レビューに置いていること、R10 は Codex 不可のため別モデル（Claude）で実施したこと
 
 ## 外部レビュー実行可否（必須）
 
@@ -68,6 +68,9 @@ created_by: orchestrator
 | R-039 | R8 | minor | `KNOWN_GAPS` 側の NUL と空白が未分離 | reflected | TC-10c (n2)(n3) | R-036 と同型 |
 | R-040 | R9 | major | `{ii, iv}` 完全一致でも (iv) 内の直接照合の欠落を検出できない | reflected | plan D-3-2(iv) iv-a/iv-b 分離 / TC-10c(o) / TC-20 `{ii, iv-b}` | R-037 と同型 |
 | R-041 | R9 | major | NUL・空白の変異が文字集合検査の欠落を他の `form` 失敗で隠せる | reflected | plan D-3-5 `form` 理由 / TC-10c(n)〜(n3) | R-033 と同型 |
+| R-042 | R10 | minor | TC-10c 行末に重複断片 `、(m) は form または gap` があり列が 6 つ | reflected | test-cases TC-10c | 表記の誤り（台帳に入れない） |
+| R-043 | R10 | minor | `pair` の失敗検査項目の値域が `ii/iii/iv` のまま（R-040 の追従漏れ） | reflected | plan D-3-5 | 先行一致への誤依存（R-022）と同型 |
+| R-044 | R10 | minor | `form` の理由の値域・併発の扱いが D-3-5 本文に無い | reflected | plan D-3-5 | 失敗種別の併発（R-035）と同型 |
 | R-024 | R4 | minor | **新クラス**: 同期後に元文書を変更でき、drift 証跡が失効 | reflected | todo T-08 ← T-08c、T-08b ← T-08 | |
 
 `reflected_in(commit)`: R-001〜R-019 は本 plan パッケージの初回コミット（a8f468f5）、R-020〜R-024 は 4b9b9b56、R-025〜R-041 は Human 決定反映の後続コミット。
@@ -109,4 +112,16 @@ created_by: orchestrator
 
 - **収束**: R9 で新しい回避クラスが出なかった（§7-quater。指摘ゼロではない）。R9 の同型 2 件（R-040 / R-041）は是正済みだが、是正後のラウンドは実施していない
 - R4 以降に出たクラスはすべて、AC-4 の検査関数の**結果契約と証跡手順**（空集合・先行一致・種別の帰属・旧表入力・失敗種別の併発）の層。対応表モデルの検出対象そのもの（EH-3 キー集合の過不足）を素通りする経路は R4〜R9 で示されていない
+## R10（2026-12-17 / 是正の検証ラウンド）
+
+- レビューア: **Claude 独立サブエージェント**（読み取り専用）。Codex CLI はワークスペースのクレジット切れで実行不可（`codex exec` rc=1）。Human 指示により代替。R1〜R9 とモデルが異なる
+- 方法: `scripts/ai-loop/arbiter.py` の `_ho_pattern_to_regex` / `boundary_check` / `parse_ho_paths_table` を 85a25c72 版と現行の ho-paths.md に当てて実測
+- 実測で確認: TC-20 の 15 組が `{ii, iv-b}`（旧表で clean、写像先単体は一致）/ TC-17 が `{iv-a, iv-b}`（`*` は `/` を跨がない）/ TC-10c(o) が `iv-a` のみ / NUL・空白は `boundary_check` で clean のため `form` charset が唯一の検出点（R-041 の是正は必要かつ有効）
+- 推測（未実行）: TC-10b 並べ替え正常系・TC-20 と GREEN 全件の非衝突
+- 指摘: minor 3（R-042〜R-044）、**新クラス 0**。是正は同型のため R11 は実施しない
+
+| ラウンド | 新クラス数 | 指摘（major / minor） |
+|---|---|---|
+| R10 | **0** | 0 / 3 |
+
 - 残存脅威: plan.md K-1〜K-4。特に K-4（代表パスの網羅性は Human レビューに置く）は Human 決定で受け入れたトレードオフ
