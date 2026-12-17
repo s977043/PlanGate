@@ -16,6 +16,7 @@ high-risk
 | 2026-12-16 18:50 | C-3 待ち | 対応表・`KNOWN_GAPS` を含めて Human の C-3 を待つ |
 | 2026-12-17 09:34 | C-2 | R10（Codex クレジット切れのため Human 指示で Claude 独立サブエージェント）。R-040/R-041 の是正を arbiter で実測し有効と確認。minor 3（R-042〜R-044）反映、新クラス 0 |
 | 2026-12-17 09:34 | C-3 待ち | Human の C-3 を待つ |
+| 2026-12-17 14:05 | BLOCKED | exec S-0 で Replan Trigger「既存テストの FAIL（S-0 で 1 件以上）」に該当し停止。`test_arbiter.py` 247 件 OK・RED-2 は AUTO_APPROVED/exit 0（期待どおり）。`sh tests/run-tests.sh` は rc=2・27 秒で中断（evidence/test-runs/baseline.log） |
 
 > 10:00〜10:50 はセッション内の作業順に基づく概算。18:10 は `date` の実測、18:20 / 18:50 は作業順に基づく概算。
 
@@ -23,7 +24,10 @@ high-risk
 
 - [x] H-1: Q-1 / Q-2 / Q-3 の決定（Human、2026-12-16）
 - [ ] H-2: C-3（Human）
-- [ ] exec（C-3 APPROVED 後）
+- [ ] exec（C-3 APPROVED 済み。S-0 で BLOCKED）
+  - blocker: ベースラインの `sh tests/run-tests.sh` が本 PBI と無関係に FAIL（ta-10 doctor-fix TC-7 / ta-100 Codex probe candidate の 2 件。ta-100 は「output parent path must not traverse symlinks」で runner ごと rc=2 中断。HEAD と base 85a25c72 の差は docs/working/TASK-1722/ のみ。macOS の TMPDIR `/var/folders/...`（`/var` → `/private/var` の symlink）由来の環境依存と推定・未確定）
+  - owner: human（進め方の判断）
+  - unblock_condition: ベースライン FAIL の扱い（環境依存として除外して進める / 原因確定まで保留 等）の Human 決定
 
 ## 計画からの変更点
 

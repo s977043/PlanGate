@@ -1,6 +1,6 @@
 # TASK-1722 INDEX
 
-- 現在フェーズ: C-3 待ち
+- 現在フェーズ: BLOCKED（C-3 APPROVED 後の exec S-0 で Replan Trigger 該当。詳細は status.md）
 - Mode: high-risk（承認境界周辺の変更。`lite_eligible=false`、C-3 同期・人間必須）
 - Human 決定（2026-12-16「全部推奨案で」）: Q-1 案 A / Q-2 案 A / Q-3 案 S（AC-4 は対応表モデル）
 - C-1: 簡易再実行 PASS（軽微 WARN 1: K-4。review-self.md）
