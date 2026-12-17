@@ -152,8 +152,6 @@ sh ~/plangate/install.sh --codex     # Codex のみ
 sh ~/plangate/install.sh --dry-run   # 変更内容を確認（実行しない）
 ```
 
-> **導入後**: hook 強制を有効化するには `~/plangate/bin/plangate doctor --fix` を実行してください。
->
 > **前提**: `install.sh` の manifest 生成・アンインストールには `python3` が必要です（未導入時は明示エラーで停止します）。
 
 ### Option C: `.claude/` を直接コピー
@@ -168,23 +166,10 @@ cp -r ~/plangate/.claude/ path/to/your-project/.claude/
 > 既存利用者や段階的移行を行う場合、plugin と `.claude/` のデュアル運用は技術的に可能ですが、同名 Skill / コマンドの解決順に注意してください。
 > plugin 側を明示的に呼び出す場合は `plangate:<skill-or-agent>` prefix を使用します。詳細は [plugin 移行ガイド](docs/plangate-plugin-migration.md) を参照してください。
 
-### 導入後: hook 強制を有効化する 🚨 必須
+### Hook の確認
 
-> ⚠️ **重要**: clone / plugin 導入だけでは **hook 強制（EH-1〜EH-9 のゲート不変条件検査）が配線されません**。本コマンドを実行しないと PlanGate の核となる承認境界保護が無効状態のままになります。
-
-clone / plugin 導入直後に、必ず次の 1 コマンドを実行して `.claude/settings.json` への hook 配線を確立してください:
-
-```bash
-bin/plangate doctor --fix
-```
-
-> **前提コマンド**: 本コマンドが配線する EH-13（承認トークン書き込みガード）は **`jq` と `sed` を必須**とします（v8.19.0 で fail-closed 化）。いずれかが PATH に無いと **Edit / Write と Bash が `exit 2` で止まります**。詳細と適用境界は [段階的導入ガイド §1](docs/staged-adoption-guide.md)、回避策は [CHANGELOG](CHANGELOG.md) を参照してください。
-
-- `--fix` は `.claude/settings.example.json` を正本に hooks を **merge-only**（既存キー温存）で適用し、EH-8 スクリプトに実行ビットを付与し、`.gitignore` に必要な除外を追記し、`docs/working/` を作成します。実行前に確認を求めます。
-- 事前に変更計画だけ確認したい場合は `bin/plangate doctor --fix --dry-run`（一切書き換えません）。
-- CI など非対話環境では `bin/plangate doctor --fix --yes` で確認をスキップします（`--yes` 無しの非対話実行は安全のため中断します）。
-- `bin/plangate doctor` 単体は配線状態を検査するのみで、何も書き換えません。
-- gh / codex は自動インストールしません。未導入時は案内のみ表示します。
+Plugin 単体では編集を強制停止できません。PlanGate 本体のルートで `bin/plangate doctor --fix --dry-run` を使うと、本体向けの設定案を確認できます。別の導入先の設定は修復されません。
+承認を必須にする場合は、各プロジェクトの配線を確認し、隔離環境で承認済みの編集が通り、未承認の編集が止まることを実測してください。
 
 ## 仕組み
 

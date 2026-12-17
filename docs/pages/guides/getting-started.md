@@ -68,7 +68,7 @@ Phase 0 は「Day 1 で体験する」フェーズです。ultra-light モード
 ### ステップ 1: リポジトリに PlanGate を設定する
 
 ```bash
-bin/plangate init TASK-1604
+bin/plangate init TASK-9876
 ```
 
 `init` コマンドは `docs/working/TASK-<番号>/` ディレクトリを作成し、作業コンテキスト管理の起点となるファイルを配置します。Phase 0 では `.claude/settings.json` の hooks 未配線でも問題ありません。
