@@ -1,10 +1,10 @@
 # 公開ページの検証
 
-Docker（linux/amd64）、Git、Python 3、Node.js 22 と npm が必要です。
+対象リポジトリの Pages を読み取れる 読み取り専用の環境変数 PAGES_READ_ONLY_TOKENと Docker（linux/amd64）、Git、Python 3、Node.js 22 と npm が必要です。
 リポジトリ直下で対象変更をコミット後、比較元を指定して実行します。
 
 ```sh
-bash scripts/pages/check.sh origin/main
+INPUT_TOKEN="$PAGES_READ_ONLY_TOKEN" bash scripts/pages/check.sh origin/main
 ```
 
 変更した公開 Markdown を lint し、比較元と HEAD の docs を GitHub Pages の Jekyll イメージで /PlanGate 配下にビルドします。
