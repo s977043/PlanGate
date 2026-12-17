@@ -23,7 +23,7 @@ PBI
 
 ## 2A. Claude Code で計画する
 
-別のプロジェクトで `--scope local` を指定した場合、練習用リポジトリには引き継がれません。ここで `claude plugin list` を確認し、未導入なら登録済みの Marketplace から `claude plugin install plangate@plangate --scope local` を実行します。再度一覧で有効化を確認してください。
+別のプロジェクトで `--scope local` を指定した場合、練習用リポジトリには引き継がれません。ここで `claude plugin list` を確認し、別のプロジェクトの項目が disabled と表示されることがあります。練習先にまだ導入していなければ、登録済みの Marketplace から `claude plugin install plangate@plangate --scope local` を実行します。再度一覧で有効化を確認してください。
 
 同じ場所で `claude` を起動し、Claude Code の入力欄に以下を貼ります。
 
