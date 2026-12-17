@@ -126,3 +126,41 @@ created_by: orchestrator
 | R10 | **0** | 0 / 3 |
 
 - 残存脅威: plan.md K-1〜K-4。特に K-4（代表パスの網羅性は Human レビューに置く）は Human 決定で受け入れたトレードオフ
+
+## V-3（実装後外部レビュー / exec 2026-12-18）
+
+- レビューア: **Codex 不可・別モデルで代替**。Codex CLI はワークスペースのクレジット切れで実行不可（§7-ter の unavailable。Human 指示により Claude の独立サブエージェント〔読み取り専用〕で代替）。代替観点: 別コンテキストの独立エージェントが実装差分を実行ベースで検証。未充足リスク: R1〜R9 と異なるモデル系統の視点が欠ける
+- 対象: `85a25c72..HEAD` の ho-paths.md / test_arbiter.py / ta-125 / ta-30 / README
+
+### V-3 R1（2026-12-18 / 設計整合・素通り経路）
+
+- 実測: test_arbiter.py 277 件 OK、ta-125 単独 PASS、harness 経由で ta-125 TC-01・ta-30 TC-08 PASS。配布写しのパース結果 28 件が正本と一致
+- 7 パターンの別表記（空ベース名・`//`・末尾 `/`・ゼロ幅文字・拡張子違い）: HO / unsafe-path / clean が EH-3 と同範囲（実行確認）
+- 指摘（すべて info、**新クラス 0**）:
+
+| ID | severity | status | reflected_in | notes |
+|---|---|---|---|---|
+| R-045 | info | accepted | — | ta-30 を standalone 実行すると `FIXTURES_DIR` 未設定で TC-08 が FAIL（既存の harness 専用設計。本変更と無関係）。standalone 結果を証跡に使わない |
+| R-046 | info | accepted | — | 深さ代表は抜き取りで全深さを保証しない。K-4 と同型（既知クラス） |
+| R-047 | info | V2 | handoff §3 | `.codex/config.toml` は arbiter / EH-3 とも HO 外。将来 config で hook を無効化できるなら迂回経路。#1226 の範囲判断のため本 PBI 外 |
+
+### V-3 R2（2026-12-18 / R1 と是正そのものを疑う）
+
+- 焦点: `resolve_ho_parity_sources` の順序変更で上流が skip に落ちる経路、ta-125 のモジュール取り違え、ta-30 TC-08 変更の set -eu 下の中断・誤 PASS、CI（ubuntu）での正常系
+- 実測: ta-125 `run=1 skipped=0 ok=True`、test_arbiter.py 277 件 OK、上流と同梱写しが cmp 一致。他はコード読解（推測と明記）
+- 指摘（**新クラス 0**）:
+
+| ID | severity | status | reflected_in | notes |
+|---|---|---|---|---|
+| R-048 | minor | accepted | handoff §2 | symlink 検査が ho-paths.md 側のみで、`check-plan-hash.sh` が symlink ならリンク先を正本として照合する（推測）。R1 の「解決元検査」と同型。前ラウンドが見なかった理由: R1 は表側の解決元だけを対照にした。上流の正本は実ファイルで変更は C-4 で人が見るため、再編集（証跡の取り直し）は行わない |
+| R-049 | info | accepted | — | ta-125 harness で root の cd が失敗すると set -e で全体停止（PASS にはならない。他 extras と同形） |
+| R-050 | info | — | — | TC-08 の一時 cwd 実行で arbiter の cwd 段を確実に外せている（是正有効の確認） |
+
+### V-3 収束
+
+| ラウンド | 新クラス数 | 指摘（major / minor / info） |
+|---|---|---|
+| V-3 R1 | **0** | 0 / 0 / 3 |
+| V-3 R2 | **0** | 0 / 1 / 2 |
+
+- 2 ラウンド連続で新しい回避クラスなし（§7-quater の下限 2 ラウンドを充足）。残存脅威は plan.md K-1〜K-4 と R-048
