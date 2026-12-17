@@ -17,6 +17,7 @@ high-risk
 | 2026-12-17 09:34 | C-2 | R10（Codex クレジット切れのため Human 指示で Claude 独立サブエージェント）。R-040/R-041 の是正を arbiter で実測し有効と確認。minor 3（R-042〜R-044）反映、新クラス 0 |
 | 2026-12-17 09:34 | C-3 待ち | Human の C-3 を待つ |
 | 2026-12-17 14:05 | BLOCKED | exec S-0 で Replan Trigger「既存テストの FAIL（S-0 で 1 件以上）」に該当し停止。`test_arbiter.py` 247 件 OK・RED-2 は AUTO_APPROVED/exit 0（期待どおり）。`sh tests/run-tests.sh` は rc=2・27 秒で中断（evidence/test-runs/baseline.log） |
+| 2026-12-17 14:15 | exec | Human 決定（AskUserQuestion「既存 FAIL として除外し続行」）: ta-10 TC-7 / ta-100 を S-0 のベースライン FAIL として記録し、S-5 は新規 FAIL 0 で判定。ta-100 中断で走らない extras は `PG_EXTRAS_EXCLUDE` で ta-100 を外した run で補う。最終判定は CI |
 
 > 10:00〜10:50 はセッション内の作業順に基づく概算。18:10 は `date` の実測、18:20 / 18:50 は作業順に基づく概算。
 
