@@ -13,7 +13,7 @@
 | Claude Code 用 CLI 導入（install.sh --claude） | 配布元の clone にスクリプトあり | 自動配線なし | 追加設定前は対象外 |
 | Codex 用 CLI 導入（install.sh --codex） | 配布元の clone にスクリプトあり | スキル展開のみでは登録なし | 追加設定前は対象外 |
 | Claude Code の追加設定（guarded setup） | リポジトリに実体と設定例あり | プロジェクトごとに確認 | EH-2 単体で停止応答を確認。実セッションは未確認 |
-| Codex の追加設定（guarded setup） | リポジトリに設定・ブリッジ・ラッパーあり | 過去の測定で登録 0 件。現在の端末では要再確認 | ブリッジ単体では未承認でも許可。今回の実セッションは未確認 |
+| Codex の追加設定（guarded setup） | リポジトリに設定・ブリッジ・ラッパーあり | 過去の測定では設定の読み込みに失敗。現在の登録数は要確認 | ブリッジ単体では未承認でも許可。今回の実セッションは未確認 |
 
 - **Plugin** — [配布内容](https://github.com/s977043/PlanGate/tree/85a25c72/plugin/plangate) の両マニフェストと `hooks/` を確認します。後者は場所を確保するファイルだけです。
 - **CLI** — [install.sh](https://github.com/s977043/PlanGate/blob/85a25c72/install.sh) の各オプションに `--dry-run` を追加し、展開先を確認します。`bin/plangate init` による作業ディレクトリの作成も、編集前チェックの登録確認には使えません。
