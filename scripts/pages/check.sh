@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-base=${1:?pass base commit}
+pages_token=${INPUT_TOKEN:?set INPUT_TOKEN}
+unset INPUT_TOKEN PAGES_READ_ONLY_TOKEN
+base=$(git merge-base "${1:?pass base commit}" HEAD)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 image=ghcr.io/actions/jekyll-build-pages@sha256:6791ebfd912185ed59bfb5fb102664fa872496b79f87ff8b9cfba292a7345041
@@ -26,7 +28,7 @@ for ref in base head; do
   mkdir "$tmp/$ref"
   git archive "$rev" docs | tar -x -C "$tmp/$ref"
   printf '\nbaseurl: /PlanGate\n' >> "$tmp/$ref/docs/_config.yml"
-  docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --platform linux/amd64 -v "$tmp/$ref:/work" \
+  INPUT_TOKEN="$pages_token" docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --platform linux/amd64 -v "$tmp/$ref:/work" \
     -e INPUT_TOKEN -e GITHUB_WORKSPACE=/work -e GITHUB_REPOSITORY=s977043/PlanGate \
     -e INPUT_SOURCE=docs -e INPUT_DESTINATION=site -e INPUT_BUILD_REVISION="$(git rev-parse "$rev")" \
     -e GITHUB_API_URL=https://api.github.com "$image"

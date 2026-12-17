@@ -1,3 +1,5 @@
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,6 +8,27 @@ from check_links import broken
 
 
 class LinkTest(unittest.TestCase):
+    def test_comparison(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base, head = Path(tmp, "base"), Path(tmp, "head")
+            base.mkdir()
+            head.mkdir()
+            broken_link = '<a href="missing.html">link</a>'
+            for before, after, code, counts in [
+                (broken_link, broken_link, 0, "1, fixed: 0, new: 0"),
+                (broken_link, "", 0, "0, fixed: 1, new: 0"),
+                ("", broken_link, 1, "0, fixed: 0, new: 1"),
+            ]:
+                with self.subTest(counts=counts):
+                    (base / "index.html").write_text(before)
+                    (head / "index.html").write_text(after)
+                    result = subprocess.run(
+                        [sys.executable, Path(__file__).with_name("check_links.py"), base, head],
+                        capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertIn("existing warnings: " + counts, result.stdout)
+
     def test_public_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

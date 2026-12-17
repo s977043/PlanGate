@@ -1,6 +1,7 @@
 # 公開ページの検証
 
 対象リポジトリの Pages を読み取れる 読み取り専用の環境変数 PAGES_READ_ONLY_TOKENと Docker（linux/amd64）、Git、Python 3、Node.js 22 と npm が必要です。
+信頼できるチェックアウトでのみ、Pages と contents の読み取りに限定したトークンを使用してください。比較元と HEAD の共通祖先を基準にします。
 リポジトリ直下で対象変更をコミット後、比較元を指定して実行します。
 
 ```sh
