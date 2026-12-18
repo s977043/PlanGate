@@ -155,7 +155,18 @@ else
   fi
   for _t123_entry in docs/ai/ai-loop/README.md \
     plugin/plangate/skills/ai-loop-cycle/references/README.md; do
-    if grep -E '^> \[[^]]+\]\(' "$_T123_ROOT/$_t123_entry" | grep -qF '](https://github.com/s977043/PlanGate/blob/main/docs/ai/ai-loop-v2/preview-try.md)'; then
+    if python3 -I -B - "$_T123_ROOT/$_t123_entry" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+visible = re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S)
+url = "https://github.com/s977043/PlanGate/blob/main/docs/ai/ai-loop-v2/preview-try.md"
+link = r"^> \[[^\]\n]+\]\(" + re.escape(url) + r"\)"
+sys.exit(0 if re.search(link, visible, re.M) else 1)
+PY
+    then
       _t123_pass "TC-06: upstream preview link in $_t123_entry"
     else
       _t123_fail "TC-06: missing upstream preview link in $_t123_entry"
