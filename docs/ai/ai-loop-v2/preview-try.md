@@ -98,7 +98,7 @@ Human C-4 の最終判断への参照 =
 
 ## 変種を試す
 
-上の DB 不在のような状況を模擬するには、実データを使わず、同梱 fixture の写しを書き換えて `--fixture` で渡せます。既定 2 シナリオ以外は期待値の照合をせず、イベント列だけを表示します。
+上の DB 不在のような状況を模擬するには、実データを使わず、同梱 fixture の写しを書き換えて `--fixture` で渡せます。`--fixture` を指定すると、同梱ファイルをそのまま渡しても期待値を照合しません。イベント列と判定結果を表示し、正常終了時は `RESULT: SHOWN` と出ます。
 
 ```sh
 cp tests/fixtures/ai-loop-v2/delivery/repair-convergence.json /tmp/my.json
@@ -124,7 +124,7 @@ runtime が fixture を受け付けない場合も `ERROR:` で終わります�
 
 ## 意見の出し方
 
-次のフォームから issue を作成してください（`feedback` / `ai-loop` ラベルとタイトル接頭辞 `[ai-loop-v2-preview]` とその直後の半角スペース が付きます）。
+次のフォームから issue を作成してください（`feedback` / `ai-loop` ラベルとタイトル接頭辞 `[ai-loop-v2-preview]` とその直後の半角スペースが付きます）。
 
 <https://github.com/s977043/plangate/issues/new?template=ai-loop-v2-preview-feedback.yml>
 
