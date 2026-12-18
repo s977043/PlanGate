@@ -138,3 +138,13 @@ class Incremental(unittest.TestCase):
         newer = dict(base, validator_ref="run-event-validator/2")
         with self.assertRaisesRegex(ValueError, "rollback"):
             vectors.check_version(newer, base)
+
+    def test_base_bump_does_not_mask_pr_change(self):
+        import validator_vectors as vectors
+        fork = vectors.check()
+        base = dict(fork, validator_ref="run-event-validator/2")
+        merged = copy.deepcopy(base)
+        merged["vectors"]["limit"]["accepted"] = False
+        with self.assertRaisesRegex(ValueError, "without a validator bump"):
+            vectors.check_history([fork, base], merged)
+        vectors.check_history([fork, base], base)

@@ -58,5 +58,5 @@ jobs:
         run: |
           set -eu
           base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
-          python3 validator_vectors.py "$base"
+          python3 validator_vectors.py "$base" "$BASE_SHA"
           python3 -m unittest -v test_incremental test_delivery_v2

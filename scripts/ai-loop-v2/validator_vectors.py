@@ -1,9 +1,9 @@
 """Run from the owner directory. Pass the merge-base commit to check version drift."""
 import json
 from pathlib import Path
-import sys
-import subprocess
 import re as regex
+import subprocess
+import sys
 
 import run_event as re
 
@@ -48,22 +48,32 @@ def check():
     return current
 
 
-def compare_history(commit):
+def historical_vectors(commit):
     if not regex.fullmatch("[0-9a-f]{40}", commit):
         raise ValueError("expected full merge-base SHA")
-    current = check()
     # ls-tree succeeds with no output only for a missing path. Git errors must fail CI.
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=PATH.parent)
 
     if git("ls-tree", commit, "--", PATH.name):
-        base = json.loads(git("show", f"{commit}:./{PATH.name}"))
-        check_version(base, current)
-    elif b"VALIDATOR_REF" in git("show", f"{commit}:./run_event.py"):
+        return json.loads(git("show", f"{commit}:./{PATH.name}"))
+    if b"VALIDATOR_REF" in git("show", f"{commit}:./run_event.py"):
         raise ValueError("missing historical vectors for an existing validator")
+    return None
+
+
+def check_history(history, current):
+    # A merge commit inherits the base branch's validator bump. Check that
+    # branch as well, so its bump cannot mask a change introduced by the PR.
+    if history:
+        for previous in history:
+            check_version(previous, current)
     elif current["validator_ref"] != "run-event-validator/1":
         raise ValueError("initial vector set must start at version 1")
 
 
 if __name__ == "__main__":
-    compare_history(sys.argv[1])
+    if len(sys.argv) < 2:
+        raise SystemExit("expected a merge-base commit")
+    history = [historical_vectors(sha) for sha in dict.fromkeys(sys.argv[1:])]
+    check_history([item for item in history if item is not None], check())
