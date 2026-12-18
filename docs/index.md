@@ -8,6 +8,8 @@ PlanGate は **「計画の精度が実装品質を方向づける」** とい�
 
 ## 新規利用者: 最初に読む
 
+導入済みの方は [Claude Code・Codex で初めての計画を作る](./pages/guides/first-plan.md) から始められます。
+
 PlanGate を初めて知った方は、まず **[Why PlanGate][why-plangate]**（約 3 分）で「自分に必要か」を判断してください。その後、以下の順に **15-30 分** で読むことを推奨します。
 
 1. **[PlanGate ガイド](./plangate.md)** — 全体像・5 フェーズ・解決する問題（約 5 分）
