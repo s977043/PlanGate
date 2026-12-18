@@ -1,10 +1,14 @@
 # PlanGate Examples
 
+Try [a duplicate notification bug](notification-retry/README.md) locally with Node.js. No setup or credentials required.
+
+## Worked example
+
 A complete worked example showing PlanGate artifacts for a real-world task.
 
 ## Scenario
 
-**"Add user registration to a Node.js/Express API"**
+Add user registration to a Node.js/Express API.
 
 `POST /api/users` with email validation, bcrypt password hashing (cost=12), and PostgreSQL storage.
 
