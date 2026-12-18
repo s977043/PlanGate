@@ -1,5 +1,10 @@
 # PlanGate Model Profiles — 仕様 + マトリクス
 
+> **種別**: 規範（設定仕様）
+> **効力**: あり（値の正本は [`model-profiles.yaml`](./model-profiles.yaml)。`scripts/ai-dev-workflow --profile` で使う。上流リポジトリの clone 時のみ）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: 実行モデルごとの reasoning effort / verbosity / context budget / adapter などの差分を設定層に閉じ込め、Gate や Artifact schema はモデル非依存に保つための仕様。
+>
 > **Status**: v2（#197 / PBI-HI-003 で edit_interface_preference / retry_strategy /
 > context_acquisition / provider_capabilities / telemetry_tags を追加。v1 は
 > 後方互換維持＝schema `version` は 1/2 両対応）
@@ -28,10 +33,10 @@
 | `gpt_6_sol` | gpt-6-sol | default_reasoning | outcome_first | `gpt-6-sol` |
 | `gpt_6_astra` | gpt-6-astra | advanced_reasoning | outcome_first_strict | `gpt-6-astra` |
 | `gpt_6_luna` | gpt-6-luna | fast_lightweight | explicit_short | `gpt-6-luna` |
-| `gpt-5_5` | gpt-5 | default_reasoning | outcome_first |
-| `gpt-5_5_pro` | gpt-5-pro | advanced_reasoning | outcome_first_strict |
-| `gpt-5_mini` | gpt-5-mini | fast_lightweight | explicit_short |
-| `legacy_or_unknown` | legacy | unknown | legacy_or_unknown |
+| `gpt-5_5` | gpt-5 | default_reasoning | outcome_first | — |
+| `gpt-5_5_pro` | gpt-5-pro | advanced_reasoning | outcome_first_strict | — |
+| `gpt-5_mini` | gpt-5-mini | fast_lightweight | explicit_short | — |
+| `legacy_or_unknown` | legacy | unknown | legacy_or_unknown | — |
 
 `model_id` は Codex CLI の `--model` に渡す公開 ID。既存 profile は後方互換のため
 この値を持たず、launcher からは選択できない。**GPT-6 の 3 profile は評価候補であり、
@@ -61,32 +66,32 @@
 
 ## 4. reasoning_effort × mode × profile マトリクス
 
-PlanGate 5 mode 別の推奨 reasoning effort:
+PlanGate 5 mode 別の推奨 reasoning effort（§4〜§6 の値の正本は [`model-profiles.yaml`](./model-profiles.yaml)。表は同ファイルからの抜粋で、食い違ったら yaml を正とする）:
 
-| PlanGate mode | gpt-5_5 | gpt-5_5_pro | gpt-5_mini | legacy_or_unknown |
-|---|---|---|---|---|
-| ultra-light | low | low | low | low |
-| light | low | medium | low | low |
-| standard | medium | high | low | medium |
-| high-risk | high | high | medium | high |
-| critical | high | high (xhigh 可) | **disallowed** | high |
+| PlanGate mode | gpt_6_sol | gpt_6_astra | gpt_6_luna | gpt-5_5 | gpt-5_5_pro | gpt-5_mini | legacy_or_unknown |
+|---|---|---|---|---|---|---|---|
+| ultra-light | low | low | low | low | low | low | low |
+| light | low | medium | low | low | medium | low | low |
+| standard | medium | high | low | medium | high | low | medium |
+| high-risk | high | high | medium | high | high | medium | high |
+| critical | xhigh | xhigh | **disallowed** | high | high (xhigh 可) | **disallowed** | high |
 
 ### 補足
 
 - `gpt-5_5_pro` の critical で `xhigh` を選択する場合、`allowed_efforts: [low, medium, high, xhigh]` により構造的に許容
-- `gpt-5_mini` は `disallowed_modes: [critical]` で **critical mode を実効的に禁止**（高リスクタスクを軽量モデルで実行しない）
+- `gpt-5_mini` と `gpt_6_luna` は `disallowed_modes: [critical]` で **critical mode を実効的に禁止**（高リスクタスクを軽量モデルで実行しない）
 
 ## 5. verbosity_by_phase × profile
 
 phase 別の出力 verbosity（low / medium / high）:
 
-| Phase | gpt-5_5 | gpt-5_5_pro | gpt-5_mini | legacy_or_unknown |
-|---|---|---|---|---|
-| classify | low | low | low | low |
-| plan | medium | medium | low | medium |
-| execute | low | low | low | medium |
-| review | medium | high | low | medium |
-| handoff | medium | medium | low | medium |
+| Phase | gpt_6_sol | gpt_6_astra | gpt_6_luna | gpt-5_5 | gpt-5_5_pro | gpt-5_mini | legacy_or_unknown |
+|---|---|---|---|---|---|---|---|
+| classify | low | low | low | low | low | low | low |
+| plan | medium | medium | low | medium | medium | low | medium |
+| execute | low | low | low | low | low | low | medium |
+| review | medium | high | low | medium | high | low | medium |
+| handoff | medium | medium | low | medium | medium | low | medium |
 
 ## 6. context_budget_policy
 
@@ -94,9 +99,9 @@ phase 別の出力 verbosity（low / medium / high）:
 
 | 値 | 用途 | コスト | プロファイル例 |
 |----|------|------|--------|
-| `compact` | トークン節約優先、軽量タスク | 低 | gpt-5_mini |
-| `standard` | 標準、汎用 | 中 | gpt-5_5 / legacy_or_unknown |
-| `expanded` | 長文・大規模コンテキスト | 高 | gpt-5_5_pro |
+| `compact` | トークン節約優先、軽量タスク | 低 | gpt_6_luna / gpt-5_mini |
+| `standard` | 標準、汎用 | 中 | gpt_6_sol / gpt-5_5 / legacy_or_unknown |
+| `expanded` | 長文・大規模コンテキスト | 高 | gpt_6_astra / gpt-5_5_pro |
 
 ## 7. tool_policy（PBI-116-06 接続）
 
@@ -145,7 +150,7 @@ v2 追加（すべて任意フィールド・既存 v1 profile は無変更で v
 | `retry_strategy` | 失敗時の回復方針・回数・待機 | `on_edit_failure`{reread_then_retry_small_diff,retry_same,escalate} / `on_test_failure`{inspect_error_then_fix,retry_same,escalate} / `max_retries` 0-10 / `backoff`{none,linear,exponential} |
 | `context_acquisition` | 初期コンテキスト取得戦略 | `strategy`{dynamic_first,eager,lazy}（必須）/ `initial_context_budget`{compact,standard,expanded} |
 | `provider_capabilities` | provider 機能可否（判定根拠）| `supports_patch` / `supports_string_replace` / `supports_parallel_subagents`（bool）|
-| `telemetry_tags` | 公開安全な provider/世代ラベル | `provider` ∈ {openai, anthropic, claude_code, codex, unknown} / `generation` ∈ {gpt-5.5, gpt-5.5-pro, gpt-5-mini, legacy, unknown}（**固定 enum・free-form 不可**。鍵/アカウントID/社内モデル名を構造排除＝metrics-privacy §4/§5.4）|
+| `telemetry_tags` | 公開安全な provider/世代ラベル | `provider` ∈ {openai, anthropic, claude_code, codex, unknown} / `generation` は [`schemas/model-profile.schema.json`](../../schemas/model-profile.schema.json) の `generation` enum の値（**固定 enum・free-form 不可**。鍵/アカウントID/社内モデル名を構造排除＝metrics-privacy §4/§5.4）|
 
 ### retry_strategy と Tool Error Taxonomy の責務分離
 
@@ -174,7 +179,7 @@ minor・additive）として行い、free-form 化はしない。
 
 ### 移行と後方互換
 
-- 既存 4 profile を v2 へ移行済（`docs/ai/model-profiles.yaml` version: 2）。
+- v2 導入時点の既存 4 profile（gpt-5 系 3 件 + `legacy_or_unknown`）を v2 へ移行済（`docs/ai/model-profiles.yaml` version: 2）。GPT-6 の 3 profile はその後 v2 形式で追加。
 - `legacy_or_unknown` fallback は維持（安全側: escalate / lazy / patch 非対応）。
 - schema `version` は **1/2 両対応**（v1 設定は無変更で valid＝
   [versioning-stability-policy.md](./versioning-stability-policy.md) §2.1
@@ -187,11 +192,14 @@ minor・additive）として行い、free-form 化はしない。
 
 ## 9. critical mode 禁止の運用
 
-`gpt-5_mini` は `disallowed_modes: [critical]` を持つ。これにより:
+`gpt-5_mini` と `gpt_6_luna` は `disallowed_modes: [critical]` を持つ。これにより:
 
-- critical mode タスクで `gpt-5_mini` プロファイルを選択した場合、**実行前に block** すべき
-- block の実装は本 PBI scope 外（runtime / Hook で実装、PBI-116-06 / 別 PBI で対応）
-- 本 schema は **判定根拠** を提供する
+- critical mode タスクでこれらのプロファイルを選択した場合、**実行前に block** すべき
+- `model_id` を持つ profile（`gpt_6_luna`）は、`scripts/ai-dev-workflow` が使う
+  [`scripts/_resolve_model_id.py`](../../scripts/_resolve_model_id.py) が `--mode` 未指定と
+  disallowed mode を起動前に拒否する
+- `model_id` を持たない `gpt-5_mini` は launcher から選択できない（§3）。この profile に対する
+  block の実装は無く、本 schema は **判定根拠** を提供するだけ
 
 ## 10. プロファイル拡張・追加方針
 
@@ -240,7 +248,8 @@ multi-step / tool-heavy には不適のため不採用）。
   agents コピー時に自動正規化）。tier 指定は本リポジトリ運用向けであり、利用者
   環境のモデル可用性に依存する設定を OSS 配布物に持ち込まない
 - `.claude/agents/*.md` は Hardening Override 対象のため、tier 変更の適用は
-  apply スクリプト（`scripts/apply-agent-model-tiers.sh`）+ Human 実行
+  apply スクリプト + Human 実行（本節の tier を適用した `scripts/apply-agent-model-tiers.sh`
+  は適用済みの一回性スクリプトとして #778 で削除済み）
 - frontmatter の許容値は `inherit | sonnet | opus | haiku | fable | フルモデルID`。
   本リポジトリでは `inherit` / `sonnet` のみ使用（tests で機械検査）
 - 本 tier（定型/判断系）は `.claude/agents/README.md` の「コア/支援」2 層構成とは

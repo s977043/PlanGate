@@ -1,6 +1,10 @@
 # Autonomous / Degraded Gates — Specification
 
-> **Status**: Specification（v1, 仕様策定のみ。実装による強制力は別 PBI）
+> **種別**: 設計（Specification v1）
+> **効力**: **仕様のみ・効力なし**。現行規範では **merge・C-4 とも Human 固定**であり（CLAUDE.md「NO MERGE BY AI／C-4・merge は Human-owned 固定」、[`responsibility-classes.md`](../../.claude/rules/responsibility-classes.md)「merge は Human-owned 固定」）、本書の C-4 自律承認・マージゲート開錠は現行規範と矛盾する将来案である。採用には HO 正本の変更と Human の決定が要る。採用されるまで、本書を既定ルールの例外の根拠にしない
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: CI 不能時の縮退と低リスク変更の C-4 自動承認を、PR 作成〜C-4 の内側で扱う将来案の不変条件・機械チェック規則。実装（強制力）は別 PBI。
+> **関連する別の基準**: merge 解禁を検討する入口基準は [`ai-loop/hotl-merge-entry-criteria.md`](./ai-loop/hotl-merge-entry-criteria.md) にもある（[`decision-ready-continuation-policy.md`](./decision-ready-continuation-policy.md) が所有者として指す）。本書との正本関係は未整理で、決定は Human が行う
 > **Review cadence**: On change
 > **Owner**: Governance
 > 関連: issue [#487](https://github.com/s977043/plangate/issues/487)（提案2/3）/ [`core-contract.md`](./core-contract.md) §1-bis（責務範囲）/ [`.claude/rules/working-context.md`](../../.claude/rules/working-context.md)（C-3 Autonomous APPROVE / 条件付き降格）/ [`.claude/rules/mode-classification.md`](../../.claude/rules/mode-classification.md)（lite_eligible）

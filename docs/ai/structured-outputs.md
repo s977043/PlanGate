@@ -1,5 +1,10 @@
 # Structured Outputs / JSON Schema 方針
 
+> **種別**: 設計
+> **効力**: 一部（schema と CI の schema 検証はあり。プロンプト側の形式指定削減は方針）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: 機械判定する成果物は JSON Schema で形式を保証し、人間が読む成果物は Markdown のまま残す境界を定める。
+>
 > **Status**: v1（PBI-116-04 で初版確立、Phase 2 / PBI-116）
 > 関連: [`core-contract.md`](./core-contract.md) / [`model-profiles.md`](./model-profiles.md) / [`responsibility-boundary.md`](./responsibility-boundary.md)
 
@@ -55,7 +60,7 @@ PlanGate の **機械判定向け成果物** を、自然文プロンプト（�
 
 ### Markdown と JSON を併存させるもの
 
-- `handoff.md` 本文（Markdown） + `handoff.summary.json`（schema 準拠メタ）
+- `handoff.md` 本文（Markdown） + `handoff-summary.json`（schema 準拠メタ。ファイル名がこれと一致しないと CI の schema 検証の対象にならない。対応表: [`scripts/schema_mapping.py`](../../scripts/schema_mapping.py) の `FILENAME_TO_SCHEMA`）
 - `review-self.md`（Markdown 詳細） + `review-result.json`（C-1 phase スコア）
 
 ## 4. プロンプトから削るべき形式指定
@@ -79,7 +84,7 @@ PlanGate の **機械判定向け成果物** を、自然文プロンプト（�
 
 ## 5. 既存 `schemas/` との互換性（C-2 EX-04-01 対応）
 
-既存 12 schema（c3-approval / c4-approval / handoff / pbi-input / plan / **review-external** / **review-self** / run-event / status / **test-cases** / todo + README）は **本 PBI で変更しない**。
+本 PBI（PBI-116-04）時点の既存 schema（c3-approval / c4-approval / handoff / pbi-input / plan / **review-external** / **review-self** / run-event / status / **test-cases** / todo）は **本 PBI で変更しない**。現在の schema 一覧は [`schemas/README.md`](../../schemas/README.md) を参照。
 
 ### 既存 review-self / review-external と新規 review-result の責務境界
 
@@ -116,7 +121,7 @@ PBI-116-05 (Model migration Eval cases) で以下を機械検証:
 
 - [`scripts/validate-schemas.py`](../../scripts/validate-schemas.py)（Python + `jsonschema`）— 単一ファイル / `--dir` / `--files-from` の 3 入力
 - `bin/plangate validate-schemas`（POSIX sh wrapper）— TASK ID / `--dir` / `--files-from` / 直接ファイル指定
-- ファイル名 → schema マッピングは `FILENAME_TO_SCHEMA`（[`scripts/validate-schemas.py`](../../scripts/validate-schemas.py)）に集約
+- ファイル名 → schema マッピングは `FILENAME_TO_SCHEMA`（[`scripts/schema_mapping.py`](../../scripts/schema_mapping.py)。[`scripts/validate-schemas.py`](../../scripts/validate-schemas.py) が import する）に集約
 
 ### 8.2 ローカル検証
 

@@ -1,5 +1,10 @@
 # Gate Event Normalization（正本 / #230 PBI-HI-014 / v8.8.0）
 
+> **種別**: 規範
+> **効力**: あり（metrics / eval が読む event 語彙の正規化ビュー。実行可否を決めるゲートではない）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: gate / hook / workflow の event 表現（gate_id・status）を正規語彙にそろえ、Trace Timeline と Dogfooding Eval が同じ signal を読めるようにする。
+>
 > gate / hook / workflow event の表現揺れを正規化する**正本**。
 > Trace Timeline v1（[#229](../../schemas/plangate-event.schema.json) /
 > `metrics --timeline`）と Dogfooding Eval v1（#231）が同じ gate signal を
@@ -33,7 +38,7 @@
 | 検証 | `V-1` / `V-2` / `V-3` / `V-4` |
 | リンター | `L-0` |
 | 引き継ぎ | `handoff` |
-| 強制 Hook | `EH-1`〜`EH-9` / `EHS-1`〜`EHS-3` |
+| 強制 Hook | [`hook-enforcement.md`](./hook-enforcement.md) §0.1 / §0.2 に載る `EH-*` / `EHS-*`（EH-12 / EH-13 を含む。範囲で書かない） |
 
 **gate_id と phase の関係（V-3 MJ-2 反映）**: workflow/承認 gate（C-x/V-x/L-0/
 handoff）は gate_id と phase が一致する。一方 **hook gate（EH-x/EHS-x）は
@@ -60,6 +65,11 @@ reporter / eval は警告対象にしてよい（破棄しない）。
 > (2) `MAINTENANCE_INVALID` は **`fail`**（fail-closed）、(3) `BYPASS` のみ
 > `bypassed`、(4) 規約準拠の未実行（`SKIP`/`MAINTENANCE_SKIP`/`INCREMENT`）は
 > `skipped` と一意に定める。reporter / eval は正規 status で横断集計する。
+>
+> **未掲載の監査 level（現行 EH-3 が出すもの）**: `HARDENING_OVERRIDE` / `MAINTENANCE_BLOCK` /
+> `DOC_LIGHT_SKIP` / `OUTSIDE_REPO_SKIP` / `BASH_LANE_NOOP` / `C3_CONVERSATION_SKIP` / `PLAN_CREATE_ALLOW`
+> は上表に無い（`scripts/hooks/check-plan-hash.sh` の実測）。写像先は未決定で、決まるまでは
+> §2 の未知 gate_id と同じく「未正規化」として扱い、破棄しない。
 
 ## 4. phase 許容値 ↔ WF / Gate 対応表
 

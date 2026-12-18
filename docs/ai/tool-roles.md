@@ -1,6 +1,9 @@
 # AIツール役割分担ガイド
 
-> Claude Code と Codex CLI の併用時の役割分担・運用パターンを定義する。
+> **種別**: ガイド
+> **効力**: 運用指針（承認境界・ゲートは [`project-rules.md`](./project-rules.md) と `CLAUDE.md` の承認境界の適用順に従い、本書はそれを緩めない）
+> **対象読者**: 両方
+> **要約**: Claude Code と Codex CLI の併用時の役割分担・運用パターンを定義する。
 
 ## ツール特性の比較
 
@@ -60,11 +63,21 @@ v7 opt-in は PBI 単位で段階的に可能。既存 `workflow-conductor` + `i
 2. Claude Code: /ai-dev-workflow TASK-XXXX brainstorm（要件整理）
 3. Claude Code: /ai-dev-workflow TASK-XXXX plan（計画生成+レビュー）
 4. 人間: C-3ゲート承認
-5. Codex CLI: plan.md + todo.md に基づくバッチ実装
+5. Codex CLI: plan.md + todo.md に基づくバッチ実装（scripts/codex-guarded.sh --task TASK-XXXX exec --full-auto 経由）
 6. Claude Code: 実装結果のレビュー + PR作成
+7. 人間: C-4ゲート（PRレビュー・merge）
 ```
 
 Claude Code の対話的探索・計画能力と、Codex の安定したバッチ実行を組み合わせる最も堅い構成。
+
+Codex の実行は正規入口 `scripts/codex-guarded.sh` を通す（pre-flight / post-flight の検査が走る）。Codex 側の hook は登録されていないため（[`hook-enforcement.md`](./hook-enforcement.md) §0 の層 E）、素の `codex` 実行では機械的な統制が働かない。
+
+### パターン2・3 の位置づけ
+
+パターン2・3 は、mode 判定で ultra-light / light となった変更の実行例である。ゲートを省略してよいという意味ではない。
+
+- 実行前に作業計画を示して y を得る（AI 運用 4 原則 第1原則）
+- PR 作成と C-4 はどのモードでも必須（[`mode-classification.md`](../../.claude/rules/mode-classification.md) フェーズ適用マトリクス）
 
 ### パターン2: 探索 → 実装
 
@@ -75,7 +88,7 @@ Claude Code の対話的探索・計画能力と、Codex の安定したバッ�
 4. Claude Code: 変更結果のレビュー
 ```
 
-PlanGateの正式フローを経ない小規模な変更に適用。
+plan 生成を省略できる ultra-light / light モードの小規模な変更に適用（PR 作成と C-4 は省略しない）。
 
 ### パターン3: Codex 単独（小規模変更）
 
@@ -83,7 +96,7 @@ PlanGateの正式フローを経ない小規模な変更に適用。
 1. Codex CLI: 明確なタスクの単独実行
 ```
 
-typo修正、テンプレートファイル生成、設定値変更など、探索やレビューが不要な定型作業。
+typo修正、テンプレートファイル生成、設定値変更など、探索が不要な ultra-light の定型作業。PR 作成と C-4 は省略しない。
 
 ## やらないこと
 

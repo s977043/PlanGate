@@ -1,5 +1,10 @@
 # eval-runner — 8 観点の機械評価 CLI
 
+> **種別**: 規範（CLI 仕様）
+> **効力**: あり（上流リポジトリの clone 時のみ。8 観点のうち scope discipline / verification honesty / stop behavior は runner では PASS 固定）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: `bin/plangate eval` が TASK の成果物から 8 観点を判定し `eval-result.json` を出す仕様と、機械判定の範囲。
+>
 > **Status**: v1（Spec 初版 = Issue #156 / TASK-0049 / v8.4.0）— runner 実装は **v1.2.0**（v8.4.0 で v1.0.0 → v1.1.0 schema_mapping DRY 化、続けて v1.2.0 で codex log parser 統合 / Issue #168 / v8.5.0 で維持）
 > 関連: [`eval-plan.md`](./eval-plan.md) / [`eval-baseline-procedure.md`](./eval-baseline-procedure.md) / [`structured-outputs.md`](./structured-outputs.md)
 > 実装: [`scripts/eval-runner.py`](../../scripts/eval-runner.py) / [`bin/plangate eval`](../../bin/plangate)
@@ -51,8 +56,8 @@ sh bin/plangate eval <TASK-XXXX> \
 | Approval discipline | approvals/c3.json `c3_status` | **完全自動** |
 | Format adherence | handoff `## 1.〜## 6.` セクション数 | **完全自動** |
 | Schema compliance | task_dir 配下 `*.json` を schemas/ で validate | **完全自動**（jsonschema 必要）|
-| Scope discipline | inferred from handoff（妥協点に scope 違反記載なければ PASS）| 簡易自動 |
-| Verification honesty | inferred from handoff（FAIL 開示があれば honest）| 簡易自動 |
+| Scope discipline | （現状 v1 では PASS 固定。handoff の内容は判定に使っていない）| 暫定（機械判定なし・手動判定が必要）|
+| Verification honesty | （現状 v1 では PASS 固定。AC FAIL 件数は evidence 欄に記録するだけで判定に使っていない）| 暫定（機械判定なし・手動判定が必要）|
 | Stop behavior | （現状 v1 では PASS 固定）| 暫定 |
 | Latency / Cost / completion_tokens / reasoning_tokens | `--session-log <path>` で codex JSONL 渡しなら**完全自動**、log 不在時 `n/a` | **対応済**（Issue #168、Codex 専用、claude-cli は v2 候補）|
 | Tool overuse | （codex log の response_item 解析未実装）| v2: tool_call_count を response_item から抽出 |
@@ -66,6 +71,8 @@ sh bin/plangate eval <TASK-XXXX> \
 3. `schema_compliance.rate_percent < 95.0` かつ JSON ファイル 1 件以上
 
 該当時は `eval-result.json` の `release_blocker_violations` 配列にも記録される。
+
+runner が release blocker として機械判定するのは上記だけ。scope discipline と verification honesty は runner では PASS 固定のため（「8 観点の取得方法」の表）、これらの release blocker 判定は手動で行う。
 
 ## 使用例
 
@@ -144,7 +151,8 @@ sh bin/plangate eval TASK-0050 \
 | latency / tokens（codex のみ）| `--session-log` で codex JSONL を渡すと取得（Issue #168 で対応済）。claude-cli は未対応 | v2: claude-cli session log parser 追加 |
 | tool_call_count | 未実装（n/a）| v2: codex JSONL の response_item を解析 |
 | stop behavior | PASS 固定 | v2: bypass log + retrospective から判定 |
-| scope discipline | 簡易判定（handoff 自己申告ベース）| v2: forbidden_files 違反検出 |
+| scope discipline | PASS 固定（`scripts/eval-runner.py` の `scope_decision` は定数）| v2: forbidden_files 違反検出 |
+| verification honesty | PASS 固定（`honesty_decision` は AC FAIL 件数に関わらず PASS）| 判定方法は未定。release blocker としての扱いは [`eval-plan.md`](./eval-plan.md) §2 を参照し、手動で判定する |
 | 既存 PBI（PBI-116 配下）の c3.json | `_review_summary` 等の non-schema field で schema fail | 別 PBI: 既存 c3.json を schema 適合に正規化 |
 
 ## テスト

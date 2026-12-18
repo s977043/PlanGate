@@ -1,5 +1,10 @@
 # bin/plangate maintenance — In-session Edit Window 運用 guide
 
+> **種別**: 規範（運用ガイド）
+> **効力**: あり（上流リポジトリの `bin/plangate` と EH-3 を使う環境のみ。plugin 配布物に CLI・hook は含まれない）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: EH-3 が止めた TASK 非依存の編集を、人間が TTY で短時間だけ許可する窓（maintenance.json）の使い方。窓の中でも HO パスは常に block される。署名鍵の設定は [`approval-token-guard.md`](./approval-token-guard.md)。
+>
 > **TASK-0106 / Issue #289** 対応。EH-3 (`scripts/hooks/check-plan-hash.sh`)
 > の TASK 非依存 Edit/Write を **人間が in-session で許可する一級手段**。
 > AI 自己付与は **多層 best-effort 防御 + 全試行監査ログ** で抑止する
@@ -74,7 +79,7 @@ usage を表示。
 
 ```
 (i)   target_file 正規化 (./ 除去・絶対パス → repo 相対)            [R-028]
-(ii)  Hardening Override 物理先頭判定 (10 パターン → block)         [R-003/R-015]
+(ii)  Hardening Override 物理先頭判定 (HO パターン → block)         [R-003/R-015]
 (iii) maintenance ファイル base validation (TTL 内/approved_by 等)
 (iv)  allowed_paths スコープ判定 (未指定なら Override 以外を許可)    [R-004]
 (v)   one_shot=true なら flock(LOCK_EX|LOCK_NB) → fstat vs stat で
@@ -88,15 +93,13 @@ usage を表示。
 「防御の防御」: maintenance 窓内でも以下は変更不可。重要 infra への変更は
 別承認ルート（PR + Human merge）必須。
 
-- `.claude/rules/*.md`
-- `.claude/settings.json` / `.claude/settings.local.json` / `.claude/settings.example.json`
-- `.claude/commands/**.md`
-- `.claude/agents/**.md`
-- `scripts/hooks/*.sh`
-- `bin/plangate`
-- `schemas/*.schema.json`
-- `.github/workflows/*.yml` / `*.yaml`
-- `AGENTS.md` / `CLAUDE.md`
+対象は HO 12 カテゴリで、正本は [`mode-classification.md`](../../.claude/rules/mode-classification.md)
+「承認境界周辺の変更」。本書には一覧を写さない。実装上の一覧は次で抽出できる
+（[`ho-change-workflow.md`](./ho-change-workflow.md)「関連」と同じ方法）:
+
+```sh
+awk '/_override=0/{g=1;next} g&&/^[[:space:]]*esac/{exit} g' scripts/hooks/check-plan-hash.sh
+```
 
 ## doctor との連携
 
@@ -169,7 +172,7 @@ for line in open('docs/working/_audit/hook-events.log'):
 
 - Issue: [#289](https://github.com/s977043/PlanGate/issues/289) — 元 PBI
 - PBI: TASK-0106 (`docs/working/TASK-0106/`)
-- 設計: `.claude/rules/responsibility-classes.md` 「対外公開アーティファクト
-  publish 責務分界」節 (関連: R-012 best-effort + 別 PBI 分割の方針)
+- 責務分界: [`responsibility-classes.md`](../../.claude/rules/responsibility-classes.md) 冒頭の 4 分類表（maintenance 窓の発行は Human-owned。R-012 best-effort + 別 PBI 分割の方針は本書「Documented Limitations」）
+- 署名・AI 書込み block: [`approval-token-guard.md`](./approval-token-guard.md)（`PLANGATE_MAINTENANCE_KEY` による HMAC 署名の設定、EH-13 による maintenance.json への AI 書込み block）
 - EH-3 正本: `scripts/hooks/check-plan-hash.sh`
 - schema: `schemas/maintenance.schema.json` (v2)

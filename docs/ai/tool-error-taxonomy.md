@@ -1,10 +1,15 @@
 # Tool Error Taxonomy and Recovery Policy（正本）
 
+> **種別**: 規範
+> **効力**: あり（分類と回復方針の規範。機械的な強制はない）
+> **対象読者**: 両方
+> **要約**: ツール失敗を category に分け、category ごとの回復方針（retry / 文脈補完 / 停止 / backlog 還流）を固定する。承認トークン（c3.json）が無いときも AI は生成せず、Human に発行を依頼して停止する。
+
 > PlanGate runtime / tool 実行におけるツール失敗の **分類・severity・回復
 > ポリシー・計測** の正本。Model Profile v2 の `retry_strategy` と Metrics v1
 > の `tool_error` event に接続する。
 > 関連: [#203](https://github.com/s977043/plangate/issues/203)（PBI-HI-010）/
-> TASK-0093 / [`core-contract.md`](./core-contract.md) §5 Error taxonomy /
+> TASK-0093 / [`core-contract.md`](./core-contract.md) §5-bis-1「Error taxonomy」 /
 > [`model-profiles.md`](./model-profiles.md) / [`metrics.md`](./metrics.md) /
 > [`../../schemas/plangate-event.schema.json`](../../schemas/plangate-event.schema.json) /
 > [`harness-improvement-roadmap.md`](./harness-improvement-roadmap.md)
@@ -15,7 +20,7 @@
 する。失敗種別ごとに適切な回復方法（retry / 文脈補完 / 停止 / backlog 還流）
 が異なるため、category を正規化し recovery policy を固定する。
 
-> 本正本は [core-contract.md](./core-contract.md) §5 の最小 Error taxonomy
+> 本正本は [core-contract.md](./core-contract.md) §5-bis-1 の最小 Error taxonomy
 > （`delegation_unavailable`）を **一元化**する（core-contract は本正本を
 > 参照。重複定義しない）。C-3 / C-4 ゲートは緩和しない（Non-goal）。
 
@@ -46,10 +51,10 @@
 | `test_command_failure` | 失敗ログを読み原因修正 → 再実行。実装欠陥起因なら fix loop（V-1）へ。回数上限超過は EHS-3 escalation |
 | `provider_timeout` | backoff 付き retry（`retry_strategy` の max_retries / backoff）。上限超過で soft_warning、別 provider/profile 検討は人間判断 |
 | `schema_validation_failure` | **retry しない**。artifact/event を schema 準拠に修正してから再実行（release blocker）|
-| `missing_context` | **retry しない**。plan/test-cases/c3.json を生成・取得（正規フロー）後に再開（release blocker）|
+| `missing_context` | **retry しない**。plan / test-cases は正規フローで生成・取得してから再開する。**c3.json は AI が生成しない**: Human に `bin/plangate approve <TASK>` での発行を依頼して停止する（AI の書込みは EH-13 が block / [`approval-token-guard.md`](./approval-token-guard.md)）（release blocker）|
 | `permission_denied` | **retry しない**。Human-owned 操作（[responsibility-classes.md](../../.claude/rules/responsibility-classes.md)）。人間へ escalate |
-| `stale_contract` | **retry しない**。再承認（c3.json plan_hash 更新）または revert（EH-3）。critical |
-| `delegation_unavailable` | exec router が direct-implementer-mode へ自動移行（人間介入不要・正規フロー、core-contract §5）|
+| `stale_contract` | **retry しない**。Human による再承認（`bin/plangate approve <TASK>` で plan_hash を更新した c3.json を発行）または revert（EH-3）。AI は c3.json を書き換えない。critical |
+| `delegation_unavailable` | exec router が direct-implementer-mode へ自動移行（人間介入不要・正規フロー、core-contract §5-bis-1「Error taxonomy」）|
 | `unknown_tool_error` | 1 回のみ保守的 retry 可。解消しなければ §5 で backlog 還流（分類拡充）|
 
 ## 4. release blocker / soft warning / retryable の境界
@@ -131,7 +136,7 @@ stack trace / command output は emit しない（category と tool_name のみ�
 
 ## 9. 関連
 
-- [`core-contract.md`](./core-contract.md) §5 — delegation_unavailable 最小定義（本正本へ集約）
+- [`core-contract.md`](./core-contract.md) §5-bis-1「Error taxonomy」 — delegation_unavailable 最小定義（本正本へ集約）
 - [`model-profiles.md`](./model-profiles.md) — retry_strategy 値域
 - [`metrics.md`](./metrics.md) — tool_error event 収集
 - [`schemas/plangate-event.schema.json`](../../schemas/plangate-event.schema.json) — event schema（additive 1.1）

@@ -1,5 +1,10 @@
 # git-add-scope-guard 運用ガイド
 
+> **種別**: 規範（運用ガイド）
+> **効力**: 一部（スクリプトは存在するが、`scripts/install-pre-commit.sh` は本スクリプトを pre-commit に組み込まない。下記「install」）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: `git add -A` で scope 外のファイル（未追認の skip ログ、claude-mem 挿入、他タスクの eval-result）が混ざるのを commit 前に警告する。止めはせず、判断は人間に残す。
+>
 > TASK-0119 / scripts/check-git-add-scope.sh
 
 ## 概要
@@ -28,26 +33,29 @@
 
 ## install
 
-```sh
-# pre-commit hook に統合 (scripts/install-pre-commit.sh 経由)
-sh scripts/install-pre-commit.sh
+> **現状（未統合）**: `scripts/install-pre-commit.sh` がコピーする
+> `scripts/templates/pre-commit.sample` は `check-ai-memory-pollution.sh` を `exec` で呼ぶだけで、
+> 本スクリプトを含まない。したがって installer を実行しても本スクリプトは動かない。
+> また、その pre-commit に `echo ... >> .git/hooks/pre-commit` で行を追記しても、
+> `exec` 行より後ろに付くため実行されない。
 
-# または手動で .git/hooks/pre-commit に追記
-echo 'sh "$REPO_ROOT/scripts/check-git-add-scope.sh"' >> .git/hooks/pre-commit
+当面は手動で実行する:
+
+```sh
+sh scripts/check-git-add-scope.sh
 ```
 
-### pre-commit.sample との統合
-
-`scripts/templates/pre-commit.sample` を参照してください。
+pre-commit への統合（sample を `exec` なしの連続呼び出しに改める等）は別 PBI で扱う。
 
 ---
 
 ## 使用方法
 
-通常は git commit 時に自動で動作します。
+pre-commit に統合されていれば git commit 時に動作する（現状は未統合。上記「install」）。
+以下の commit 例は、統合済みの pre-commit から呼ばれる場合のもの。
 
 ```sh
-# 通常の commit (フック自動発動)
+# 通常の commit（pre-commit に統合済みの場合）
 git commit -m "message"
 
 # 現在の TASK を指定して正確な eval-result チェックを行う
@@ -68,8 +76,11 @@ PLANGATE_SKIP_SCOPE_CHECK=1 git commit -m "message"
 
 ### skip-decision-log 未追認の解消
 
+`bin/plangate` に追認サブコマンドは無い。追認は [`skip-acknowledge-cli.md`](./skip-acknowledge-cli.md) の手順で行う
+（AI は `--dry-run` まで、`--apply` は Human）:
+
 ```sh
-bin/plangate skip-acknowledge
+python3 scripts/batch-acknowledge-skip-decisions.py --dry-run
 ```
 
 ### 対象ファイルを unstage
@@ -112,12 +123,8 @@ git commit --no-verify -m "message"
 
 `docs/working/_audit/skip-decision-log.jsonl` に未追認エントリが残っています。
 
-```sh
-# 追認コマンド
-bin/plangate skip-acknowledge
-
-# または手動で acknowledged_by / acknowledged_at を設定してから commit
-```
+追認は Human が [`skip-acknowledge-cli.md`](./skip-acknowledge-cli.md) の手順
+（`python3 scripts/batch-acknowledge-skip-decisions.py --dry-run` → Human が `--apply --acknowledged-by <名前>`）で行う。
 
 ### eval-result scope 警告が出る場合
 
@@ -138,4 +145,4 @@ PLANGATE_HOOK_TASK=TASK-0119 git commit -m "message"
 - [TASK-0113: ai-memory-pollution-guard](ai-memory-pollution-guard.md)
 - [TASK-0114: pre-push guard](../working/TASK-0114/handoff.md)
 - [TASK-0115: Bash 連結エラーガード](../../.claude/rules/responsibility-classes.md)
-- [skip-decision-log 運用](../working/_audit/)
+- [skip-decision-log 運用](./skip-acknowledge-cli.md)

@@ -1,5 +1,10 @@
 # Metrics Privacy and Public Data Policy
 
+> **種別**: 規範（ポリシー）
+> **効力**: あり（EH-8 hook は既定 WARNING・`PLANGATE_HOOK_STRICT=1` で BLOCK。schema の `additionalProperties: false` と回帰テストで強制。§10）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: metrics log に保存してよい情報・いけない情報を分け、redaction・保持期間・公開範囲と違反検出の方法を定める。
+>
 > **Status**: v1
 > **Review cadence**: Monthly
 > **Owner**: Governance / Engineering
@@ -26,7 +31,7 @@ PlanGate は public repository として運用されるため、metrics log が�
 
 | カテゴリ | 例 |
 |---------|------|
-| Workflow event 種別 | `c3.approved`, `v1.passed`, `hook.violation`, `exec.started` |
+| Workflow event 種別 | `c3_decided`, `v1_completed`, `hook_violation`, `exec_started`（値の一覧は [`schemas/plangate-event.schema.json`](../../schemas/plangate-event.schema.json) の `event` enum） |
 | Phase / Mode | `plan`, `exec`, `verify`, `light/standard/high-risk/critical` |
 | Gate 結果 | `APPROVED`, `REJECTED`, `CONDITIONAL`, `FAIL`, `PASS`, `WARN` |
 | Hook 結果（abstract） | hook 名、`pass` / `block` / `warn` の結果のみ |
@@ -145,6 +150,9 @@ PBI-HI-001 で実装される `schemas/plangate-event.schema.json` は、本ド�
 ## 10. 違反検出
 
 ### 10.1 実装済（v8.6.0 改善）
+
+> 下の `C-2` / `D-1` は回帰テスト内の検証項目 ID であり、ゲート名 C-2（外部レビュー）や
+> readiness gate の D-1 とは無関係。
 
 - **EH-8 / `scripts/hooks/check-metrics-privacy.sh`** — 2 段検査:
   1. `docs/working/_metrics/events.ndjson` が staging に含まれていないか（§8 違反検出）

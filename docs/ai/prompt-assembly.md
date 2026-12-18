@@ -1,5 +1,10 @@
 # Prompt Assembly — Core / Phase / Risk / Model Adapter 4 層化
 
+> **種別**: 設計
+> **効力**: 仕様のみ（概念設計）。§5 の `assemble()` は擬似コードで、4 層を組み立てる処理は repo に実装されていない。各層の素材（[`core-contract.md`](./core-contract.md)・[`contracts/`](./contracts/)・[`adapters/`](./adapters/)・[`model-profiles.yaml`](./model-profiles.yaml) の `adapter`）は実在する
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: プロンプトを不変制約・phase 別成功条件・mode 別検証深度・モデル別補正の 4 層に分け、モデル変更を adapter の差し替えで吸収するための設計。
+>
 > **Status**: v1（PBI-116-03 で初版確立、Phase 3 / PBI-116）
 > 関連: [`core-contract.md`](./core-contract.md) / [`model-profiles.md`](./model-profiles.md) / [`responsibility-boundary.md`](./responsibility-boundary.md) / [`structured-outputs.md`](./structured-outputs.md)
 

@@ -1,5 +1,10 @@
 # プロジェクト共通ルール
 
+> **種別**: 規範
+> **効力**: あり
+> **対象読者**: 両方
+> **要約**: リポジトリの目的・構造・開発ルール・禁止事項と、AI 運用 4 原則（F）の正本。
+>
 > このファイルはツール非依存のプロジェクトルール正本。
 > Claude Code は `CLAUDE.md` 経由で、Codex は `AGENTS.md` 経由で本ファイルを参照する。
 
@@ -44,13 +49,13 @@ PlanGate — ゲート型AI駆動開発ワークフローのリポジトリ。
 /.claude
   /rules                 - Claude Code 運用ルール（hybrid-architecture.md / orchestrator-mode.md 含む）
   /commands              - カスタムスラッシュコマンド
-  /agents                - エージェント定義（詳細版、正本 / v7 責務ベース 5 体 + 既存 17 体）
-  /skills                - カスタムスキル（v7 再利用 10 Skill + 既存 8 Skill）
+  /agents                - エージェント定義（詳細版、正本。一覧は .claude/agents/ を参照）
+  /skills                - カスタムスキル（一覧は .claude/skills/ を参照）
 /.codex
   /agents                - Codex CLI 用エージェント定義（要約版 .toml）
 /plugin/plangate         - Claude Code plugin 配布パッケージ
 /release-notes           - リリースノート（v7.0.0〜v8.x）
-/scripts                 - 起動スクリプト
+/scripts                 - hook 本体・検査・HO 適用スクリプト等（plugin 配布物には含まれない）
 ```
 
 ## C. 開発ルール
@@ -110,7 +115,7 @@ PlanGate — ゲート型AI駆動開発ワークフローのリポジトリ。
 | モード分類                                                                               | `.claude/rules/mode-classification.md`                                             |
 | **サブエージェント委譲プロトコル（派遣プロンプト自己完結性 / OUTCOME 契約 / 行動規範）** | `docs/ai/subagent-delegation/README.md`                                            |
 
-### v8.3 最新実行モデル対応（PBI-116 EPIC 成果物）
+### 実行モデル・プロンプト層（v8.3 / PBI-116 EPIC 成果物）
 
 | ドキュメント                                                                                | 役割                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,7 +130,7 @@ PlanGate — ゲート型AI駆動開発ワークフローのリポジトリ。
 | `docs/ai/eval-comparison-template.md`                                                       | prompt × model profile × reasoning effort 比較表テンプレート                                                                                             |
 | **`docs/ai/responsibility-boundary.md`**                                                    | CLAUDE.md / Skill / Hook の責務境界（強制力の軸）                                                                                                        |
 | **`docs/ai/tool-policy.md`**                                                                | phase 別 allowed_tools 定義                                                                                                                              |
-| **`docs/ai/hook-enforcement.md`**                                                           | Hook で強制すべき項目（EHS-1〜EHS-3）                                                                                                                    |
+| **`docs/ai/hook-enforcement.md`**                                                           | runtime 強制（EH-* / EHS-*）の正本。hook ごとの既定挙動（warn / block）は §0.2                                                                         |
 | `schemas/model-profile.schema.json`                                                         | Model Profile JSON Schema                                                                                                                                |
 | `schemas/{review-result,acceptance-result,mode-classification,handoff-summary}.schema.json` | Structured Outputs schema × 4                                                                                                                            |
 

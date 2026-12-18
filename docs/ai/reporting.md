@@ -1,5 +1,10 @@
 # Reporting & Retrospective v1（正本）
 
+> **種別**: 規範（CLI 仕様）
+> **効力**: あり（advisory。`bin/plangate report` は上流リポジトリの clone 時のみ）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: TASK の成果物を期間で集計し、sprint retrospective に貼れる Markdown を作る CLI と、次の改善 PBI 候補の抽出方針。データの流れ全体は [`metrics.md`](./metrics.md) §2.1 の図を参照。
+>
 > PlanGate の実利用シグナル（C-3/C-4/V-1/fix loop/hook violation/Keep Rate/
 > latency）を **期間指定**で集計し、sprint retrospective に貼れる Markdown を
 > 生成する正本。決定論・ローカル artifact のみ。
@@ -27,7 +32,7 @@ Metrics v1 / Eval comparison / Keep Rate / Dynamic Context が揃っても、
 | `approvals/c3.json` | c3_status（APPROVED/CONDITIONAL/REJECTED）, approved_at（期間判定キー）|
 | `approvals/c4-approval.json` | c4_status（APPROVED/REQUEST_CHANGES/REJECTED）|
 | `eval-result.json` | ac_coverage / release_blocker_violations / latency_cost |
-| `keep-rate-result.json` | code/plan keep rate（**#198 / PR #272 提供。無ければ `-`**）|
+| `keep-rate-result.json` | code/plan keep rate（任意入力。[`keep-rate.md`](./keep-rate.md) の `bin/plangate keep-rate` が生成。無ければ `-`）|
 | `status.md` | fix loop 回数 / V-1 first pass（ヒューリスティック）|
 
 期間は `c3.json` の `approved_at` が `--from`〜`--to`（YYYY-MM-DD・両端含む）

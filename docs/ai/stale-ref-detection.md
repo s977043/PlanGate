@@ -1,7 +1,12 @@
 # repo-owned skill/command/agent の stale パス参照検出
 
+> **種別**: 規範（ツール仕様）
+> **効力**: あり（スタンドアロン検査。`bin/plangate doctor` には組み込まれていない。本番ツリーへの実行は回帰テスト `tests/extras/ta-69-distribution-checks.sh` の TC-S1 が行う。上流リポジトリの clone 時のみ）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: `.claude/{skills,commands,agents}` の Markdown が指すパス・シンボルの陳腐化を `scripts/check-stale-skill-refs.py` で検出する。
+>
 > Issue [#691](https://github.com/s977043/plangate/issues/691) 実装。
-> false-positive canary ガイドライン: [`docs/plangate.md`](../plangate.md) #499 節。
+> false-positive canary ガイドライン: [`docs/plangate.md`](../plangate.md) の注記「カスタム静的解析には false-positive canary を必須化する」（#499）。
 > 関連: [#684](https://github.com/s977043/plangate/issues/684)（doctor の repo guard 標準提供）
 
 ## 目的
@@ -11,6 +16,10 @@ repo-owned の `.claude/skills/` / `.claude/commands/` / `.claude/agents/` は
 リング後に誰も更新せず陳腐化することがある。参照先が barrel 化・分割・改名
 されても skill/command/agent 自体は「動く」ため、静かにレビュー精度が落ち
 続け、棚卸しするまで発覚しない。
+
+> **検査しない範囲**: 走査するのは `.claude/` 配下だけで、plugin で配布される skill の
+> 供給元（`.agents/skills` ほか配布 root）は見ない。導入先に届く skill の stale 参照は
+> 本検査では検出されない。詳細は「[走査 root の射程](#走査-root-の射程1087-で明文化)」。
 
 ### 実例（interactive-ocean リポジトリ）
 

@@ -1,5 +1,10 @@
 # 品質コマンド実行証跡の必須化（仕様）
 
+> **種別**: 設計
+> **効力**: 仕様のみ（未実装・未適用）。§3.2 の判定を行う checker は repo に無く、working-context.md への DoD 反映も Human 適用待ち（`scripts/apply-quality-command-gate.sh` は未適用）。現状この表は AI / 人間が手動で確認するための基準であり、ゲートとして自動で block はしない
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: プロジェクトが宣言した品質コマンドの実行証跡を evidence-ledger に残し、PR 作成前・handoff 完了前のゲート条件にする仕様。
+>
 > Issue: [#683](https://github.com/s977043/plangate/issues/683)
 > 位置づけ: PR / handoff ゲート（L-0 / V-1 相当）に、プロジェクト定義の品質
 > コマンド群の**実行証跡**を必須化する仕様。実装（HO パスへの反映）は
@@ -95,7 +100,8 @@ pre_pr_commands:
 ### 3.2 ゲート判定ロジック
 
 PR 作成フェーズ（および WF-05 handoff 完了判定）の前提条件として、
-以下を機械チェックする。
+以下を機械チェックする（**仕様。checker は未実装**のため、現状は本表に沿って
+手動で確認する。下表の「block」は checker 実装後の挙動を指す）。
 
 | 状態 | 判定 |
 |---|---|
@@ -176,7 +182,7 @@ plan-review-readiness-gate (C-1 前)
 | working-context.md への DoD 追記（dry-run 提示） | AI-owned（`scripts/apply-quality-command-gate.sh` の作成・dry-run 実行まで） |
 | working-context.md への DoD 追記の**実適用**（`--apply`） | **Human-owned**（HO パス実適用は AI 不可侵） |
 
-適用スクリプトは [`apply-mode-classification-doc-light.sh`](../../scripts/apply-mode-classification-doc-light.sh)
+適用スクリプトは `apply-mode-classification-doc-light.sh`（適用済みのため #778 で削除）
 と同型のパターン（dry-run 既定 / `--apply` で書き込み / アンカー消失時 fail
 / 既適用なら no-op）に従う。
 

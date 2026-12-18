@@ -1,5 +1,10 @@
 # GitHub アカウント pinning（gh active account 固定）
 
+> **種別**: 運用ガイド
+> **効力**: 上流リポジトリ専用の運用補助（承認境界は変更しない）。既定アカウントは上流メンテナのもので、導入先では `PLANGATE_GH_USER` の指定が前提
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: gh の active account が作業中に切り替わって共有 mutation が失敗するのを、SessionStart hook と実行前ラッパで防ぐ。
+>
 > TASK-0120 (Session Retro Try #2) / Issue #171 系列。
 > 本セッションで多発した「gh active account の想定外切替による権限エラー」を
 > 構造的に防ぐためのツール運用ガイド。
@@ -25,6 +30,23 @@ plangate での作業中、gh CLI の active account が想定外に別アカウ
   切り戻る drift には対応できない。本ラッパがその穴を埋める。
 - 両者とも「既に desired account なら switch を skip」する**冪等**実装のため、
   併用しても二重 switch のオーバーヘッドや競合は発生しない。
+- **副作用**: どちらも内部で `gh auth switch` を実行する。これは gh の active
+  account をマシン全体で切り替えるため、同じマシンで並行する他のセッション・
+  他リポジトリの gh 操作にも影響する。SessionStart hook への登録は opt-in。
+- **導入先での注意**: スクリプト名と既定ユーザーは上流メンテナのアカウントに
+  固定されている。導入先では `PLANGATE_GH_USER` を必ず指定する（未指定だと
+  上流メンテナのアカウントへ切り替えようとする）。
+
+### 期待アカウントを読む env の対応表
+
+「期待する gh アカウント」を表す env は機構ごとに別名になっている。統一は別 PBI の扱い。
+
+| 機構 | 読む env | 未設定時 |
+|------|---------|---------|
+| `scripts/gh-pin-account.sh`（SessionStart） | `PLANGATE_GH_USER` | 上流メンテナのアカウント |
+| `scripts/gh-s977043.sh`（ラッパ） | `PLANGATE_GH_USER` | 上流メンテナのアカウント |
+| `scripts/hooks/check-auth-preflight.sh`（auth-preflight） | `PLANGATE_EXPECTED_GH_ACCOUNT` | 一致を照合せず、active account の存在だけを確かめる |
+| `scripts/templates/pre-push.sample`（[`repo-guard.md`](./repo-guard.md)） | `REPO_GUARD_EXPECTED_GH_LOGIN` | no-op |
 
 ## 運用
 
@@ -34,9 +56,11 @@ plangate での作業中、gh CLI の active account が想定外に別アカウ
 
 ```sh
 sh scripts/gh-s977043.sh pr create --base main --head <branch> --title "..." --body "..."
-sh scripts/gh-s977043.sh pr merge 123 --squash
 sh scripts/gh-s977043.sh api graphql -f query='...'
 ```
+
+merge は Human-owned 固定であり、AI はラッパ経由でも `gh pr merge` を実行しない
+（[`responsibility-classes.md`](../../.claude/rules/responsibility-classes.md)）。
 
 ### user の上書き
 
