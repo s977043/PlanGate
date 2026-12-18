@@ -72,9 +72,10 @@ NON-AUTHORITATIVE PREVIEW（非正式）
 実タスクでは、検証方法と停止条件を先に決める手順だけを借ります。次の欄を自分の plan に写してください。preview は実タスクを実行しません。手動記録は runtime の出力や承認の代わりにはなりません。
 
 ```text
+NON-AUTHORITATIVE PREVIEW（手動記録）
 対象タスク・期待動作・変更範囲 =
 Human C-3 の着手判断への参照 =
-停止条件 = 同じ失敗が再発し有意な差分がない場合、または修正上限 __ 回
+停止条件 = 同じ失敗が再発し有意な差分がない場合（NO_PROGRESS）、または修正上限 __ 回
 検証ごとに着手前に記入
   Verifier 名・必須/任意・コマンド・成功条件 =
   CI job・設定ファイル・対象/除外・CI との差 =
@@ -90,7 +91,7 @@ Human C-4 の最終判断への参照 =
 例として、phpcs 2 種、phpstan、PHPUnit を別々に記録します。
 
 - **対象外**。一方の phpcs が CI の `.phpcs.xml` で `./app` のみを対象とするなら、`tests` の指摘は根拠とともに別記します。対象内の合否は別に確認し、失敗後に検証範囲を狭めません。
-- **利用不能**。テスト DB がなく PHPUnit を実行できない場合は「未実行・INCONCLUSIVE」と記録します。必須なら判断を保留し、修正を含む同一 SHA の CI 結果を待ちます。未コミットの差分は CI で検証できません。
+- **利用不能**。テスト DB がなく PHPUnit を実行できない場合は「未実行・INCONCLUSIVE」と記録します。preview の停止理由では `VERIFIER_UNAVAILABLE` に相当します。必須なら判断を保留し、修正を含む同一 SHA の CI 結果を待ちます。未コミットの差分は CI で検証できません。
 - **対象内の FAIL**。修正して再検証します。同じ失敗が続き、有意な差分がなければ `NO_PROGRESS` と記録して人へ引き継ぎます。上限だけに達した場合は「上限到達」と書き分けます。
 
 `MERGE_READY` はマージ許可を意味しません。手動記録や fixture を共有する際は、社内の識別子・認証情報・生ログを除いてください。
@@ -123,7 +124,7 @@ runtime が fixture を受け付けない場合も `ERROR:` で終わります�
 
 ## 意見の出し方
 
-次のフォームから issue を作成してください（`feedback` / `ai-loop` ラベルとタイトル接頭辞 `[ai-loop-v2-preview] ` が付きます）。
+次のフォームから issue を作成してください（`feedback` / `ai-loop` ラベルとタイトル接頭辞 `[ai-loop-v2-preview]` とその直後の半角スペース が付きます）。
 
 <https://github.com/s977043/plangate/issues/new?template=ai-loop-v2-preview-feedback.yml>
 

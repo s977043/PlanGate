@@ -137,9 +137,9 @@ else
   fi
 
   # TC-06: the manual plan and both Legacy entry points must travel together.
-  _t123_manual=$(sed -n '/^## 実タスクへの手動適用$/,/^## /p' "$_T123_DOC")
+  _t123_manual=$(sed -n '/^## 実タスクへの手動適用$/,/^## /p' "$_T123_DOC" | sed -n '/^```text$/,/^```$/p')
   _t123_missing=
-  for _t123_field in 'CI との差' '利用不能時' 'INCONCLUSIVE' 'NO_PROGRESS' 'Human C-3' 'Human C-4'; do
+  for _t123_field in 'NON-AUTHORITATIVE PREVIEW' 'CI との差' '利用不能時' 'INCONCLUSIVE' 'NO_PROGRESS' 'Human C-3' 'Human C-4'; do
     if ! printf '%s\n' "$_t123_manual" | grep -qF "$_t123_field"; then
       _t123_missing="$_t123_missing $_t123_field"
     fi
