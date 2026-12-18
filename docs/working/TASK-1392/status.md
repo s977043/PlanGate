@@ -1,5 +1,19 @@
 # TASK-1392 Status
 
+## 2026-12-19 JST 再承認候補
+
+Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。以下の過去記録に優先する。計画のみを変更し main の取り込み・実装は未実施。
+
+- #1735 は main `e987fec8` に反映済み。#1672 の実装基準は `4350e420`。差分の重複は run_event.py。隔離コピーの100件成功は TA-122 の性能合格を示さない。
+- [旧 head の CI](https://github.com/s977043/PlanGate/actions/runs/48598825956/job/149338955626) は 8,309,226 bytes で commit 296 ms・同時 load 379 ms、基準は各 p95 200 ms。ST-32b は統合後に測る。
+- 状態イベントの受理条件変更を /1 の既存3ベクトルだけでは検出できない。ST-53a〜e と ST-52 系を参照。旧データ利用状況は未確認。
+- 旧 plan_hash は再利用しない。新しい plan.md の SHA-256 に対する Human 発行の承認と Preflight が必要。
+
+### 今回の独立レビュー（計画のみ）
+
+- R1 設計・反例の2レーン。隔離試験と実データ利用の境界、検出対象、旧ストアの比較元、契約参照の供給元、再束縛なしの遷移を明記した。
+- R2 両レーンで前回指摘の解消を確認。新たな重大指摘なし。残った ST-53 の参照範囲を a〜e に統一した。簡易セルフチェックはテスト ID の重複・不足、文書間の対応とコードフェンスを確認。実装・性能合格・Human 承認は含まない。
+
 ## フェーズ履歴
 
 | 日時 | フェーズ | 内容 |
@@ -47,7 +61,7 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 
 ## 残る作業と判断事項
 
-- **Q-2**: `delivery_runtime.py`（#1402 由来）を暫定 `run_state.py` から `run_store.py` に移すか。plan「Implementation placement」は「#1402 の delivery code は #1392 API を使う」とするが、移行すると暫定 store の緩い遷移（自己ループ・イベントごとの状態変更）が Model B の allowlist と decision 表に置き換わり、TA-87 / TA-93 の fixture の期待値が変わる。(a) この PR で移行し `run_state.py` を削除 / (b) 別 PR（#1395 側の fixture 改訂と一緒に）
+- **Q-2(b) 決定済み**。#1672 は暫定 adapter と run_state.py を維持。移行は #1395 の別 PR に分離。
 - ST-32 は CI の実測待ち（未達なら Replan trigger として停止）
 - **Q-3（ST-32 / 32a、2026-12-08）**: CI run 47752079107（head `abceb924`、merge ref）の `plangate CLI tests` は 1772 passed / 1 failed。失敗は ta-61 の `TC-12: ta-122-ai-loop-v2-run-store stage-1 classification failed — rc=1 is neither 0 nor 3`（ログ 1787 行）。
   - **事実**: 通常の extras 実行（逐次、ログ 739〜799 行）では TA-122 は 80 件 PASS。ただし境界（8,309,226 bytes）の `ST-32 concurrent load p95=0.200s` で閾値 0.2 秒と余裕ゼロ（commit 0.172 秒、load 0.100 秒）。ta-61 の stage-1 は TA-122 を他の TA と `xargs -P` で並行に再実行し、その出力（`out1`）はログに出ないため、**落ちたテスト名はログでは特定できない**。
@@ -98,7 +112,7 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 - [x] todo RED/GREEN: strict loader 〜 concurrency（`run_store.py`）
 - [x] Q-3 の決定（(a)、2026-12-09）と実装
 - [ ] ST-32 / 32a の逐次実行での未達 — **BLOCKED**（Q-3 = (c) Replan。`blocker` CI 逐次実行で commit p95 0.263〜0.292 秒・同時 load 0.296〜0.300 秒 / `owner` human（C-3 再承認）/ `unblock_condition` `replan-proposal.md` の案を反映した plan の C-3 APPROVED）
-- [ ] Q-2（delivery_runtime の移行）
+- [x] Q-2(b) 分離決定。移行自体は #1395 で未実施。
 - [ ] handoff.md（残存脅威モデルの明記を含む。P4）
 
 ## 2026-12-07 再検証
@@ -106,7 +120,7 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 - Draft PR #1672 の旧 head `fabef4ab` の CLI は TA-93 成功後、TA-94 で 10 分のジョブ制限に達して中断。TA-122 の CI 判定はこの実行から得られない。main `b2f63fa0` を取り込んで再計測する。
 - Model B の snapshot writer、envelope 由来 CAS position、厳密 fold は実装済み。厳密 load で配列を渡した envelope kind / event type と孤立サロゲートを `SnapshotInvalid` に揃えた。修正前の例外漏れを RED で確認。
 - ST-48d の同時 halt と ST-32a の同時 reader を追加。ローカル TA-122 は 76 件 PASS、skip 0。ST-32 p95 は commit 0.095s、load 0.040s、同時 load 0.077s（各 20 サンプル、ローカルのみ）。CI runner の受入は引き続き確認する。
-- 最初の差分のレビュー指摘は `cebba1be` で是正。Q-2 の Delivery adapter 移行は Human 判断待ち。
+- 2026-12-07 時点では Q-2 は未決。2026-12-19 に (b) を選択。
 
 ### 12-07 のフォローアップ独立レビュー
 

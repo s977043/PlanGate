@@ -1,6 +1,8 @@
 # TASK-1392 Current State
 
-> 更新: 2026-12-11
+> 更新: 2026-12-19
+
+> **2026-12-19 JST 現在**: #1735 は main e987fec8 に反映済み。Q-2(b) は #1395 の別 PR。更新版 plan.md の SHA-256 に対する Human C-3 再承認待ち。旧ハッシュは無効。以下の日付付き記録は履歴。
 
 > **2026-12-11 時点**: フェーズ C-3 待ち。Replan B の C-2 は R6 で収束（新クラス 0）、簡易 C-1 は PASS with WARN。次: Human が plan.md sha256 `d635144b…` で `approvals/c3.json` を発行し、#1391 への増分 API 依頼（`replan-proposal.md` §8）を Human が投稿。exec は #1391 API が main に入るまで BLOCKED。以下の「フェーズ」節は 2026-10-23 時点の記録。詳細は `status.md`
 
@@ -9,7 +11,7 @@
 > **2026-12-04 時点**: フェーズ BLOCKED。exec の最初の差分（PR #1672）と独立レビューの是正は完了。Model B のモジュール配置が Q-1（ST-25 / ST-26 の走査範囲、`status.md`）の Human 判断待ち。以下は 2026-10-23 時点の記録。
 
 ## フェーズ: C-3 待ち
-## 進捗: Replan B の C-2 収束・簡易 C-1 PASS with WARN（2026-12-11）。旧 C-3 APPROVED（2026-10-23、plan_hash `sha256:f02d69cf…`）は plan 変更で無効、再発行待ち
+## 進捗: 更新版の Human C-3 待ち。実装は保留。
 
 ## 直近の完了タスク
 
@@ -26,9 +28,13 @@
 
 ## ブロッカー
 
-- exec は #1391 consumable（todo Preflight の条件: API、binding キーの位置、再束縛の区切り、decision_made の payload、plan:81 の文言、`limits.py` が main にあることなど）と #1329 preflight 待ち
+- Human C-3 と #1329 を含む Preflight。#1391 の増分 API は main 反映済み。
 
 ## 次のアクション
+
+更新版 plan.md のハッシュで Human C-3 を確認し、todo.md の Preflight を実施する。実装前に main と承認対象の差分を再確認する。
+
+### 過去の判断（現行の着手許可には使わない）
 
 - #1391 が consumable になり、`limits.py` が main に入り、#1329 preflight を通ったら exec に着手する（todo Preflight）
 

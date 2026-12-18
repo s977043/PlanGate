@@ -28,15 +28,16 @@
 - [ ] handoff: state the accepted residual threat model (Human decision P4, R-103)
 - [ ] before the first production adapter: Git common-dir resolver + primary / linked worktree same-lock-domain test (Human decision P2, R-103)
 - [x] Replan B (Human 2026-12-09): prototype measured under 200 ms (CI-converted), reflected once in plan / todo / test-cases
-- [ ] C-2 on Replan B (design lane + adversarial lane, ≥ 2 rounds, until no new failure class)
-- [ ] simple C-1 after the reflection
+- [x] Revised plan reviewed independently in design and adversarial lanes (two rounds, see status.md).
+- [x] Simple document checks after reflection (scope, references, test IDs, fences).
 - [ ] Human C-3 re-approval for Replan B — `approvals/c3.json` with the reflected plan's `plan_hash` (Human-issued)
-- [ ] Human C-3 — issue `approvals/c3.json` (P1〜P4 decided 2026-10-21, R-103; previously: [P1] no-WAL single snapshot, bounds, durability definition, 5 flushes per commit / [P2] CAS scope limited to one `runtime_root` / provisional constants to be fixed by fixtures / acceptance of the residual threat model))
+- [ ] Verify the Human-issued approval against the exact revised plan bytes before execution. Prior scope decisions do not substitute for this approval.
 
 ## Preflight
 - [x] Human decisions R-017 (model B) / R-023 (#1402 run_state excluded) / R-029 (conflicts outside idempotency) / R-034 (Replan re-binding) / R-043 (ask #1391 for re-binding) / R-046 (no idempotency in the first slice) / R-049 (CAS on revision + position) — 2026-09-25
-- [ ] #1391 merged/consumable — **consumable means**: `validate_append` / `finalize_event` exist on main (0 today), `finalize_event` takes the binding as `bound_context` (not from the draft; R-047), TASK-1391 plan:81 reworded from "idempotency layer" to "#1392 CAS" (R-046), #1391 `validate_append` and projection treat a re-binding `plan_contract_bound` as a binding segment boundary (R-043; otherwise every Replanned Run's RunEvidence is invalid), binding keys live only at the RunEvent top level, and #1391 either defines `state_transitioned` / `state_conflict*` event types (#1402's draft has `state_conflict_recorded` and no `state_transitioned`) or exposes an extension point for #1392-owned types; and the `decision_made` payload keys and size bound are frozen (size bound and `TERMINAL_RESERVE` via #1393 PF-5, R-101 / R-103; PF-5 agreed 2026-10-22 — whole-event bound, constants in `scripts/ai-loop-v2/limits.py` which must exist on main, R-105; status 2026-10-22: #1391 OPEN, TASK-1391 C-3 not done, R-104)
-- [ ] #1391 incremental validation API on main (Replan B; request text in `replan-proposal.md` §8, posted by a Human) — blocks exec of B
+- [ ] Before execution recheck #1391 binding, segment rebind, projection and decision limits (#1393 PF-5). The branch-local state types are integration work after C-3.
+- [ ] After C-3 integrate main and prove ST-53a–e before non-test checkpoint reuse. Decouple test version fixtures from live version. Confirm /1 → /2 in the owner and vector file, including negative controls and a storage compatibility inventory.
+- [x] Incremental API landed via #1735 at e987fec8. #1391 as a whole is not declared complete.
 - [ ] exact base SHA
 - [ ] #1329 M-1/M-2/M-3 before/after scope
 - [ ] semantic invalidation YES
@@ -60,7 +61,8 @@
 - [x] fault injection
 - [x] concurrency test
 - [ ] Replan B: snapshot schema "4" + verified-prefix checkpoint (ST-52 / 52a / 52a+ / 52b〜52k, ST-30f; R-122 / R-158), then ST-32b on the CI runner — rollback: before merge, revert the B commits; after merge, rollback is a Human decision naming the `runtime_root`s in use, otherwise a v4→v3 migration (R-129 / R-142 / R-151)
-- [ ] TA integration — TA-122 を追加済み（main の #1674 と番号が重複したため 120 から改名）。delivery_runtime の移行は Q-2（status.md）
+- [x] Q-2(b): adapter switch and fixture migration assigned to a separate #1395 PR.
+- [ ] Preserve 4350e420 legacy entry points and verify TA-87 / TA-93 unchanged. Run TA-122 sequentially with the performance gate enabled.
 
 ## Review
 - [ ] full CI

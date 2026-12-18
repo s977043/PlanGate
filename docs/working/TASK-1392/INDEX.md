@@ -1,6 +1,6 @@
 # TASK-1392 INDEX
 
-> 最終更新: 2026-12-11
+> 最終更新: 2026-12-19
 > 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」に従い、
 > plan 完了時に生成し、**以降はフェーズ遷移のたびに更新する**
 > （C-3 承認 / plan 確定反映・再編集 / exec 完了 / V-1 判定確定 / WF-05 発行 / BLOCKED 化・解除）。
@@ -12,6 +12,8 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 ## 現在のフェーズ
 
 C-3 待ち
+
+> **2026-12-19 JST 現在**: #1735 は main e987fec8 に反映済み。Q-2(b) は #1395 の別 PR。更新版 plan.md の SHA-256 に対する Human C-3 再承認待ち。旧ハッシュは無効。以下の日付付き記録は履歴。
 
 > **2026-12-11 追記**: Replan B（Human 決定 2026-12-09）を plan / todo / test-cases に反映し、C-2 を R1〜R6（R-109〜R-161）実施。R6 で両レーンとも新クラス 0 となり収束（`review-external.md` "Convergence (Replan B)"）。簡易 C-1 は **PASS with WARN**（`review-self.md`）。次: Human が現行 plan.md（sha256 `d635144b…`）で `approvals/c3.json` を発行。exec は承認後も #1391 増分 API が main に入るまで進めない。詳細は `status.md`
 
@@ -54,6 +56,10 @@ C-3 待ち
 
 ## 次のアクション
 
+更新版 plan.md のハッシュで Human C-3 を確認し、todo.md の Preflight を実施する。実装前に main と承認対象の差分を再確認する。
+
+### 過去の判断（現行の着手許可には使わない）
+
 1. ~~**Human C-3**（`approvals/c3.json` の発行）~~ → 2026-10-23 APPROVED（上記の追記）。下記の判断事項は 2026-10-21 に P1〜P4 として決定済み（R-103）:
    - [P1] WAL なしの単一 snapshot（モデル B）と、容量上限・durability の定義・flush 回数（commit あたり 5 回）
    - [P2] CAS の保証を同じ `runtime_root` の中に限る扱い
@@ -66,7 +72,7 @@ C-3 待ち
 | ファイル | フェーズ依存 | 説明 |
 |---------|------------|------|
 | pbi-input.md | plan, review | 要件・責務境界（R-017 の改訂注記あり） |
-| plan.md | exec, review | 実行計画（C-3 APPROVED 2026-10-23、plan_hash `f02d69cf…`） |
+| plan.md | exec, review | 実行計画（改訂版の Human C-3 待ち） |
 | todo.md | exec | タスク一覧・進捗（Preflight に #1391 consumable の条件） |
 | test-cases.md | exec, review | テストケース定義（ST-01〜ST-46。取り下げた ST は冒頭の注記を参照） |
 | review-self.md | C-3, review | C-1 結果（最新の節が有効） |
