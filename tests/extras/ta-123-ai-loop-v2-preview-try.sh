@@ -136,6 +136,28 @@ else
     _t123_fail "TC-04: clone status changed after default run"
   fi
 
+  # TC-06: the manual plan and both Legacy entry points must travel together.
+  _t123_manual=$(sed -n '/^## 実タスクへの手動適用$/,/^## /p' "$_T123_DOC")
+  _t123_missing=
+  for _t123_field in 'CI との差' '利用不能時' 'INCONCLUSIVE' 'NO_PROGRESS' 'Human C-3' 'Human C-4'; do
+    if ! printf '%s\n' "$_t123_manual" | grep -qF "$_t123_field"; then
+      _t123_missing="$_t123_missing $_t123_field"
+    fi
+  done
+  if [ -z "$_t123_missing" ]; then
+    _t123_pass "TC-06: manual verification and stop conditions"
+  else
+    _t123_fail "TC-06: missing manual guidance:$_t123_missing"
+  fi
+  for _t123_entry in docs/ai/ai-loop/README.md \
+    plugin/plangate/skills/ai-loop-cycle/references/README.md; do
+    if grep -qF '](https://github.com/s977043/PlanGate/blob/main/docs/ai/ai-loop-v2/preview-try.md)' "$_T123_ROOT/$_t123_entry"; then
+      _t123_pass "TC-06: upstream preview link in $_t123_entry"
+    else
+      _t123_fail "TC-06: missing upstream preview link in $_t123_entry"
+    fi
+  done
+
   # --- TC-03 (docs / template) and TC-05 ---------------------------------
   if [ -r "$_T123_DOC" ] && head -n 5 "$_T123_DOC" | grep -qF "$_T123_BANNER"; then
     _t123_pass "TC-03: preview-try.md states the banner near the top"
