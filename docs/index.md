@@ -8,6 +8,8 @@ PlanGate は **「計画の精度が実装品質を方向づける」** とい�
 
 ## 新規利用者: 最初に読む
 
+導入済みの方は [Claude Code・Codex で初めての計画を作る](./pages/guides/first-plan.md) から始められます。
+
 PlanGate を初めて知った方は、まず **[Why PlanGate][why-plangate]**（約 3 分）で「自分に必要か」を判断してください。その後、以下の順に **15-30 分** で読むことを推奨します。
 
 1. **[PlanGate ガイド](./plangate.md)** — 全体像・5 フェーズ・解決する問題（約 5 分）
@@ -40,6 +42,8 @@ OS: macOS / Linux（POSIX shell が動作する環境）。Windows は WSL 推�
 | [思想と問題設定](./pages/explanation/product/philosophy.md) | PlanGate が向き合う課題、ハーネスエンジニアリングとの関係 |
 | [PlanGate ガイド](./plangate.md) | 全体像、フェーズ、運用手順 |
 | [高品質な実行計画ができるまで](./pages/explanation/product/plan-creation-process.md) | PBI INPUT から C-3 承認まで、計画を生むプロセスの解説 |
+| [アーキテクチャ解説](./pages/explanation/product/architecture.md) | 統制層・実行層・計画・検証・ai-loop の全体像 |
+| [日本語リファレンス](./pages/reference/architecture-reference.md) | Gate・Workflow・CLI・配布定義の索引 |
 | [v7 ハイブリッドアーキテクチャ](./plangate-v7-hybrid.md) | Governance × Modularity、Workflow / Skill / Agent 3 層 |
 | [Orchestrator Mode 仕様](./orchestrator-mode.md) | 親 PBI 分解 / 子 PBI 並行実行 / 統合ゲートの仕様（v1, Spec only） |
 | [Workflow 定義](./workflows/README.md) | WF-01〜WF-05 + Orchestrator Decomposition / Integration |
