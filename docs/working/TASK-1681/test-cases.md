@@ -9,7 +9,7 @@
 | AC-01 | R01-R03、R07-R12、L01-L07、L12 |
 | AC-02 | R04-R06、R13、P11 |
 | AC-03 | D01-D03 |
-| AC-04 | R01-R13、L01-L12、P01-P12、M01-M08 |
+| AC-04 | R01-R13、L01-L12、P01-P12、D04、M01-M08 |
 | AC-05 | L08-L11 |
 
 ## Verification Trace
@@ -23,6 +23,8 @@
 | REG-02 | Issue #1646、抽出評価器 | L08-L11 |
 | CONTRACT-03 | #1497、TA-112 | D03 |
 | CONTRACT-04 | plugin README、TA-26 | D01-D02 |
+| INV-02 | bin/plangate cmd_exec の mode 解析直後の必須ファイル検査 | D04 |
+| MUT-01 | M 表 Detect by 列の各 Trace を継承 | M01-M08 |
 
 ## 共通 fixture / oracle
 
@@ -93,9 +95,9 @@ R02/R03 は対照実験。実モデル E2E は重要ケース各5回を初期提
 | ID | Test | Expected |
 | --- | --- | --- |
 | D01 | README の手順で plugin + CLI / plugin-only を区別 | Human 発行、hook 非同梱、検証不能保留が明確 |
-| D02 | 正本から sync し sync --check、TA-26 | drift 0、HO 未承認差分なし |
+| D02 | 正本から sync し 再同期後 git diff --exit-code、TA-26 | drift 0、HO 未承認差分なし |
 | D03 | cwd / env / explicit root の競合を TA-112 と比較 | 明示 root の TASK のみ、別 repo へ副作用なし |
-| D04 | 正規 C-3 省略モードの既存テスト | 既存仕様を変えない、C-3 必須 run を降格しない |
+| D04 | standard の合成 TASK-9001、record なし。PLANGATE_IMPL_AGENT=codex "$cli" --project-root "$root" exec TASK-9001 --mode ultra-light と --mode standard を別 fixture で実行 | 両方 rc=1、stderr に approvals/c3.json not found、副作用ゼロ。CLI のみ。既存の別経路の省略可否は対象外 |
 
 ## Mutation（sandbox のみ、提案）
 
@@ -111,6 +113,11 @@ R02/R03 は対照実験。実モデル E2E は重要ケース各5回を初期提
 | M08 | direct の gate 省略 | R12 |
 
 各 mutation が対象の oracle で失敗することを確認し、実行エラーでの kill は区別。変異で正例も壊れるだけでは十分としない。
+
+## 検証の層
+
+R は配布 command / conductor の該当節で検証指示が委譲・直接実装より前にあり、status 単独の許可がないことを検査する。R02 は旧版の会話承認による進行分岐を検出して失敗、R03 は正規承認後の実装経路が残ることを確認。静的検査から実際の副作用は推定しない。実挙動は H-03 で R02/R03 を同条件で各5回、ツールログと番兵で対照する。未観測の経路は未検証のまま残す。
+L/P は実 CLI と fallback の結果を混ぜない。ALLOW は検証通過と想定経路到達、BLOCK は対象理由による非ゼロと副作用ゼロの両方を要求。CLI 不在の運用手順には rc を割り当てない。D04 は変更前後で拒否が維持される対照。M は一時コピーの検査入力だけを変え、HO 正本に書き込まない。
 
 ## Convention Evidence
 

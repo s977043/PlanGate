@@ -39,13 +39,15 @@ plan 終了時の案内、exec router、conductor、direct-implementer、status 
 | legacy の残課題 | #1646、抽出評価器15ケース | 4件の既知の拒否漏れを再現 |
 | CI 資産 | tests/extras/README.md、TA-111/55/112/26 | 既存テストを再利用できる。TA-122 は固定 main で未使用 |
 
-## Questions / Unknowns（#786）
+## Questions / Unknowns（#786）への対応
 
-- Q1: #1646 未解消で plugin preflight を作る場合、legacy task_id / hash の厳密検査を fallback と同様に行うか、先に #1646 の Human 適用を待つか。推奨は既存評価器の修正を別 PBI とし、修正未適用で曖昧な legacy は停止する。
-- Q2: CLI 不在時の有効な Human 発行済み record の配備方法。AI 生成は禁止。配備できなければ BLOCK。C-3' は正規 verifier が利用不能なら BLOCK。
-- Q3: 配布 CLI / plugin の互換性と実モデル E2E 実施環境。版・SHA を実測し、能力不明は停止。
-- Q4: #1689 / #1694 の最新状態、全 CI の実行可否。重複と競合を実装前に確認する。
-- Q5: CLI の read-only preflight を既存 validate + 正規 C-3' verifier と必要な厳密 legacy 検査で構成できるか。CLI に新 subcommand が必要なら別 PBI として再計画する。
+2026-12-19 JST、main 73d7128b4f40abd529c091022e7109622e56434d で再照合。上記実測は旧基準のまま。以下を計画案として H-01 に提示し、異議があれば実装前に再レビューする。
+
+- Q1: #1646 は別作業。CLI の L08〜L11 が全て拒否となるまでT-03 以降を保留。検証不能な legacy は BLOCK。緩和・独自 verifier 追加は禁止。
+- Q2: plugin-only は Human が信頼できる環境から対象 TASK に配置した既存 record のみ。真正性・束縛・必須成果物の確認ができない場合は保留。合成物は隔離試験専用。
+- Q3: H-03 で macOS、Claude Code、plugin と CLI の版・SHA・費用上限を Human が確認。互換性不明・費用未承認なら実施しない。
+- Q4: #1694 merged、#1689 open。TA-125 は PR 検索にヒット、TA-126 は main の tests/extras 検索と open PR 本文検索で該当なし。未公開差分を含む予約保証はない。T-01 で衝突時停止。
+- Q5: validate 単独の許可は禁止。既存の厳密な承認検査と HEAD 付き正規 verifier が利用可能な場合のみ許可。事前に副作用なしで実行できない経路は BLOCK し別 PBI へ。L04/P01 の正例不成立も未達とする。
 
 ## Approach Comparison
 
@@ -78,11 +80,11 @@ Bug fix。変更前に #1681 の E2E 反例または経路検査の RED を観�
 
 | ファイル | 操作 / owner | 目的 |
 | --- | --- | --- |
-| tests/extras/ta-122-plugin-c3-entry.sh（番号は再確認） | create / AI after C-3 | standalone / harness の deterministic suite |
+| tests/extras/ta-126-plugin-c3-entry.sh | create / AI after C-3 | standalone / harness の deterministic suite |
 | docs/working/TASK-1681/patches/ | create / AI after C-3 | HO 適用提案、再現可能な検証 |
 | .claude/commands/ai-dev-workflow.md | modify / Human only | plan / exec / status 入口 |
 | .claude/agents/workflow-conductor.md | modify / Human only | status-only 判定解消 |
-| .agents/skills/ai-dev-exec/SKILL.md | modify if needed / AI after C-3 | 検証不能停止を既存契約に整合 |
+| .agents/skills/ai-dev-exec/SKILL.md | modify on contract mismatch / AI after C-3 | 検証不能停止を既存契約に整合 |
 | plugin/plangate/README.md | modify / AI after C-3 | 配布条件と導入手順 |
 | plugin の同期対象 command / agent / skill | generated / approved sync | 正本と一致 |
 
@@ -90,20 +92,22 @@ Bug fix。変更前に #1681 の E2E 反例または経路検査の RED を観�
 
 ## Work Breakdown
 
-- T-01: main / 関連 PR / source contract と既存テストを再確認。
-- T-02: #1681 / #1646 を分けた synthetic CLI baseline と副作用観測を作成。
-- T-03: router / conductor / direct / resume の RED を観測するテスト作成。
-- T-04: HO patch 提案と README / skill の最小差分を作成。H-02 の Human 適用後に同期。
-- T-05: positive / negative、macOS / Linux、mutation と全件検証を実施。
-- T-06: 証跡・残課題・status / INDEX を更新。
+| Step | AC | 出力・完了条件 |
+|---|---|---|
+| T-01 | AC-01〜05 | evidence/run/preflight.md に main、競合、検証器能力を記録 |
+| T-02 | AC-04、AC-05 | L/P ごとの CLI 基準値と正例 |
+| T-03 | AC-01、AC-02、AC-04 | R ごとの入口差分、R02 RED と R03 正例 |
+| T-04 | AC-01、AC-02、AC-03 | patches/entry.patch と README、契約不一致時の skill 差分 |
+| T-05a〜e | AC-01〜05 | 同期、OS 別結果、変異、全件、集計を個別保存 |
+| T-06 | AC-01〜05 | evidence/run/summary.md と状態3文書 |
 
 ## Verification Plan
 
-test-cases.md を正本とする。TA-111 / TA-55 / TA-112 / TA-25 / TA-26 を利用し、追加テストは extras 規約と set -eu / bash / dash の互換性を守る。実 CLI は clean checkout と外部 mktemp repo、明示 --project-root、PLANGATE_IMPL_AGENT=codex、偽 runner の番兵で実モデル起動を防ぐ。現行 codex 分岐は案内のみだが候補版の副作用は再監査する。
+todo.md の各行のコマンドと test-cases.md の期待値を対にして実行。実 CLI は外部 mktemp repo を --project-root で指定。PLANGATE_IMPL_AGENT=codex と偽 runner の番兵で実モデルを隔離。ログは秘密・個人パスを除いたケース ID、版、rc、拒否理由、副作用数だけ保存。実モデルは H-03 限定。
 
 ### レビューレーン計画（#786）
 
-C-1 全項目、C-2 独立モデルによる (1) authority / fail-open、(2) テスト検出力・環境差、(3) 配布 UX / scope を実施。現時点のセルフレビューは独立 C-2 ではない。C-2 実行不可は理由と残存リスクを記録し Human が判断。
+C-1 全項目、C-2 独立セッションによる (1) authority / fail-open、(2) テスト検出力・環境差、(3) 配布 UX / scope を実施。現時点のセルフレビューは独立 C-2 ではない。C-2 実行不可は理由と残存リスクを記録し Human が判断。
 
 ## Plan Review Readiness
 
@@ -127,7 +131,7 @@ Out of Scope と Global Constraints を維持。
 
 ## Replan Triggers
 
-既存 CLI で検証不能、#1646 が prerequisite になる、#1689/#1694 の変更と競合、HO 適用範囲拡張、テストで新しい bypass を発見、実モデル E2E で結果が揺れる場合。
+unexpected_allow_count >= 1、positive_control_failure_count >= 1、sync_drift_count >= 1、既存 CLI で検証不能、#1646 が prerequisite になる、#1689/#1694 の変更と競合、HO 適用範囲拡張、テストで新しい bypass を発見、実モデル E2E で結果が揺れる場合。
 
 ## Stop Condition
 
@@ -143,4 +147,4 @@ H-01: 正式 C-1/C-2 と計画確認後に Human C-3。H-02: HO patch の確認�
 
 ## C-1 Self Review Checklist
 
-review-self.md 参照。正式 C-1 未完了。
+review-self.md 参照。判定と未解決事項はレビュー記録に従う。
