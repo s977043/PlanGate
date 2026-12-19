@@ -20,27 +20,36 @@ PlanGate は、AI コーディングエージェントをプロダクト開発�
 
 ### Marketplace から（推奨）
 
-**Claude Code セッション内:**
+検証用 Git プロジェクトのルートで、`plugin` に対応する CLI を一つ選びます。GitHub への接続が必要です。Marketplace の登録だけでは導入は完了しません。プラグインには承認を強制する Hook は同梱されません。
 
-```text
-/plugin marketplace add s977043/PlanGate
-/plugin install plangate
-```
-
-**CLI から:**
+#### Claude Code
 
 ```bash
-# Claude Code
 claude plugin marketplace add s977043/PlanGate
-claude plugin install plangate
-
-# Codex（marketplace 登録）
-codex plugin marketplace add s977043/PlanGate
+claude plugin install plangate@plangate --scope local
+claude plugin list
 ```
 
-> Codex でスキルを `.codex/skills/` に直接展開する場合は、下記「ワンコマンド（clone して install.sh）」で `sh ~/plangate/install.sh --codex` を実行してください。
+#### Codex
 
-### ワンコマンド（clone して install.sh）
+```bash
+codex plugin marketplace add s977043/PlanGate
+codex plugin add plangate@plangate
+codex plugin list --json
+```
+
+一覧で `plangate@plangate` が Claude Code では local・enabled、Codex では installed・enabled ともに true なら導入成功です。撤去時は導入した方の行だけを実行します。
+
+```bash
+claude plugin uninstall plangate@plangate --scope local --keep-data
+codex plugin remove plangate@plangate
+```
+
+撤去後は同じ一覧で導入状態を再確認してください。配布元の登録や生成した計画は残ります。詳細は [Plugin README](https://github.com/s977043/PlanGate/blob/main/plugin/plangate/README.md) を参照してください。
+
+### 代替手段（直接展開）
+
+オフライン用に事前取得する場合などに限り、プラグインとの併用を避けてください。撤去時に既存ファイルを削除するおそれがあるため、事前にバックアップしてください（[#1636](https://github.com/s977043/PlanGate/issues/1636)）。
 
 ```bash
 git clone https://github.com/s977043/plangate.git ~/plangate
@@ -48,18 +57,18 @@ cd path/to/your-project
 sh ~/plangate/install.sh
 ```
 
-詳細は [plugin/plangate/README.md](../../../plugin/plangate/README.md) を参照してください。
-
 ---
 
 ## 3ステップで始める（Phase 0 体験）
 
 Phase 0 は「Day 1 で体験する」フェーズです。ultra-light モードで 1 タスクを最後まで完了し、PlanGate の基本的な流れを体感します。plan / C-1〜C-4 / V-1〜V-4 / エージェント / フック / metrics はすべて不要です。まず動かすことが目的です。
 
+以下はプラグイン単体の手順とは別です。Git、POSIX シェル、Python 3 を用意し、PlanGate 本体を clone した検証用リポジトリのルート（`bin/plangate` がある場所）で実行してください。例の番号は未使用のものに置き換えます。
+
 ### ステップ 1: リポジトリに PlanGate を設定する
 
 ```bash
-bin/plangate init <TASK-番号>
+bin/plangate init TASK-9876
 ```
 
 `init` コマンドは `docs/working/TASK-<番号>/` ディレクトリを作成し、作業コンテキスト管理の起点となるファイルを配置します。Phase 0 では `.claude/settings.json` の hooks 未配線でも問題ありません。
