@@ -11,10 +11,11 @@ high-risk / lite_eligible=false
 | 2026-12-08 | plan | Issue / main / 関連 PR を照合。基準 5977359b31d409976a23223249a5090bddd2b866 |
 | 2026-12-08 | plan | 抽出評価器の15ケース再実行。11期待一致・4既知不一致（#1646） |
 | 2026-12-08 | plan | 計画と回帰仕様、予備セルフレビューを準備。独立 C-2 は未実施 |
+| 2026-12-19 | plan review | C-1 再検証 WARN（22 PASS、1 WARN、2 N/A）。独立 C-2 で4件を反映し両担当が再確認済み。Q1〜5 は Human 判断待ち。C-3 未発行、実装未着手。 |
 
 ## 残タスク
 
-- [ ] 正式 C-1 / C-2 と Human の未決事項判断
+- [ ] Human の未決事項判断（Q1〜5）
 - [ ] Human C-3（未発行）
 - [ ] C-3 後のテスト実装、HO patch 提案、Human 適用
 - [ ] 実 CLI・macOS・plugin E2E、mutation、既存 CI

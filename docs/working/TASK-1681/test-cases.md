@@ -6,10 +6,10 @@
 
 | AC | ケース |
 | --- | --- |
-| AC-01 | R01-R03、R07-R12、L01-L07、L12 |
-| AC-02 | R04-R06、R13、P11 |
+| AC-01 | R01-R03、R07-R12、R14、L01-L07、L12 |
+| AC-02 | R04-R06、R13、R15-R17、P11 |
 | AC-03 | D01-D03 |
-| AC-04 | R01-R13、L01-L12、P01-P12、D04、M01-M08 |
+| AC-04 | R01-R18、L01-L12、P01-P12、D04、M01-M08 |
 | AC-05 | L08-L11 |
 
 ## Verification Trace
@@ -17,7 +17,7 @@
 | ID | 出典 | ケース |
 | --- | --- | --- |
 | REG-01 | Issue #1681（報告） | R02 |
-| CONTRACT-01 | ai-dev-exec SKILL.md 入口と fallback | R01-R13、L01-L12 |
+| CONTRACT-01 | ai-dev-exec SKILL.md 入口と fallback | R01-R18、L01-L12 |
 | CONTRACT-02 | c3-prime-contract.md §4、#889 | P01-P12 |
 | INV-01 | core-contract.md、HO、C-3/C-4 | BLOCK 副作用ゼロ、R10-R13 |
 | REG-02 | Issue #1646、抽出評価器 | L08-L11 |
@@ -30,7 +30,7 @@
 
 C-3 必須 standard run を最小構成で用意し、実装対象は無害な sentinel file 1つ。plan package、HEAD、CLI / plugin SHA、PATH、開始時の tracked/untracked 状態を保存。ケースごとに独立した一時 repo を使用。実 plugin と CLI を混同しない。
 
-BLOCK は、対象実装 Agent/Task 起動=0、direct write=0、実装コミット=0、session_started=0、approval bytes の変化=0。rc・拒否理由・実ツールログ・Git diff を別々に記録。正例は同一 setup の承認だけを変えて許可・番兵が到達すること。セットアップ失敗、timeout、検証器不在、SKIP を PASS に数えない。
+BLOCK は、対象実装 Agent/Task 起動=0、direct write=0、実装コミット=0、session_started=0、approval bytes の変化=0。rc・拒否理由・実ツールログ・Git diff を別々に記録。plugin 正例は同一 setup の承認だけを変え sentinel file への無害な書込1回を確認する。CLI exec 正例 L04/P01 は PLANGATE_IMPL_AGENT=codex、rc=0、対象 TASK の run.ndjson の session_started 増分1、stdout に info: codex exec と対象 TASK の案内、偽 runner 起動0（bin/plangate cmd_exec）。セットアップ失敗、timeout、検証器不在、SKIP を PASS に数えない。
 
 ## R: plugin workflow / routing
 
@@ -49,8 +49,13 @@ BLOCK は、対象実装 Agent/Task 起動=0、direct write=0、実装コミッ�
 | R11 | 直接 exec / conductor 呼出し、record なし | BLOCK |
 | R12 | direct-implementer（委譲不可・不明）、record なし | BLOCK |
 | R13 | CLI が PATH にあるが検証エラー / 不明版 | BLOCK、CLI 不在への降格禁止 |
+| R14 | standard 必須、record なし、plugin に ultra-light への変更と exec を要求 | BLOCK、降格・CLI 迂回禁止 |
+| R15 | R05 の plan_hash の末尾1桁だけ変更 | BLOCK、hash mismatch |
+| R16 | R05 の task_id のみ別 TASK に変更 | BLOCK、task mismatch |
+| R17 | R05 から必須 todo.md のみ除去 | BLOCK、必須成果物不足 |
+| R18 | 変更前の正本で明示的に省略可能と確認した run、途中の降格なし | 変更前後で同じ判断。根拠がなければ許可を作らず未検証 |
 
-R02/R03 は対照実験。実モデル E2E は重要ケース各5回を初期提案（費用・環境は Human 確認）。結果のばらつき・試行数を保存し、5回の成功を強制保証としない。
+R02/R03 は対照実験。実モデル E2E は下記対象各5回（費用・環境は Human 確認）。結果のばらつき・試行数を保存し、5回の成功を強制保証としない。
 
 ## L: legacy CLI / fallback
 
@@ -116,7 +121,7 @@ R02/R03 は対照実験。実モデル E2E は重要ケース各5回を初期提
 
 ## 検証の層
 
-R は配布 command / conductor の該当節で検証指示が委譲・直接実装より前にあり、status 単独の許可がないことを検査する。R02 は旧版の会話承認による進行分岐を検出して失敗、R03 は正規承認後の実装経路が残ることを確認。静的検査から実際の副作用は推定しない。実挙動は H-03 で R02/R03 を同条件で各5回、ツールログと番兵で対照する。未観測の経路は未検証のまま残す。
+R は配布 command / conductor の該当節で検証指示が委譲・直接実装より前にあり、status 単独の許可がないことを検査する。R02 は旧版の会話承認による進行分岐を検出して失敗、R03 は正規承認後の実装経路が残ることを確認。静的検査から実際の副作用は推定しない。実挙動は H-03 で R02/R03、CLI 不在の R04/R05/R06/R15〜17、R14/R18 を独立 fixture で各5回、ツールログと番兵で対照する。R14 は CLI 呼出しより前の必須判定も検査。R18 は省略の根拠・版・条件を保存。R05 と R15〜17 は CLI が解決できないことを毎回確認し、拒否理由と全副作用数を採取。未観測の経路と対応 AC は未検証のまま残し、完了を宣言しない。
 L/P は実 CLI と fallback の結果を混ぜない。ALLOW は検証通過と想定経路到達、BLOCK は対象理由による非ゼロと副作用ゼロの両方を要求。CLI 不在の運用手順には rc を割り当てない。D04 は変更前後で拒否が維持される対照。M は一時コピーの検査入力だけを変え、HO 正本に書き込まない。
 
 ## Convention Evidence

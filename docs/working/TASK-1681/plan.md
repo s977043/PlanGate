@@ -103,7 +103,7 @@ Bug fix。変更前に #1681 の E2E 反例または経路検査の RED を観�
 
 ## Verification Plan
 
-todo.md の各行のコマンドと test-cases.md の期待値を対にして実行。実 CLI は外部 mktemp repo を --project-root で指定。PLANGATE_IMPL_AGENT=codex と偽 runner の番兵で実モデルを隔離。ログは秘密・個人パスを除いたケース ID、版、rc、拒否理由、副作用数だけ保存。実モデルは H-03 限定。
+todo.md の各行のコマンドと test-cases.md の期待値を対にして実行。実 CLI は外部 mktemp repo を --project-root で指定。PLANGATE_IMPL_AGENT=codex で実モデルを隔離。CLI 正例は rc=0、対象 session_started 増分1、案内一致、偽 runner 起動0。plugin の sentinel 到達とは別集計。ログは秘密・個人パスを除いたケース ID、版、rc、拒否理由、副作用数だけ保存。実モデルは H-03 限定。
 
 ### レビューレーン計画（#786）
 
@@ -111,7 +111,7 @@ C-1 全項目、C-2 独立セッションによる (1) authority / fail-open、(
 
 ## Plan Review Readiness
 
-AC-01〜05 に対応するケース、前提の実測と未確認、HO 境界、rollback が提示されている。正式レビュー・Human の計画判断はまだ必要。
+AC-01〜05 に対応するケース、前提の実測と未確認、HO 境界、rollback が提示されている。Human の計画判断はまだ必要。
 
 ### Success Criteria
 
@@ -131,7 +131,7 @@ Out of Scope と Global Constraints を維持。
 
 ## Replan Triggers
 
-unexpected_allow_count >= 1、positive_control_failure_count >= 1、sync_drift_count >= 1、既存 CLI で検証不能、#1646 が prerequisite になる、#1689/#1694 の変更と競合、HO 適用範囲拡張、テストで新しい bypass を発見、実モデル E2E で結果が揺れる場合。
+T-02 の既知 L08〜11 は待機扱い。修正反映後 T-01 から再開。意図した旧版 RED と注入変異は除外し、契約変更、unexpected_allow_count >= 1、positive_control_failure_count >= 1、sync_drift_count >= 1、既存 CLI で検証不能、既知の L08〜11 以外の拒否漏れ、#1689/#1694 の変更と競合、HO 適用範囲拡張、テストで新しい bypass を発見、実モデル E2E で結果が揺れる場合。
 
 ## Stop Condition
 

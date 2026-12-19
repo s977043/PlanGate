@@ -9,7 +9,7 @@ created_by: orchestrator
 
 # TASK-1681 C-1 再検証
 
-2026-12-19 JST。WARN。PASS 22 / WARN 1 / FAIL 0 / N/A 2。計画の静的判定。初回は 78360785 の review-self.md と evidence/c1-review/initial.md を参照。
+2026-12-19 JST。WARN。PASS 22 / WARN 1 / FAIL 0 / N/A 2。計画の静的判定。初回は 78360785 の review-self.md と evidence/c1-review/initial.md を参照。 独立レビュー反映後の簡易再照合でも同判定。54ケースは重複0、AC 表・Trace 表の未対応0。main の check-plan-normalization.py --before / --after は必須見出し5、安定 ID 5 維持で PASS。手動で判断条件と依存順を確認。比較元は 2402ff1 の取得コピーであり --before-ref による検証は未実施。
 
 ### C1-PLAN-01: 受入基準網羅性
 - **result**: PASS

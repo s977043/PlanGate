@@ -10,11 +10,11 @@
   - depends_on: H-01
   - rollback: 不要（読取）
 
-- [ ] T-02: F に L01〜12、P01〜12、D04 を1件ずつ追加。sh -n "$F" は0。standalone の全ケース結果を保存し L04/P01 成立、#1646 のみ別集計。L08〜11 の拒否漏れは #1646 側で解消後に再実行し、全件0まで T-03 へ進まない。その他の不一致も停止。
+- [ ] T-02: F に L01〜12、P01〜12、D04 を1件ずつ追加。sh -n "$F" は0。standalone の全ケース結果を保存し L04/P01 成立、#1646 のみ別集計。L08〜11 の拒否漏れは #1646 側で解消後に再実行し、T-01 から再照合し全件0まで T-03 へ進まない。その他の不一致も停止。
   - depends_on: T-01
   - rollback: F の該当差分を撤回
 
-- [ ] T-03: F に R01〜13 を1件ずつ追加。旧版で standalone の R02 が意図した違反で失敗し R03 は成功。環境エラー、正例欠測、timeout は RED 不成立。
+- [ ] T-03: F に R01〜18 を1件ずつ追加。旧版で standalone の R02 が意図した違反で失敗し R03 は成功。環境エラー、正例欠測、timeout は RED 不成立。
   - depends_on: T-02
   - rollback: F の該当差分を撤回
 
@@ -58,7 +58,7 @@
   - depends_on: T-04
   - files: .claude/commands/ai-dev-workflow.md、.claude/agents/workflow-conductor.md
   - rollback: Human が適用差分の逆 patch を確認して戻す
-- [ ] H-03: macOS / Claude Code 実モデル E2E の環境・費用を確認して実行。
+- [ ] H-03: macOS / Claude Code 実モデル E2E の環境・費用を確認し test-cases.md「検証の層」の10ケース各5回を実行。未実施分と対応 AC は未検証。
   - Owner: human
   - depends_on: T-05e
   - files: 使い捨て repo のみ
