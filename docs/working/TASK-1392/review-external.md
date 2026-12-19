@@ -500,3 +500,184 @@ Unchanged on purpose: `MAX_EVENTS_PER_RUN` / `MAX_SNAPSHOT_BYTES`, ST-30c (rejec
 | R-106 | reflected | (PF-5 follow-up commit) | |
 | R-107 | reflected | (PF-5 follow-up commit) | |
 | R-108 | no change | — | |
+
+## C-2 Replan B round 1 (2026-12-10 / reviewed head `6c85de21`)
+
+Lanes: design — Codex (codex-rescue); adversarial — independent Claude agent (scratch reproductions under the session scratchpad, no repo writes). Design: major 6 / minor 2. Adversarial: critical 0 / major 4 / minor 5 / info 2. Merged by class below.
+
+| ID | lanes | severity | finding | class | disposition |
+|---|---|---|---|---|---|
+| R-109 | design 1, adv F8 | major | checkpoint bytes grow (digits, unbounded `validator_ref`) and can push a terminal Decision out of the reserve | reserve-underbudget | reflected: fixed-width checkpoint budgeted at its maximum; ST-30f |
+| R-110 | design 2, adv F4 | major | only commit described; create / conflict recording / commit step 7 undefined, conflict keeps O(N) | writer-path-coverage-gap | reflected: every writer uses `append_event` and the same advance rule; ST-32b / 52e cover conflict |
+| R-111 | design 3, adv F3 | major | rules-table digest misses code changes; stale checkpoint never refreshed (terminal Runs forever at v3 cost) | stale-validator-identity | reflected: `VALIDATOR_REF` from module bytes + Python version; re-issue on next write; terminal residual stated; ST-52b (2) |
+| R-112 | design 4, adv F1 | major | ST-52 "same outcome" impossible for per-event-only rules (ST-41) and `snapshot_ref` differs across files | equivalence-claim-overreach | reflected: ST-52 limited to stream / fold rules with logical comparison; ST-52g for per-event rules |
+| R-113 | adv F2, F6 | major | fold reads unvalidated prefix events; `AttributeError` / `UnicodeEncodeError` / non-dict checkpoint escape the closed set | fold-input-trust-shift | reflected: any `Exception` on load → `SnapshotInvalid`; ST-52a / 52c shapes |
+| R-114 | design 5, adv F9 | major | API lacks initial state, envelope↔event unit, returned event; ST-52f passes with first-event failure only | incremental-api-contract-gap | reflected: request §8 supplement; ST-52f with later-event failure, byte equality, no temp / pending |
+| R-115 | design 6, adv F7 | major / minor | prototype samples drift off the worst tail after the first advancing commit; ×1.7 is not an upper bound | sample-drifts-off-worst-case | reflected: evidence labelled observation / estimate; adversarial fixed-tail measurement (tail 255: load max 0.035 s, commit max 0.076 s) recorded; ST-32b measures each case separately |
+| R-116 | design 7, adv F5, F10 | minor | `tx_count = 0` accepts any `prefix_len`; empty / full framing and `snapshot_ref` byte relation ambiguous | non-unique-checkpoint-encoding | reflected: framing bullet; ST-52a negatives and positive controls |
+| R-117 | design 8 | minor | ST-52e oracle too weak (any old-or-new-or-halt); §3 B wording superseded | recovery-oracle-weak | reflected: per-point expectations from ST-18 / 19 with exact file comparison |
+| R-118 | adv F11 | info | prefix events returned as shared objects | — | reflected: load returns copies; ST-52h |
+
+Crash safety / atomicity / pending marker: no break found by either lane.
+
+### Failure-class ledger (Replan B, append-only)
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| reserve-underbudget | terminal commit at byte bound that advances the checkpoint | R1 | R-109 | first review of B |
+| writer-path-coverage-gap | stale CAS conflict at tail K−1 | R1 | R-110 | first review of B |
+| stale-validator-identity | validator bug fix in a function body, same rules table | R1 | R-111 | first review of B |
+| equivalence-claim-overreach | ST-41 event inside checkpointed prefix | R1 | R-112 | first review of B |
+| fold-input-trust-shift | lone surrogate / list payload in prefix | R1 | R-113 | first review of B |
+| incremental-api-contract-gap | create with empty stream; second event rejected | R1 | R-114 | first review of B |
+| sample-drifts-off-worst-case | K=64 run, commits after the first | R1 | R-115 | first review of B |
+| non-unique-checkpoint-encoding | `tx_count=0`, `prefix_len=-5` | R1 | R-116 | first review of B |
+| recovery-oracle-weak | unnecessary halt before replace passes ST-52e | R1 | R-117 | first review of B |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-109〜R-118 | reflected | (Replan B C-2 R1 commit) | not converged: 9 new classes |
+
+## C-2 Replan B round 2 (2026-12-10 / reviewed head `fc757ce7`)
+
+Focus (§7-quater): fixes that do not work, holes created by fixes, fail-closed breaking the normal path. Design (Codex): major 3 / minor 1, 2 new classes + 1 repeat. Adversarial (Claude, local measurement `advR2/copycost.py`): major 4 / minor 2, 3 new classes (outcome-misattribution merged into closed-outcome-masks-defects) + 2 repeats.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-119 | design 1 | major | a commit from tail K−1 always advances, so "non-advancing commit at K−1" cannot be measured | sample-drifts-off-worst-case | repeat (R-115) | reflected: non-advancing from one below the advance point; advancing from it; checkpoint asserted per sample |
+| R-120 | design 2 | major | envelope-count bound lets multi-event envelopes concentrate per-event work in the tail | tail-workload-undercoverage | new | reflected: advance also on tail events / bytes; ST-32b concentrated-tail fixture |
+| R-121 | design 3 | major | per-event non-mutating copies make an M-draft commit O(M·N) under the lock | per-event-state-copy-amplification | new | reflected: one fork per transaction; API request revised |
+| R-122 | design 4 | minor | todo RED/GREEN item omitted ST-30f / 52g / 52h | acceptance-checklist-coverage-gap | new | reflected: todo |
+| R-123 | adv F1 | major | R-118 copy adds ~37 ms local (~75 ms CI) per load / commit, outside the evidence; commit would exceed 200 ms | fix-cost-outside-evidence | new | reflected: no copy; fresh parse, no cache, so nothing is shared |
+| R-124 | adv F2, F6 | major / minor | mapping every `Exception` to `SnapshotInvalid` makes negative tests pass for #1392's own bugs; `MemoryError` / read errors misattributed | closed-outcome-masks-defects | new | reflected: reason codes, `internal_exception` only in ST-52c, `MemoryError` not mapped, narrow try scope |
+| R-125 | adv F3, F5 | major / minor | `VALIDATOR_REF` source unspecified (lazy read, sys.path shadowing, .pyc, extra modules); canonical encoder changes | stale-validator-identity | repeat (R-111) | reflected: computed once at import from loaded modules declared by #1391; prefix bytes reused only on matching ref |
+| R-126 | adv F4 | major / minor | mixed-version writers on one root thrash the checkpoint; every active Run's first call after upgrade pays v3 cost | validator-identity-thrash | new | reflected: stated residual (mixed versions outside the guarantee), handoff |
+| R-127 | adv (note) | info | tail comparison must be anchored at `prefix_len` | — | — | reflected: one sentence |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| tail-workload-undercoverage | 63 envelopes each holding many events at the byte bound | R2 | R-120 | R1 looked at sample drift within one fixture, not at legal redistributions of the tail |
+| per-event-state-copy-amplification | 50-draft commit over a 2,000-ref history | R2 | R-121 | the O(refs) copy allowance was introduced by the R1 fix (R-114) |
+| acceptance-checklist-coverage-gap | close the RED/GREEN item with ST-30f / 52g / 52h missing | R2 | R-122 | those STs were added by the R1 fixes |
+| fix-cost-outside-evidence | deepcopy of the 9.7 MB stream on each load | R2 | R-123 | the copy was added by the R1 fix (R-118) after the evidence was taken |
+| closed-outcome-masks-defects | inject `TypeError` into a B-4 check; negative fixtures still pass | R2 | R-124 | the blanket mapping was introduced by the R1 fix (R-113) |
+| validator-identity-thrash | two Python versions writing one root alternately | R2 | R-126 | re-issue on write was introduced by the R1 fix (R-111) |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-119〜R-127 | reflected | (Replan B C-2 R2 commit) | not converged: 6 new classes (5 created by R1 fixes) |
+
+## C-2 Replan B round 3 (2026-12-10 / reviewed head `eb84b064`)
+
+Design (Codex): major 4 / minor 2 — **2 new classes**, 4 repeats. Adversarial (Claude, `advR3/p1.py`, `p2.py`): major 1 / minor 3 / info 2 — **no new class**, all repeats.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-128 | design 1 | major | a #1391 change of `canonical_bytes` / `digest` makes full validation after a ref change reject old snapshots (stop), not just cost time | validator-upgrade-read-incompatibility | new | reflected: stored representation is a #1391 compatibility contract; such changes are schema changes with migration; ST-52k; request §8 point 6 |
+| R-129 | design 2 | major | reverting B leaves v4 snapshots unreadable by v3 | rollback-format-incompatibility | new | reflected: rollback only while no non-test root holds v4 (true until the first production adapter); afterwards migration + Human decision |
+| R-130 | design 3 | major | `create_run` with a 300 KiB `plan_contract_bound` stays at `tx_count = 0` above the tail byte bound | tail-workload-undercoverage | repeat (R-120) | reflected: create applies the advance rule; ST-32b load after an oversized create |
+| R-131 | design 4, adv F1 | major | per-event stage missing from the mapped phases; unhashable `event_type` raises raw `TypeError`; stages not distinguishable from #1391 errors | closed-outcome-masks-defects | repeat (R-124) | reflected: per-event stage mapped; `.stage` requested from #1391; ST-52c tail shapes; ST-52i injection fixture separate |
+| R-132 | design 5 | minor | §8 code example and test point 3 still describe the non-mutating API | incremental-api-contract-gap | repeat (R-114) | reflected: §8 rewritten consistently |
+| R-133 | design 6 | minor | `tx_count` / `prefix_len` pointing at different envelope boundaries not a required fixture | acceptance-checklist-coverage-gap | repeat (R-122) | reflected: ST-52j |
+| R-134 | adv F2, F6 | minor / info | source hashing misses unchecked-hash `.pyc`, sourceless install, patch-level Python; module list completeness; reload | stale-validator-identity | repeat (R-125) | reflected: code objects + full `sys.version`; transitive-closure test; reload out of guarantee |
+| R-135 | adv F3 | minor | ST-52h passes by construction | recovery-oracle-weak | repeat | reflected: labelled regression guard; commit result included |
+| R-136 | adv F4 | minor | "one below the advance point" undefined with three axes | sample-drifts-off-worst-case | repeat (R-119) | reflected: per-axis worst tail |
+| R-137 | adv F5 | info | the fork protects nothing (state discarded per call) | fix-cost-outside-evidence | repeat (R-123) | reflected: no copy, no fork |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| validator-upgrade-read-incompatibility | old snapshot with non-ASCII `evidence_ref`, #1391 changes escaping | R3 | R-128 | R1 / R2 treated a ref change as a cost (R-111 / R-126); R3 asked whether full validation can *fail* on old data |
+| rollback-format-incompatibility | revert B after a v4 write on the same root | R3 | R-129 | R1 / R2 reviewed forward paths only; the rollback line in todo was not examined |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-128〜R-137 | reflected | (Replan B C-2 R3 commit) | design lane: 2 new classes (not converged); adversarial lane: none |
+
+## C-2 Replan B round 4 (2026-12-10 / reviewed head `b0569b2c`)
+
+Design (Codex): major 5 / minor 1 — 1 new class (conditional hypothesis), 5 repeats. Adversarial (Claude, `advR4/h.py`): major 2 / minor 2 — 1 new class (reproduced), 3 repeats.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-138 | design 3 | major | envelope and event axes (both 64) always fire together, so "one below each axis" cannot be built | sample-drifts-off-worst-case | repeat (R-136) | reflected: post-write definition, coinciding axes as one case |
+| R-139 | design 2 | major | two contradictory create rules; ST-32b passes without advancing | tail-workload-undercoverage | repeat (R-130) | reflected: one create rule; assert `tx_count = 1`, empty tail |
+| R-140 | adv F-1, design 1 | major | marshal of code objects depends on `co_filename` (install path) and refcount (`FLAG_REF`): identical code thrashes the checkpoint; re-reading `.pyc` at import can fail and take `halt_run` down | non-deterministic-identity-encoding; validator-identity-bootstrap-failure | **new ×2** | reflected by **changing the model**: `VALIDATOR_REF` is a constant declared by #1391 and enforced by golden vectors (no derivation, no I/O). Residual: an unexercised behaviour change shipped without a bump |
+| R-141 | design 4, adv F-3 | major / minor | fold has no `.stage`; broad `except TypeError` in #1391 turns injected defects into input violations; ST-52c vs ST-52i contradictory | closed-outcome-masks-defects | repeat (R-131) | reflected: explicit shape checks in #1391 and in the fold (`_FoldError`); ST-52i injects in both |
+| R-142 | design 5, adv F-4 | major / minor | rollback condition unobservable; dev callers can create non-test v4 roots before any adapter | rollback-format-incompatibility | repeat (R-129) | reflected: after merge, rollback is always a Human decision naming the roots |
+| R-143 | adv F-2, design 6 | major / minor | compatibility contract has no detector; ST-52k positive only | acceptance-checklist-coverage-gap | repeat (R-133) | reflected: committed golden v4 snapshot (non-ASCII) + #1391 golden vectors |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| non-deterministic-identity-encoding | same `m.py` in two directories → different marshal hashes; extra references → different hash in one process | R4 | R-140 (model change) | marshal was introduced by the R3 fix (R-134); R1〜R3 hashed source text |
+| validator-identity-bootstrap-failure | sourceless `limits.pyc` removed after load; `get_code()` at import raises | R4 | R-140 (model change) | the import-time code capture was introduced by the R3 fix |
+
+Note (§7-quater): validator identity produced a new class in R1, R2, R3 and R4 (stale identity, thrash, read incompatibility, non-determinism / bootstrap). This was taken as a sign the derived-identity model was wrong, and it was replaced by a declared constant + golden vectors instead of a fifth patch.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-138〜R-143 | reflected | (Replan B C-2 R4 commit) | 2 new classes, both from the R3 fix; model replaced |
+
+## C-2 Replan B round 5 (2026-12-11 / reviewed head `710b5ebb`)
+
+Focus (§7-quater, rounds 2+): R4 fixes that do not work, holes created by the R4 model change (declared `VALIDATOR_REF` + golden vectors), fail-closed breaking the normal path. Design (Codex): major 6 / minor 3 — 1 new class claimed, 8 repeats. Adversarial (Claude, plan reading, no scratch run): major 1 / minor 3 / info 1 — no new class; it classed the same defect as a repeat of `reserve-underbudget`.
+
+Class decision: the two lanes disagree on R-144. Per the safe-side rule (judgement uncertain → treat as applying) it is counted as **new**: a strict loader rejecting the value its own writer stores on the normal path (same version, no upgrade) is a different failure from under-reserving bytes.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-144 | design 1, adv F1 | major | the load checks `validator_ref` as `sha256:` + 64 hex (R-109) while R-140 declares `"run-event-validator/1"`: every snapshot B writes is `SnapshotInvalid(checkpoint)` on its next load; plan still said "from the #1391 API" | validator-ref-format-incompatibility | **new** | reflected: grammar `^run-event-validator/[0-9]{1,6}$` declared by #1391 and checked exactly; ST-52a negatives + same-version positive control; request §8 item 5 |
+| R-145 | design 2, adv F1 | major | a declared value without a length bound breaks the fixed-width reserve | reserve-underbudget | repeat (R-109) | reflected: max 26 bytes budgeted; ST-30f with short → max-width ref re-issue |
+| R-146 | design 3, adv F3 | major / minor | golden vectors can be updated without a bump; same number bumped on two branches | stale-validator-identity | repeat (R-134) | reflected: vector file records its ref, test fails on changed expectations with unchanged ref; residual names same-number collisions |
+| R-147 | design 4, adv F2 | major / minor | ST-52k mismatch path never runs while the golden is "current"; regeneration loses coverage | acceptance-checklist-coverage-gap | repeat (R-143) | reflected: frozen golden + derived `run-event-validator/0` variant; both on every upgrade |
+| R-148 | design 5, adv F4 | minor | unhashable `event_type` in prefix not fixed; "always an input reason" backed by a finite shape list | closed-outcome-masks-defects | repeat (R-141) | reflected: claim bounded by a fold-read inventory checked against the code; ST-52c (3) |
+| R-149 | design 7 | major | R-141 shape checks run on the prefix every load, cost outside the evidence | fix-cost-outside-evidence | repeat (R-123) | reflected: ST-32b measured with final shape checks; stated in plan |
+| R-150 | design 6 | major | advancing samples start "at the advance point", which a legal writer never stores | sample-drifts-off-worst-case | repeat (R-138) | reflected: restored fixture below every axis that the new write first reaches |
+| R-151 | design 8 | minor | todo rollback line still the R3 wording | rollback-format-incompatibility | repeat (R-142) | reflected: todo |
+| R-152 | design 9 | minor | request items ordered 5 → 7 → 6 | acceptance-checklist-coverage-gap | repeat (R-122) | reflected: reordered |
+| R-153 | adv F5 | info | downgrade to an older constant → full validation, may stop | validator-upgrade-read-incompatibility | repeat (R-128) | no change: covered by R-126 / R-128 |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| validator-ref-format-incompatibility | create with `VALIDATOR_REF = "run-event-validator/1"`, reload with the same version | R5 | R-144 | the stored format and the derived value were the same until R4 changed the model; R4 reviewed the identity source, not the stored-format check |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-144〜R-153 | reflected | (Replan B C-2 R5 commit) | not converged: 1 new class (lanes split; counted new on the safe side), created by the R4 fix |
+
+## C-2 Replan B round 6 (2026-12-11 / reviewed head `52ba2479`)
+
+Focus (§7-quater): R5 fixes that do not work, holes created by them (strict ref grammar, bump enforcement, frozen golden + `/0` variant, fold-read inventory, restored-fixture samples), fail-closed breaking the normal path. Design (Codex): major 4 / minor 2 — **no new class**. Adversarial (Claude, plan reading, no scratch run): major 2 / minor 2 — **no new class**. Both lanes: the R5 fixes do not break the normal path; no remaining dependence on the derived identity.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-154 | design 1, adv 1 | major | the in-tree bump check passes when behaviour and expectations are regenerated together; constant == recorded ref not required | stale-validator-identity | repeat (R-146) | reflected: constant == recorded ref always; CI diff against merge-base on existing vectors is the guarantor; added vectors need no bump |
+| R-155 | design 2, adv 2 | major | `/0` is a legal declared value, so the ST-52k variant can equal the current ref and skip full validation; `/00` vs `/0` | recovery-oracle-weak / acceptance-checklist-coverage-gap | repeat (R-147) | reflected: `/0` reserved, never declared; ST-52k asserts inequality and the full path via a spy |
+| R-156 | design 5, adv 3 | minor | Python `$` matches before a trailing LF (28 bytes, over budget); non-ASCII digits; leading zeros | validator-ref-format-incompatibility | repeat (R-144) | reflected: `re.fullmatch`, no `\d`, no leading zeros; ST-52a negatives |
+| R-157 | design 3, adv 4 | major / minor | the inventory covers key presence, not operand types (`to_state = []` → `TypeError` in set membership); static scan can be circular | closed-outcome-masks-defects | repeat (R-148) | reflected: per-operation preconditions in the inventory; dynamic access recording with a mutation control; ST-52c (4) |
+| R-158 | design 5 | minor | ST-52a positive controls share the row whose expectation is `SnapshotInvalid` | acceptance-checklist-coverage-gap | repeat (R-152) | reflected: ST-52a+ row |
+| R-159 | design 4 | major | advancing samples may start from an empty stored tail | sample-drifts-off-worst-case | repeat (R-150) | reflected: largest realizable stored tail per axis |
+| R-160 | design 6 | minor | ST-52b / 52g mismatch fixtures could use an out-of-grammar ref and pass on `checkpoint` | validator-ref-format-incompatibility | repeat (R-144) | reflected: in-grammar ref, assert `per_event` |
+| R-161 | adv (note) | info | stricter bump enforcement + every bump re-encodes checkpoints | validator-identity-thrash | repeat (R-126) | reflected via R-154 (additions need no bump) |
+
+No ledger additions.
+
+### Convergence (Replan B)
+
+Round 6 produced **no new failure class** in either lane (R5: 1, counted new on a lane split; R4: 2; R3: 2; R2: 6; R1: 9). By §7-quater the convergence criterion is "no new class", not "no findings"; the R6 repeats were fixed as fix gaps (R-154〜R-161). Not a completeness claim.
+
+Residual threat model (Replan B, in addition to the plan's Trust limit and earlier residuals):
+- protects: accidental corruption of the prefix (`prefix_sha256` / `snapshot_ref`), stream and fold rules over the whole stream on every load, per-event rules on the tail and on any ref mismatch, closed outcomes with reason codes, crash consistency of the checkpoint with its snapshot
+- does not protect: deliberate tampering with recomputed hashes (Trust limit, R-031); a #1391 behaviour change that no golden vector exercises and is shipped without a bump, or two branches bumping to the same number (guarantor: #1391 review + CI diff check); mixed `VALIDATOR_REF` writers on one root (cost, R-126); fold reads outside the inventory (surface as `internal_exception`, still closed); rollback after merge (Human decision, R-142)
+- this is one layer: guarantors are the #1391 golden vectors and CI diff check, ST-32b on the CI runner (performance is unproven until then), and C-4 Human review
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-154〜R-161 | reflected | (Replan B C-2 R6 commit) | converged: no new class |

@@ -1,0 +1,261 @@
+"""TASK-1392 Replan B 試作（計測専用・repo 非変更）。
+
+snapshot schema "4" = 現行 v3 + checkpoint {tx_count, prefix_len, prefix_sha256}。
+load: 全体 snapshot_ref 照合 + prefix の byte hash 照合 + tail だけ canonical 照合 /
+#1391 validate_event。prefix は validate_event を省き、stream 規則（seq 連続・
+binding・ref 一意・decision 入力）だけ再走（状態の再構築を兼ねる）。fold は全件。
+commit: 上の load + candidate の増分検証（validate_event + stream 規則 1 件）+ 書き込み。
+tail が K 件以上になったら checkpoint を進める。
+usage: python3 -I proto_b.py <repo>/scripts/ai-loop-v2 [K ...]
+"""
+import hashlib
+import math
+import os
+import sys
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = sys.argv[1]
+sys.path.insert(0, HERE)
+import run_store as RS  # noqa: E402
+import run_event as RE  # noqa: E402
+import test_run_store as T  # noqa: E402
+
+V4 = "4"
+
+
+class Stream:
+    """validate_stream のループ本体を再開可能にしたもの（#1391 増分 API の模擬）。"""
+
+    def __init__(self):
+        self.refs, self.vids = {}, set()
+        self.terminal_seen = False
+        self.base = None
+        self.segment_binding = None
+        self.bound = None
+        self.segment = []
+        self.last_decision_seq = None
+        self.n = 0
+
+    def clone(self):
+        c = Stream.__new__(Stream)
+        c.__dict__ = dict(self.__dict__)
+        c.refs, c.vids, c.segment = dict(self.refs), set(self.vids), list(self.segment)
+        return c
+
+    def step(self, event):
+        E = RE.EventContractError
+        if self.base is None:
+            self.base = event
+            self.segment_binding = (event["plan_hash"], event["source_sha"])
+        self.n += 1
+        t = event["event_type"]
+        if event["event_seq"] != self.n:
+            raise E("seq")
+        if any(event[k] != self.base[k] for k in ("run_id", "harness_manifest_ref")):
+            raise E("binding drift")
+        if t == "plan_contract_bound":
+            self.segment_binding = (event["plan_hash"], event["source_sha"])
+        elif (event["plan_hash"], event["source_sha"]) != self.segment_binding:
+            raise E("binding drift")
+        if event["event_ref"] in self.refs or self.terminal_seen:
+            raise E("dup / after terminal")
+        if t == "failure_recorded":
+            f = event["payload"]["failure"]
+            if any(r not in self.refs for r in f["evidence_refs"]) or f["verification_ref"] not in self.vids:
+                raise E("failure refs")
+        if t == "decision_made":
+            d = event["payload"]["decision"]
+            if any(r not in self.refs for r in d["inputs"]):
+                raise E("decision input")
+            if d["input_last_event_seq"] != event["event_seq"] - 1:
+                raise E("input_last_event_seq")
+            if self.bound is not None and d["contract_bound_seq"] != self.bound["event_seq"]:
+                raise E("contract_bound_seq")
+            if self.last_decision_seq is not None and not any(
+                self.refs[r] > self.last_decision_seq for r in d["inputs"]
+            ):
+                raise E("stale inputs")
+            self.last_decision_seq = event["event_seq"]
+            if d["outcome"] is not None:
+                self.terminal_seen = True
+            if d["outcome"] == "MERGE_READY":
+                RE._validate_merge_ready(self.bound, self.segment, d)
+        for r in RE._registered_refs(event):
+            if not isinstance(r, str) or not r or r in self.refs:
+                raise E("dup evidence ref")
+            self.refs[r] = event["event_seq"]
+        self.refs[event["event_ref"]] = event["event_seq"]
+        if t == "verification_recorded":
+            self.vids.add(event["payload"]["verification"]["id"])
+        if t == "plan_contract_bound":
+            self.bound, self.segment = event, []
+        else:
+            self.segment.append(event)
+
+
+def frame(run_id, cp, tx_bytes):
+    head = RS.canonical_bytes({"checkpoint": cp, "run_id": run_id, "schema_version": V4})[:-1] + b","
+    tail = b'"transactions":' + tx_bytes + b"}"
+    ref = "sha256:" + hashlib.sha256(head + tail).hexdigest()
+    return ref, head + b'"snapshot_ref":' + RS.canonical_bytes(ref) + b"," + tail
+
+
+def make_cp(tx_bytes, tx_count, prefix_len):
+    return {"tx_count": tx_count, "prefix_len": prefix_len,
+            "prefix_sha256": hashlib.sha256(tx_bytes[1:1 + prefix_len]).hexdigest()}
+
+
+def decode(raw, run_id):
+    try:
+        doc = RS._parse_json(raw)
+    except (ValueError, RecursionError) as exc:
+        raise RS.SnapshotInvalid(str(exc)) from None
+    if not isinstance(doc, dict) or set(doc) != {"checkpoint", "schema_version", "run_id", "transactions", "snapshot_ref"}:
+        raise RS.SnapshotInvalid("keys")
+    if doc["schema_version"] != V4 or doc["run_id"] != run_id:
+        raise RS.SnapshotInvalid("schema/run_id")
+    cp, txs = doc["checkpoint"], doc["transactions"]
+    head = RS.canonical_bytes({"checkpoint": cp, "run_id": run_id, "schema_version": V4})[:-1] + b","
+    ref_part = b'"snapshot_ref":' + RS.canonical_bytes(doc["snapshot_ref"]) + b',"transactions":'
+    if raw[:len(head)] != head or raw[len(head):len(head) + len(ref_part)] != ref_part or raw[-1:] != b"}":
+        raise RS.SnapshotInvalid("header not canonical")
+    tx_bytes = raw[len(head) + len(ref_part):-1]
+    ref = "sha256:" + hashlib.sha256(head + b'"transactions":' + tx_bytes + b"}").hexdigest()
+    if doc["snapshot_ref"] != ref:
+        raise RS.SnapshotInvalid("snapshot_ref")
+    n, plen = cp["tx_count"], cp["prefix_len"]
+    if type(n) is not int or type(plen) is not int or not 0 <= n <= len(txs):
+        raise RS.SnapshotInvalid("checkpoint")
+    if hashlib.sha256(tx_bytes[1:1 + plen]).hexdigest() != cp["prefix_sha256"]:
+        raise RS.SnapshotInvalid("checkpoint prefix hash")
+    if n == 0:
+        expect = RS.canonical_bytes(txs)
+    else:
+        rest = txs[n:]
+        expect = (b"[" + tx_bytes[1:1 + plen]
+                  + (b"," + RS.canonical_bytes(rest)[1:] if rest else b"]"))
+        # 境界の検査: prefix は n 件の tx をちょうど含む（canonical 1 回で照合可能な最小形）
+        if plen and tx_bytes[1 + plen:2 + plen] not in (b",", b"]"):
+            raise RS.SnapshotInvalid("checkpoint boundary")
+    if tx_bytes != expect:
+        raise RS.SnapshotInvalid("tail not canonical")
+    stream = Stream()
+    events = []
+    try:
+        for i, tx in enumerate(txs):
+            if not isinstance(tx, dict) or set(tx) != {"kind", "events"} or not tx["events"]:
+                raise RS._FoldError("envelope")
+            for ev in tx["events"]:
+                if i >= n:
+                    ev = RE.validate_event(ev)
+                stream.step(ev)
+                events.append(ev)
+        fold = RS._fold(txs)
+    except (RS._FoldError, RE.EventContractError, TypeError, KeyError) as exc:
+        raise RS.SnapshotInvalid(str(exc)) from None
+    return {"run_id": run_id, "lifecycle_state": fold["state"], "revision": fold["revision"],
+            "position": fold["position"], "generation": len(txs), "binding": fold["binding"],
+            "terminal": fold["terminal"], "events": events, "transactions": fold["results"],
+            "snapshot_ref": ref, "_cp": cp, "_stored": txs, "_tx_bytes": tx_bytes, "_stream": stream}
+
+
+def enter(call):
+    RS._check_halt(call)
+    RS._check_unexpected(call)
+    RS._resolve_pending(call)
+    return decode(call.read(".json"), call.run_id)
+
+
+def load_run(root, run_id):
+    with RS._Call(root, run_id) as call:
+        return RS._public(enter(call))
+
+
+def commit(root, run_id, exp_rev, exp_pos, drafts, K):
+    with RS._Call(root, run_id) as call:
+        view = enter(call)
+        assert (exp_rev, exp_pos) == (view["revision"], view["position"])
+        stream = view["_stream"].clone()
+        ctx = {"run_id": run_id, "revision": view["revision"], **view["binding"]}
+        events = []
+        for d in drafts:
+            ev = RS._finalize(d, ctx, stream.n + 1)
+            RE._validate_append_only(ev)
+            stream.step(RE.validate_event(ev))
+            events.append(ev)
+        env = {"kind": "commit", "events": events}
+        txs = [*view["_stored"], env]
+        tx_bytes = view["_tx_bytes"][:-1] + b"," + RS.canonical_bytes(env) + b"]"
+        fold = RS._fold(txs)
+        cp = view["_cp"]
+        if len(txs) - cp["tx_count"] >= K:
+            cp = make_cp(tx_bytes, len(txs), len(tx_bytes) - 2)
+        ref, data = frame(run_id, cp, tx_bytes)
+        RS._check_capacity(txs, data, fold["terminal"])
+        RS._replace(call, view["snapshot_ref"], data, ref)
+        return ref
+
+
+def p95(v):
+    return sorted(v)[math.ceil(0.95 * len(v)) - 1]
+
+
+def run(K, padding, baseline):
+    with tempfile.TemporaryDirectory() as root:
+        ctx = {"run_id": T.RID, "revision": 0, **T.BIND}
+        txs = [{"kind": "create", "events": [RE.finalize_event(T.pdraft(), ctx, 1)]}]
+        samples = 20
+        for seq in range(2, RS.MAX_EVENTS_PER_RUN - RS.TERMINAL_RESERVE_EVENTS - samples + 1):
+            v = T.wdraft(seq)
+            v["payload"]["evidence_ref"] += "x" * padding
+            txs.append({"kind": "commit", "events": [RE.finalize_event(v, ctx, seq)]})
+        path = os.path.join(root, T.RID + ".json")
+        if baseline:
+            data = RS._encode_snapshot(T.RID, txs)
+            do_load = lambda: RS.load_run(root, T.RID)  # noqa: E731
+            do_commit = lambda pos, n: RS.commit(root, T.RID, 0, pos, [T.wdraft(10_000 + n)])  # noqa: E731
+        else:
+            # worst case: tail = K-1 件（次の commit で checkpoint が進む直前）
+            tx_bytes = RS.canonical_bytes(txs)
+            n = len(txs) - (K - 1)
+            plen = len(RS.canonical_bytes(txs[:n])) - 2
+            data = frame(T.RID, make_cp(tx_bytes, n, plen), tx_bytes)[1]
+            do_load = lambda: load_run(root, T.RID)  # noqa: E731
+            do_commit = lambda pos, i: commit(root, T.RID, 0, pos, [T.wdraft(10_000 + i)], K)  # noqa: E731
+        with open(path, "wb") as fh:
+            fh.write(data)
+        pos = len(txs)
+        commits, loads = [], []
+        for i in range(samples):
+            t0 = time.perf_counter(); do_commit(pos, i); commits.append(time.perf_counter() - t0)
+            pos += 1
+            t0 = time.perf_counter(); do_load(); loads.append(time.perf_counter() - t0)
+        assert do_load()["events"][-1]["event_seq"] == RS.MAX_EVENTS_PER_RUN - RS.TERMINAL_RESERVE_EVENTS
+        barrier = threading.Barrier(2)
+
+        def reader():
+            out = []
+            for _ in range(samples // 2):
+                barrier.wait(timeout=5)
+                t0 = time.perf_counter(); do_load(); out.append(time.perf_counter() - t0)
+            return out
+
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            fs = [ex.submit(reader) for _ in range(2)]
+            conc = [x for f in fs for x in f.result(timeout=60)]
+        label = "baseline-v3" if baseline else f"B K={K}"
+        for name, vals in (("commit", commits), ("load", loads), ("concurrent load", conc)):
+            med = sorted(vals)[len(vals) // 2]
+            print(f"{label:12} pad={padding:4} bytes={len(data):8} {name:16} "
+                  f"median={med:.3f}s p95={p95(vals):.3f}s CIx1.7 p95={p95(vals) * 1.7:.3f}s", flush=True)
+
+
+if __name__ == "__main__":
+    ks = [int(a) for a in sys.argv[2:]] or [64]
+    for padding in (0, 3520):
+        run(None, padding, True)
+        for K in ks:
+            run(K, padding, False)
