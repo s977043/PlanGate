@@ -61,6 +61,8 @@ digest = hashlib.sha256(base.encode()).hexdigest()
 if f"SHA-256 は `{digest}`" not in doc:
     raise ValueError("入力が基準版と異なる")
 candidate = base + doc.split("\n> ", 1)[1].splitlines()[0] + "\n"
+if hashlib.sha256(candidate.encode()).hexdigest() != "134585a501a6095ddd4476a71dfa8ca5be5e9b53cf3b3eb6245143c218030f5c":
+    raise ValueError("候補入力が基準版と異なる")
 for name, prompt in [("current", base), ("candidate", candidate)]:
     print(name, hashlib.sha256(prompt.encode()).hexdigest())
 ids = [line.split()[1] for line in doc.splitlines() if line.startswith("| K")]
