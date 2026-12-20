@@ -1,7 +1,6 @@
 # PlanGate
 
-> "No approval, no code." — A gate-driven workflow for AI coding agents.  
-> 日本語: AI コーディングエージェントのための軽量ガバナンスハーネス。
+**Before AI writes code, define the plan and what counts as done.**
 
 [![GitHub release](https://img.shields.io/github/v/release/s977043/plangate)](https://github.com/s977043/plangate/releases)
 [![CI](https://github.com/s977043/plangate/actions/workflows/ci.yml/badge.svg)](https://github.com/s977043/plangate/actions/workflows/ci.yml)
@@ -10,9 +9,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![日本語](https://img.shields.io/badge/lang-%E6%97%A5%E6%9C%AC%E8%AA%9E-blue)](README.md)
 
-PlanGate is a governance-first workflow harness that helps AI coding agents create and check their own plans and task lists.
-It keeps work state and decision rationale outside the conversation so work can continue across sessions and agents.
-In the gated, plan-first flow, agents prepare a plan, task list, and acceptance tests before implementation and do not write production code until the required approval is in place.
+PlanGate is an open-source workflow for Claude Code and Codex. Before implementation, the agent prepares a plan, a task list, and acceptance test cases for you to review. Files capture progress and the reasons behind decisions so you can resume work across sessions or switch agents.
+
+In the standard gated workflow, the agent waits for the required approval before writing production code.
+
+[Set up PlanGate (Japanese)](docs/pages/guides/getting-started.md) · [Create your first plan (Japanese)](docs/pages/guides/first-plan.md)
 
 ## Try the plugin
 
