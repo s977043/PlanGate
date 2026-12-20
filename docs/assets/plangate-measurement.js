@@ -16,7 +16,7 @@
   const panel = document.createElement("aside");
   panel.id = "pg-consent";
   panel.lang = "ja";
-  panel.textContent = "導入案内の改善のため、今回のページ表示と導入リンクのクリックを Google Analytics に送信してもよいですか？ Cookie を使用します。 ";
+  panel.textContent = "導入案内の改善のため、今回のページ表示、導入リンクのクリック、滞在時間や端末情報などを Google Analytics に送信してもよいですか？ セッション終了まで Cookie を使用します。停止後も既に送信した情報と Cookie は削除されません。 ";
   function button(label, action) {
     const element = document.createElement("button");
     element.type = "button";
@@ -36,6 +36,7 @@
       page_referrer: "",
       cookie_path: "/PlanGate/",
       cookie_prefix: "plangate",
+      cookie_expires: 0,
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
     });
