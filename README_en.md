@@ -1,6 +1,6 @@
 # PlanGate
 
-**Before AI writes code, define the plan and what counts as done.**
+**Build quality into AI-assisted development from the planning stage.**
 
 [![GitHub release](https://img.shields.io/github/v/release/s977043/plangate)](https://github.com/s977043/plangate/releases)
 [![CI](https://github.com/s977043/plangate/actions/workflows/ci.yml/badge.svg)](https://github.com/s977043/plangate/actions/workflows/ci.yml)
@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![日本語](https://img.shields.io/badge/lang-%E6%97%A5%E6%9C%AC%E8%AA%9E-blue)](README.md)
 
-PlanGate is an open-source workflow for Claude Code and Codex. Before implementation, the agent prepares a plan, a task list, and acceptance test cases for you to review. Files capture progress and the reasons behind decisions so you can resume work across sessions or switch agents.
+PlanGate is an open-source workflow for Claude Code and Codex. You and the agent agree on what to change, what to leave untouched, and how to verify the result. After implementation, check the evidence against those criteria. Files capture progress and the reasons behind decisions so you can resume work across sessions or switch agents.
 
 In the standard gated workflow, the agent waits for the required approval before writing production code.
 

@@ -1,5 +1,5 @@
 title: PlanGate
-description: AIがコードを書く前に、計画と完了条件を。
+description: AI駆動開発の品質を、計画からつくる。実装前に変更範囲と完了条件を決め、テスト結果で確かめます。
 
 plugins:
   - jekyll-relative-links
