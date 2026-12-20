@@ -43,7 +43,9 @@
     send("page_view");
     function track(event) {
       const link = event.target.closest("a");
-      if (!link || link.closest("header, nav, aside, footer, [role=navigation]")) return;
+      if (!link || link.closest(
+        "header, nav, aside, footer, [role=navigation], [role=complementary], [role=banner], [role=contentinfo]"
+      )) return;
       const name = events.get(link.href);
       if (name) send(name);
     }
