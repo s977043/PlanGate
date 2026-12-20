@@ -1,5 +1,5 @@
 title: PlanGate
-description: Gate-based workflow for AI coding agents
+description: AIがコードを書く前に、計画と完了条件を。
 
 plugins:
   - jekyll-relative-links

@@ -1,7 +1,6 @@
 # PlanGate
 
-> 「承認なし、コードなし」― AI コーディングエージェントのためのゲート型ワークフロー  
-> English: A lightweight governance harness for safe AI coding agents.
+**AIがコードを書く前に、計画と完了条件を。**
 
 [![GitHub release](https://img.shields.io/github/v/release/s977043/plangate)](https://github.com/s977043/plangate/releases)
 [![CI](https://github.com/s977043/plangate/actions/workflows/ci.yml/badge.svg)](https://github.com/s977043/plangate/actions/workflows/ci.yml)
@@ -10,9 +9,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![English](https://img.shields.io/badge/lang-English-blue)](README_en.md)
 
-PlanGate は、AI が計画・ToDo を自ら作成し、確認しながら進めるためのガバナンス優先ワークフローハーネスです。
-作業の状態と判断根拠を会話の外に残し、セッションやエージェントをまたいで作業を継続できるようにします。
-計画先行の承認付きフローでは、計画・タスク・受入テストを揃え、所定の着手前承認が成立するまで、AI にプロダクションコードを書かせません。
+PlanGate は、AI が実装前に作業計画・ToDo・受入テストの項目を整理し、担当者と確認するための OSS です。計画や進捗、判断の根拠をファイルに残すので、作業を中断しても Claude Code と Codex の間で引き継げます。
+
+承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。
+
+[導入手順を見る](docs/pages/guides/getting-started.md) · [導入済みの方は最初の計画を作る](docs/pages/guides/first-plan.md)
 
 ## 最初の導入と撤去
 
