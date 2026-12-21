@@ -259,8 +259,8 @@ case "$MODE" in
       printf '  sh install.sh --codex    # Codex\n'
       exit 1
     fi
-    [ "$HAS_CLAUDE" = "1" ] && install_claude
-    [ "$HAS_CODEX"  = "1" ] && install_codex
+    if [ "$HAS_CLAUDE" = "1" ]; then install_claude; fi
+    if [ "$HAS_CODEX" = "1" ]; then install_codex; fi
     ;;
   claude) install_claude ;;
   codex)  install_codex ;;
