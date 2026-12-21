@@ -13,7 +13,7 @@ PlanGate is an open-source workflow for Claude Code and Codex. Before implementa
 
 In the standard gated workflow, the agent waits for the required approval before writing production code.
 
-[Set up PlanGate (Japanese)](docs/pages/guides/getting-started.md) · [Create your first plan (Japanese)](https://s977043.github.io/PlanGate/pages/guides/first-plan.html) · [Hook coverage by installation method (Japanese)](https://s977043.github.io/PlanGate/pages/reference/hook-coverage.html)
+[Set up PlanGate (Japanese)](https://s977043.github.io/PlanGate/pages/guides/getting-started.html) · [Create your first plan (Japanese)](https://s977043.github.io/PlanGate/pages/guides/first-plan.html) · [Hook coverage by installation method (Japanese)](https://s977043.github.io/PlanGate/pages/reference/hook-coverage.html)
 
 ## Try the plugin
 
@@ -35,7 +35,11 @@ codex plugin add plangate@plangate
 codex plugin list --json
 ```
 
-Look for `plangate@plangate` with local scope and enabled status in Claude Code, or both installed and enabled set to true in Codex. To uninstall, run only the matching line.
+Look for `plangate@plangate` with local scope and enabled status in Claude Code, or both installed and enabled set to true in Codex.
+
+### Optional uninstall
+
+Run only the line for the tool you installed.
 
 ```bash
 claude plugin uninstall plangate@plangate --scope local --keep-data

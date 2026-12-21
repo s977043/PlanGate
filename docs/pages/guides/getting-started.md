@@ -42,7 +42,11 @@ codex plugin add plangate@plangate
 codex plugin list --json
 ```
 
-一覧で `plangate@plangate` が Claude Code では local・enabled、Codex では installed・enabled ともに true なら導入成功です。撤去時は導入した方の行だけを実行します。
+一覧で `plangate@plangate` が Claude Code では local・enabled、Codex では installed・enabled ともに true なら導入成功です。続けて [Claude Code・Codex で最初の計画を作る](./first-plan.md) に進みます。
+
+#### プラグインを撤去する場合のみ
+
+導入した方の行だけを実行します。
 
 ```bash
 claude plugin uninstall plangate@plangate --scope local --keep-data
@@ -104,7 +108,6 @@ PBI INPUT → plan.md 生成 → C-3 人間承認 → exec（実装）→ PR →
 
 ## 次のステップ
 
-- [Claude Code・Codex で最初の計画を作る](./first-plan.md)
 - [導入経路ごとの承認ゲートと Hook の保護範囲を確認する](../reference/hook-coverage.md)
 - **段階的導入ガイド**: [https://github.com/s977043/PlanGate/blob/main/docs/staged-adoption-guide.md](https://github.com/s977043/PlanGate/blob/main/docs/staged-adoption-guide.md) — Phase 0 〜 Phase 3 の成長パスと、各フェーズで使うコンポーネントの詳細
 - **高品質な実行計画ができるまで**: [../explanation/product/plan-creation-process.md](../explanation/product/plan-creation-process.md) — PBI INPUT から C-3 承認まで、計画を生むプロセスの解説

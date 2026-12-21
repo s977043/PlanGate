@@ -73,7 +73,7 @@ git status --short -uall
 
 承認を必須にする運用（guarded flow）では、先に対象リポジトリの Hook 配線と停止動作を確認します。計画レビュー（C-1、C-2）を経て、人間が範囲とテストに納得した時点で **Human C-3** として明示的に計画を承認します。承認記録と対象計画の一致を確認して初めて実装に進みます。今回の練習は承認前で終了です。
 
-[導入経路別の保護範囲](../reference/hook-coverage.md) で、Claude Code と Codex のそれぞれで何が自動的に止まるかを確認してください。
+[導入経路別の保護範囲](../reference/hook-coverage.md) で、未承認の編集を止められるか、どの動作が未確認かを確認してください。
 
 次に [Codex のガード付き実行](./codex-guarded-execution.md) で、実装を開始する条件を確認できます。
 

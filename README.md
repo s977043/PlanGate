@@ -13,7 +13,7 @@ PlanGate は、AI が実装前に作業計画・ToDo・受入テストの項目�
 
 承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。
 
-[導入手順を見る](docs/pages/guides/getting-started.md) · [導入済みの方は最初の計画を作る](https://s977043.github.io/PlanGate/pages/guides/first-plan.html) · [導入経路別の保護範囲（Hook Coverage）](https://s977043.github.io/PlanGate/pages/reference/hook-coverage.html)
+[導入手順を見る](https://s977043.github.io/PlanGate/pages/guides/getting-started.html) · [導入済みの方は最初の計画を作る](https://s977043.github.io/PlanGate/pages/guides/first-plan.html) · [導入経路別の保護範囲（Hook Coverage）](https://s977043.github.io/PlanGate/pages/reference/hook-coverage.html)
 
 ## 最初の導入と撤去
 
@@ -35,7 +35,11 @@ codex plugin add plangate@plangate
 codex plugin list --json
 ```
 
-一覧で `plangate@plangate` が Claude Code では local・enabled、Codex では installed・enabled ともに true なら導入成功です。撤去時は導入した方の行だけを実行します。
+一覧で `plangate@plangate` が Claude Code では local・enabled、Codex では installed・enabled ともに true なら導入成功です。
+
+### プラグインを撤去する場合のみ
+
+導入した方の行だけを実行します。
 
 ```bash
 claude plugin uninstall plangate@plangate --scope local --keep-data
