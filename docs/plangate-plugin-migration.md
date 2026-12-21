@@ -215,7 +215,7 @@ plugin 内 agents から rules を参照する場合、plugin ルート相対パ
 
 ### Skills
 
-```
+```text
 # 基盤系（5）
 plangate:brainstorming
 plangate:diff-audit
