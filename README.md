@@ -1,6 +1,6 @@
 # PlanGate
 
-**AIがコードを書く前に、計画と完了条件を。**
+**AI駆動開発の品質を、計画からつくる。**
 
 [![GitHub release](https://img.shields.io/github/v/release/s977043/plangate)](https://github.com/s977043/plangate/releases)
 [![CI](https://github.com/s977043/plangate/actions/workflows/ci.yml/badge.svg)](https://github.com/s977043/plangate/actions/workflows/ci.yml)
@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![English](https://img.shields.io/badge/lang-English-blue)](README_en.md)
 
-PlanGate は、AI が実装前に作業計画・ToDo・受入テストの項目を整理し、担当者と確認するための OSS です。計画や進捗、判断の根拠をファイルに残すので、作業を中断しても Claude Code と Codex の間で引き継げます。
+PlanGate は、担当者と AI が実装前に「何を変えるか」「何を変えないか」「どう確かめるか」を決め、実装後にその条件を満たしたかを検証するための OSS です。計画や進捗、判断の根拠をファイルに残すので、作業を中断しても Claude Code と Codex の間で引き継げます。
 
 承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。
 
