@@ -92,6 +92,17 @@ v1_release: <コミット SHA or タグ>
 - design.md: `docs/working/TASK-XXXX/design.md`
 - status.md: `docs/working/TASK-XXXX/status.md`
 
+<!--
+Git 差分に現れない操作の任意記入例（架空）。既存の各節に必要な行を転記する。
+§1 基準: AC-4 test/link-A のみ停止。他の連携は不変。Git 変更なし。
+§2 残余リスク: 反映遅延。異常時は担当 B が旧設定に戻す。
+§4 説明: 担当 B が再送を防ぐため OP-4 を実施。
+§5 観測: test/link-A s1→s2、on→off。保護された操作記録 audit/4 を参照。
+§5 判断: D-4（対象 s2、判断者 A、日時、判断結果、権限根拠への参照）。未判断なら保留。
+§6 照合: 別担当 V が s2 を再読し、停止と他の連携の不変を確認。V-1 TC-4 の evidence_ref を参照。
+秘密値・生ログは転載しない。見出し検査の通過や AI 評価だけで受入れ済みと推定しない。
+-->
+
 ## 6. テスト結果サマリ
 
 | レイヤー | 件数 | PASS | FAIL / SKIP | カバレッジ |
