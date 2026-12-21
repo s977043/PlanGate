@@ -251,8 +251,9 @@ workflow-conductor(司令塔エージェント)がtodo.mdにしたがってタ�
 >
 > - **実例**: `design:drift` が issue 参照表記 `#373` を HEX カラーと誤検出 → lookbehind で修正し、さらに `#388` / JSDoc `* #406` 等の既知誤検出を集めた canary テストを追加して恒久回帰防止とした。
 > - **AI レビューと静的解析の責務分界**: canary が機械的に守る領域(構文的・パターン的に判定できる誤検出)は AI レビューで重複指摘しない。AI レビューは意味的整合性(設計・スコープ・受入基準の妥当性)に集中する。静的解析は「決定論的に守れるものを 100% 守る」、AI レビューは「決定論で守れない判断」を担う、という多層防御の役割分担を保つ。
-
+>
 > モードに応じてフェーズをスキップします。判定基準の正本: `.claude/rules/mode-classification.md`
+>
 > - **ultra-light**: plan/C-1〜C-3スキップ、直接実装 → L-0 → 簡易V-1 → PR → C-4
 > - **light**: 簡易plan → 簡易C-1 → TDD → L-0 → V-1 → PR → C-4
 > - **standard**: 標準plan → C-1(全25項目) → TDD → L-0 → V-1 → V-3 → PR → C-4
@@ -474,7 +475,6 @@ PlanGateのゲートは**PBI(チケット)1枚の中**に置きます。着手�
 - [作業コンテキスト管理ルール](../.claude/rules/working-context.md) -- セッション管理
 - [レビュー判定フレーム](../.claude/rules/review-principles.md) -- レビュー原則
 
-
 ## 関連環境変数
 
 ### plan フェーズ (`scripts/ai-dev-plan.sh`)
@@ -499,7 +499,6 @@ PlanGateのゲートは**PBI(チケット)1枚の中**に置きます。着手�
 
 skill 一覧は `.agents/skills/README.md` を参照。
 
-
 ## Codex CLI parity ~~(PR #347 達成済)~~ — **未達成（Codex 側 hook は 1 件も登録されていない）**
 
 > **是正（2026-08-13 / [#1078](https://github.com/s977043/plangate/issues/1078)）**: 本節は
@@ -518,7 +517,7 @@ Claude Code の `.claude/settings.json` hooks (EH-1〜EH-9) と等価な強制�
 - **`.codex/hooks.json`** + **`.codex/hooks/eh-bridge.sh`**: PreToolUse hook bridge。~~`apply_patch|Edit|Write` で EH-1/2/3/6、`Bash` で EH-9 が Codex session 中にも発火。~~ **← 実際には登録されておらず発火しない。** また `Edit` / `Write` は Codex に存在しないツール名で、matcher 中では死に文字列。
 - **`scripts/codex-guarded.sh --task TASK-XXXX exec --full-auto`**: Codex CLI の正規入口。pre-flight (validate + doctor) / post-flight (plan_hash drift 検知) を自動実行。
 
-OpenAI Codex CLI 公式 hook 仕様: https://developers.openai.com/codex/hooks
+OpenAI Codex CLI 公式 hook 仕様: <https://developers.openai.com/codex/hooks>
 
 ### 強制マトリクス
 
