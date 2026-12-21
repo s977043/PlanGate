@@ -13,7 +13,7 @@ PlanGate は、AI が実装前に作業計画・ToDo・受入テストの項目�
 
 承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。
 
-[導入手順を見る](docs/pages/guides/getting-started.md) · [導入済みの方は最初の計画を作る](docs/pages/guides/first-plan.md)
+[導入手順を見る](docs/pages/guides/getting-started.md) · [導入済みの方は最初の計画を作る](https://s977043.github.io/PlanGate/pages/guides/first-plan.html) · [導入経路別の保護範囲（Hook Coverage）](https://s977043.github.io/PlanGate/pages/reference/hook-coverage.html)
 
 ## 最初の導入と撤去
 

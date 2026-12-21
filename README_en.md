@@ -13,7 +13,7 @@ PlanGate is an open-source workflow for Claude Code and Codex. Before implementa
 
 In the standard gated workflow, the agent waits for the required approval before writing production code.
 
-[Set up PlanGate (Japanese)](docs/pages/guides/getting-started.md) · [Create your first plan (Japanese)](docs/pages/guides/first-plan.md)
+[Set up PlanGate (Japanese)](docs/pages/guides/getting-started.md) · [Create your first plan (Japanese)](https://s977043.github.io/PlanGate/pages/guides/first-plan.html) · [Hook coverage by installation method (Japanese)](https://s977043.github.io/PlanGate/pages/reference/hook-coverage.html)
 
 ## Try the plugin
 
