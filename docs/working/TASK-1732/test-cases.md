@@ -1,36 +1,42 @@
-# TEST CASES: TASK-1732
+# TEST CASES: TASK-1732（改訂 3）
 
-> TC-01〜06 は共有ノートの `TASK-1732-tc.py` で実行する（repo には入れない）。**変更前の版では 6 件とも FAIL、変更後は 6 件とも PASS** になること。片方でも満たさなければテストを直す。
+> TC-01〜03 は repo の外の `<scratchpad>/v1732/rev3/tc.py`（TC-02 は同じ場所の `measure.py` を呼ぶ）で実行する。repo には入れない。
+> 計画時（2026-12-22）の確認: 変更前の版で TC-01 / TC-03 が FAIL・TC-02 が PASS。plan の箇条書きを当てて commit した使い捨て clone で 3 件 PASS。意味を逆にした箇条書き（`draft-negative.md`）の clone で TC-01 が FAIL。
+> AC-1〜3 は #1734 で充足済み（plan「AC の充足状況」。AC-1 の節名・AC-3 の形は C-3 で Human が確認）。改訂 2 の TC-01〜07 は廃止。
 
 ## AC → TC マッピング
 
 | AC | TC |
 |----|----|
-| AC-1 自分のタスクで試す節（できないこと・手で真似ること） | TC-01 |
-| AC-2 Legacy README から上流 URL へのリンク（正本・plugin・drift なし） | TC-02, TC-03 |
-| AC-3 Verifier 表テンプレート | TC-04 |
-| AC-4 fixture を書いて流す案内と、その実行照合 | TC-05, TC-06 |
-| 回帰（AC には対応させない） | TC-07 |
+| AC-4（書き換えの決まり） | TC-01 |
+| runtime の事実確認（AC には対応させない。文書を読まない） | TC-02 |
+| スコープ（AC には対応させない） | TC-03 |
+| 回帰（AC には対応させない） | TC-04 |
 
 ## テストケース
 
-「節」は `## 自分のタスクで試す` から次の `## ` 見出しまで。見出しが 1 件でなければ TC-01・04・05・06 は FAIL。
+「範囲」は `preview-try.md` の `` outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']` に変わります `` を含む行（1 件だけ）の次の行から、`受け付けない入力` で始まる行の前まで。
 
 | ID | 前提 | 操作 | 期待 | 変更前 |
 |----|------|------|------|-------|
-| TC-01 | T-3 | 節の中だけを語句ごとに検索 | `判定することはできません（#1395` / `NO_PROGRESS` / `VERIFIER_UNAVAILABLE` / `MERGE_READY` / `HUMAN_ESCALATED` / `BLOCKED` / `対象範囲` / `非公開` がすべてある | FAIL |
-| TC-02 | T-5 | `https://github.com/s977043/plangate/blob/main/docs/ai/ai-loop-v2/preview-try.md` を正本と plugin の README で数える | 両方 1 件 | FAIL |
-| TC-03 | T-5b（commit 後） | `sh scripts/sync-plugin-plangate.sh` → `git diff --quiet -- plugin/plangate/`（CI の drift-check と同じ判定）。続けて `git diff --name-only <実装前> HEAD -- plugin/plangate/` | rc=0。commit 済みの差分が `plugin/plangate/skills/ai-loop-cycle/references/README.md` の 1 件 | FAIL（0 件） |
-| TC-04 | T-3 | 節の中の表を読む | plan A-3 の見出し行と一致し、次の行が 7 列の区切り行、全行 7 列（`\|` は区切りに数えない）。記入例 2 行以上、空の行 1 行以上 | FAIL |
-| TC-05 | T-3 | 節の sh ブロック（1 つだけ）を取り出し、repo の直下で実行 | rc=0。出力の最後の `decision_made` 行と `=>` 行が、節の text ブロックの 2 行と一致し、`outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']` を含む | FAIL |
-| TC-06 | T-3 | 節の語句を検索し、同梱 fixture 2 本から `decision_made` / `progress_assessed` を除いて実行 | 節に「`decision_made` と `progress_assessed` は省けます」と、`failure_recorded` / `pr_convergence_recorded` / `inconclusive` / `specification.plan` / `independent.review` / `no-progress-stop.json` がある。2 本とも出力が除く前と同じ | FAIL |
-| TC-07 | T-5b | `env PG_EXTRAS_INCLUDE="ta-123-ai-loop-v2-preview-try.sh ta-54-ai-loop-link-selfcontained.sh ta-26-plugin-sync.sh ta-77-approval-surface-gate.sh" sh tests/run-tests.sh`（CI より狭い。全体は PR の CI で確かめる） | rc=0、`0 failed` | PASS（回帰テストのため） |
+| TC-01 | T-3 | 範囲の中の非空行を、plan.md Approach の ```markdown ブロック（「書き換えの決まり:」と 6 項目）の非空行と比べる | 完全一致（行数・順序・文字列）。補助として、ブロック自体が主張 8 組をそろえ、禁止語を含まないことも確かめる（ブロックの誤りの検出用） | FAIL |
+| TC-02 | なし | `measure.py` で plan の実測表の全行（12 区分）を実行 | 区分数が 12、各区分の rc が完全一致（`rc=0` / `rc=1`）し、最後の `decision_made` 行または `ERROR` 行が plan の表と一致 | PASS（runtime の事実確認） |
+| TC-03 | T-4（commit 後） | `git diff --name-only origin/main...HEAD`（`docs/working/TASK-1732/` を除く）と `git diff -U0 origin/main...HEAD -- docs/ai/ai-loop-v2/preview-try.md` の hunk | 変更ファイルが `preview-try.md` の 1 件。hunk はすべて追加のみ（旧側の行数 0）で、追加行が範囲の中に収まる | FAIL（0 件） |
+| TC-04 | T-4 | `env PG_EXTRAS_INCLUDE="ta-123-ai-loop-v2-preview-try.sh" sh tests/run-tests.sh` | rc=0、`0 failed` | PASS（回帰テストのため） |
 
-人が読んで確かめること（JUnit には入れない）: 自分のリポジトリでは回せないという説明が、節の他の文と食い違わない、説明が TC-06 と plan の実測表に矛盾しない、記入例が分かる。V-3 のレビューで見る。
+陰性対照（T-1b）: 次の版を当てた使い捨て clone で TC-01 が FAIL すること。1 つでも PASS ならテストを直す。
+
+- 意味を逆にした箇条書き（`draft-negative.md`）
+- 組の語句を残し、後ろで打ち消す文を付けた版
+- 正しい 6 項目の後に、矛盾する 7 項目めを足した版
+
+正しい記述の言い換え・折り返しでも TC-01 は FAIL する。文面は plan に固定しているため、これは仕様（変えるときは plan 改訂・再承認）。
+
+人が読んで確かめること（V-3 で見る）: 箇条書きが「受け付けない入力」の列挙と矛盾しない、`MERGE_READY` を合格と読まない旨が伝わる。
 
 ## エッジケース
 
-- 節の追加で TA-123 の期待出力ブロック照合が別ブロックを拾う: 新しい節に `TA-123:expected-output` マーカーを書かない。TC-07 で検出
-- 節の中のコードブロックに `## ` で始まる行がある: 節の終わりと誤らないよう、コードブロックの中は数えない
-- plugin 側のリンク変換: 絶対 URL は変換対象外。TC-02 の plugin 側 1 件で確認
-- 同期で作業範囲外の未追跡 skill が生まれる: TC-03 は追跡ファイルだけを見る（CI と同じ）。commit は名指しの `git add` で行う
+- アンカーの行が 0 件・2 件以上（既存文の書き換え）: TC-01 / TC-03 は FAIL
+- 箇条書きを「受け付けない入力」の後や TA-123 の期待出力ブロックの中に置く: TC-03 の hunk 位置で FAIL
+- exec の途中で main を取り込む: TC-03 は merge-base 基準（3 ドット）なので、main 側の変更は数えない
+- TA-123 の期待出力ブロック: TC-04 でも検出

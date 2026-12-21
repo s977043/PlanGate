@@ -48,6 +48,49 @@
 
 補足（R-004）: `deterministic.tests` の改名が受理されるのは、`required_verifiers` も同時に変えたときだけ。検証側だけの改名は rc=1。
 
+## ラウンド 3: 改訂 3 への RR review-team（計画、2026-12-22）
+
+- 対象: 改訂 3 の plan パッケージ全文（`stage: plan`）。`origin/main` 取り込み後
+- ロール: bug-hunter / test-gap / security-scanner。担当外: dependency-reviewer / frontend-reviewer / ci-cd-reviewer
+- 件数: critical 0 / major 2 / minor 6 / info 4。bug-hunter と test-gap は clone の外で fixture・TC を実行して確認。security-scanner は読むだけ
+
+| ID | severity | role | 指摘 | 採否 | 根拠と反映先 |
+|----|----------|------|------|------|-------------|
+| R-025 | minor | bug-hunter | 1 項目めの「`status` だけ」が、4・5 項目め（v2 の書き換え・イベント削除）と食い違う | 採用 | 「だけ」を外し「止まり方を変えるために書き換えるのは」に（plan Approach） |
+| R-026 | minor | bug-hunter | v1 の `inconclusive` が実測にも TC にも無い | 採用 | 実測で rc=0・7 行目 `BLOCKED`。実測表 (v-b) と `measure.py` に追加 |
+| R-027 | minor | bug-hunter | 「実測 7 通り」と表 8 行・evidence 10 区分の照合単位があいまい | 採用 | 「実測表の全行（12 区分）」に統一（plan・todo・INDEX・review-self） |
+| R-028 | info | bug-hunter | `fail` 書き換え・`verifier_id` 等は改訂 2 の実測の流用で、TC-02 で取り直さない | 一部採用 | `fail`（v3）を (viii) として追加（rc=1 `blocking failure lacks FailureRecord`）。`verifier_id` / `kind` / `required_verifiers` は値で結果が変わるため「変えない」とだけ案内し、改訂 2 の実測による旨を明記 |
+| R-029 | major | test-gap | TC-01 が語句の有無だけを見ており、逆の意味の記述でも PASS する | 採用 | 主張の単位 + 禁止語に変更 → ラウンド 4 で R-035 が出たため、plan の文面との完全一致に置き換え |
+| R-030 | major | test-gap | TC-02 は文書を読まないのに RR QA の `--map` で AC-4 に対応している | 採用 | `--map` を `{"AC-4":["TASK-1732 > TC-01"]}` に。TC-02 は「AC に対応させない」へ（plan・test-cases） |
+| R-031 | minor | test-gap | TC-03 の 2 点 diff は、main の merge を挟むと誤判定する | 採用 | `origin/main...HEAD`（merge-base 基準）に。`git fetch origin` の後に実行（plan Step 0・todo T-1b） |
+| R-032 | minor | test-gap | TC-03 は範囲外への追加（TA-123 ブロック内など）を検出しない | 採用 | `-U0` の hunk 位置で、追加行が範囲内・既存行の変更なしを確認 |
+| R-033 | info | bug-hunter | AC-1 の節名・AC-3 の形（記入欄）を「内容で充足」と plan が自己判断している | 採用 | C-3 で Human に確認する項目として plan Questions・todo H-1・INDEX に記載 |
+| R-034 | minor | test-gap | markdownlint がローカルの TC に無い | 一部採用 | `docs/ai/**` は CI の globs の対象外。exec T-5 で globs を再確認し、対象なら同じコマンドを実行と明記 |
+| R-036 | info | security-scanner | `--force` 承認の前に何を確かめるかが書かれていない | 採用 | todo H-1 に `git diff 4b00ab1a -- docs/working/TASK-1732/` を追記 |
+| R-037 | info | test-gap | `rc=0` の部分一致照合（`rc=10` に一致しうる） | 採用 | 行の完全一致で照合 |
+
+## ラウンド 4: R-029〜R-032 是正への再レビュー（test-gap、2026-12-22）
+
+- 焦点: 是正が効いていない経路・是正で生まれた穴（`review-principles.md` §7-quater）。逆記述・言い換え 6 版を clone で作って実行
+- 件数: critical 0 / major 1 / minor 2 / info 2。旧 R-030 は解消、旧 R-029 は「語句を別の行に散らす」型は解消
+
+| ID | severity | 指摘 | クラス | 採否 | 根拠と反映先 |
+|----|----------|------|------|------|-------------|
+| R-035 | major | 組の語句を残して後ろで打ち消す版・矛盾する行を足す版で TC-01 が PASS | 新しい回避クラス（禁止語が陰性対照 1 本から作られ、一覧の外を測っていなかった） | 採用 | TC-01 を plan Approach の ```markdown ブロックとの完全一致に変更。両版と旧逆記述版の 3 版で FAIL、正例で PASS を実行で確認。文面を変えるときは plan 改訂・再承認（Replan Triggers に追加） |
+| R-038 | minor | 箇条書きの折り返しで、正しい記述でも TC-01 が FAIL | 是正で生まれた穴 | 採用（仕様として明記） | 完全一致では文面の変更をすべて FAIL にする。文面は plan に固定する（test-cases に明記） |
+| R-039 | minor | 範囲全体の禁止語照合が、正しい補足文でも FAIL | 是正で生まれた穴 | 採用 | 禁止語は主判定から外し、plan ブロック自体の検査に限定 |
+| — | info | TC-03 の hunk 判定は TA-123 ブロック内の追加・既存行の変更を検出できる | 確認 | — | 指摘なし |
+| — | info | plan / todo / test-cases に食い違いなし | 確認 | — | 完全一致への変更に合わせて記述を更新済み |
+
+回避クラス台帳（§7-quater）:
+
+| クラス | 代表例 | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
+|-------|--------|------------|------|--------------------------------|
+| 語句の存在だけの判定 | 意味を逆にした文でも語句がそろう | R3（R-029） | 主張の単位 + 禁止語 | 改訂 2 までは陰性対照を作っていなかった |
+| 禁止語一覧の外の否定 | 「〜が、これは誤りです」の後置・矛盾行の追加 | R4（R-035） | plan 文面との完全一致 | 禁止語は 1 本の逆記述から作っており、一覧の外を測っていなかった |
+
+収束の扱い: R-035 は完全一致への変更で構造的に閉じた（文面を固定したため、言い換えによる回避クラスは成立しない）。ラウンド 5 のレビューは実施していない。代わりに、R4 の全版と自作の逆記述版を TC-01 にかけて全版 FAIL・正例 PASS を確認した。残る保証の限界: 完全一致は「plan の文面が正しいこと」を前提にする。文面の正しさは実測表（TC-02）と V-3 の目視で担保する。
+
 ## 監査表
 
 | R-NNN | status | reflected_in(commit) | notes |
@@ -56,3 +99,5 @@
 | R-004 | partially accepted | 配置時の commit で記入 | 実測に合わせて指摘を書き直した |
 | R-012 | deferred | — | handoff の V2 候補 |
 | R-016〜R-024 | reflected | 配置時の commit で記入 | 再承認の前に反映 |
+| R-025〜R-027, R-029〜R-033, R-035〜R-039 | reflected | 改訂 3 の commit | R-029 は R-035 で置き換え |
+| R-028, R-034 | partially accepted | 改訂 3 の commit | 理由は各行 |

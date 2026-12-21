@@ -1,161 +1,140 @@
 # EXECUTION PLAN: TASK-1732
 
 > Issue #1732 / 入力: [`pbi-input.md`](./pbi-input.md)。関連: #1731（preview 卒業条件・区分 C）
-> 改訂 2（2026-12-18）: 計画レビュー 2 ラウンドの R-001〜R-024 を反映（[`review-external.md`](./review-external.md)）。変更対象の 3 ファイルと Q-1〜Q-3 の決定は変えていない
+> 改訂 3（2026-12-22）: #1734 で AC-1〜3 が main に入ったため AC-4 の残りに絞った（Human 決定 2026-12-22: 足りない分だけで再計画）。改訂 2 までの経緯は [`review-external.md`](./review-external.md) の R-001〜R-024 と git 履歴を参照
 
 ## Goal
 
-ai-loop v2 preview を自分の実タスクに当てはめたい利用者が、(1) plugin からも v2 の入口にたどり着け、(2) 今は何を手で真似ればよいかが分かり、(3) Verifier の対象範囲と unavailable 時の扱いを plan に書く型を持ち、(4) 自分の状況を fixture に書いて runtime に通せるようにする。runtime・fixture・テストは変えず、文書だけで行う。
+`preview-try.md` の「変種を試す」で fixture の写しを書き換える利用者が、受け付けられる書き換えと結果の読み方を事前に分かるようにする（AC-4 の残り: fixture の書き換えの決まり）。runtime・fixture・テストは変えず、文書 1 ファイルだけで行う。
+
+## AC の充足状況（main `origin/main` 取り込み後の実物で確認、2026-12-22）
+
+| AC | 状態 | 根拠（main の該当箇所） |
+|----|------|------------------------|
+| AC-1 | #1734 で充足（Human 確認待ち。下の Questions） | `preview-try.md` の `## 実タスクへの手動適用`。「preview は実タスクを実行しません」(a) と、停止条件・Verifier ごとの記入欄・`NO_PROGRESS` / `VERIFIER_UNAVAILABLE` の書き分け (b)。節名は pbi-input の「自分のタスクで試す」と異なるが内容で充足と扱う |
+| AC-2 | #1734 で充足 | `docs/ai/ai-loop/README.md` 7 行目と `plugin/plangate/skills/ai-loop-cycle/references/README.md` 7 行目に `https://github.com/s977043/PlanGate/blob/main/docs/ai/ai-loop-v2/preview-try.md`。pbi-input の URL とは `PlanGate` の大文字小文字だけが違う（GitHub はリポジトリ名の大文字小文字を区別しない） |
+| AC-3 | #1734 で充足（Human 確認待ち。下の Questions） | 手動記録テンプレートの「Verifier 名・必須/任意・コマンド・成功条件」「CI job・設定ファイル・対象/除外・CI との差」「前提・利用不能時の代替手段」。表ではなく記入欄の形 |
+| AC-4 | 一部充足 | `## 変種を試す` に `--fixture` の手順・v3 を unavailable にする例・`outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']`・受け付けない入力の列挙がある。**書き換えの決まり（どの値を変えてよいか・runtime が計算し直すイベント）が無い** → 本改訂の対象 |
 
 ## Constraints / Non-goals
 
+- 変更対象は `docs/ai/ai-loop-v2/preview-try.md` の 1 ファイルのみ。`docs/ai/ai-loop/README.md` と plugin 同期は対象外（#1734 で済）
 - runtime（`scripts/ai-loop-v2/**`）・`scripts/ai-loop-v2-preview/try_delivery.py`・同梱 fixture・`tests/extras/ta-123-*` を変えない
-- HO パスに触れない（本 TASK の変更対象はすべて HO 外: `docs/ai/ai-loop-v2/preview-try.md` / `docs/ai/ai-loop/README.md` / `plugin/plangate/skills/ai-loop-cycle/references/README.md`）
-- `plugin/plangate/` は手編集しない。正本を直して `sh scripts/sync-plugin-plangate.sh` で同期し、`git add` は名指し
-- 全 PBI 共通テンプレート（`docs/working/templates/plan.md`）は変えない（Q-1）
-- 社外非公開の利用者リポジトリ名・PR を書かない。例は言語・ツール中立の書き方にし、#1732 本文にある範囲（静的解析・テストといった一般名）に留める
+- HO パスに触れない
+- TA-123 が見る箇所（先頭のバナー・期待出力ブロック・FEEDBACK URL）を動かさない
+- 社外非公開のリポジトリ名・PR を書かない
 
 ## Approach Overview
 
-### A. `preview-try.md` に「自分のタスクで試す」節を追加（AC-1 / AC-3 / AC-4）
+`## 変種を試す` の `上の例では outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE'] に変わります。` の行の直後（「受け付けない入力」の前）に、次の箇条書きを足す。既存の行は変えない（追加のみ）。
 
-「変種を試す」の後、「やめ方」の前に `## 自分のタスクで試す` を置く。TA-123 が見る箇所（先頭 5 行のバナー・期待出力ブロック・FEEDBACK URL）は動かさない。構成:
+```markdown
+書き換えの決まり:
 
-1. **今できること・できないこと**（AC-1 (a)）: 「自分のリポジトリで Verifier を実行して判定することはできません（#1395 以降の予定）」と書く。今できるのは「考え方を手で真似る」ことと「自分の状況を fixture に書いて runtime の判定を見る」こと
-2. **手で真似ること**（AC-1 (b)）: 短い箇条書き
-   - 実装前に、plan に Verifier 一覧（下の表）と停止条件を書く
-   - Verify が FAIL したら直し、同じ Verifier で再検証する。対象範囲外の違反は直さない
-   - 停止条件の例: 修復の上限回数、同じ Verifier が同じ内容で続けて失敗したら `NO_PROGRESS` として人に渡す、必須 Verifier が実行できなければ `VERIFIER_UNAVAILABLE` として止める（PASS 扱いにしない）
-   - 報告は終端の語彙（`MERGE_READY` / `HUMAN_ESCALATED` / `BLOCKED` + 理由）で、「通ったもの」と「未検証のもの」を分けて書く
-3. **Verifier 表テンプレート**（AC-3）: plan に貼る Markdown 表。見出し行は `| Verifier | 種別 | 実行コマンド | 対象範囲 | CI と同じか | 必須か | unavailable 時の扱い |` に固定する。記入例 2 行（範囲が CI に限られる静的解析・ローカルで動かないテスト）と空の行 1 行を付ける。`種別` は deterministic / independent_model の 2 つを案内し、計画の検証専用の specification は選ばせない
-4. **自分の状況を fixture に書いて流す**（AC-4）: そのまま実行できる例を 1 つ置く（sh のコードブロック 1 つと、期待する 2 行の text ブロック 1 つ）。例は「最初の検証を実行できなかった場合」で、既存の「変種を試す」（v3 を unavailable）とは別のもの:
+- 止まり方を変えるために書き換えるのは、必須の `deterministic.tests`（id が v1 / v3）の `status` です。`unavailable` と `inconclusive` はどちらも `BLOCKED` になります
+- `verifier_id` / `kind` / `required_verifiers` は変えないでください。値によっては受け付けられません
+- `specification.plan`（id が pv1）は `pass` 以外を受け付けません
+- `independent.review`（id が v2）はこの fixture では必須でないため、`unavailable` にしても `MERGE_READY` のままです。自分の手動記録で必須にした Verifier を実行できなかったときは、この結果を合格と読まず、手で `BLOCKED` と報告してください
+- 止まる判定の後のイベントは消します。v1 を書き換えるなら seq 7 以降を削除します（判定は 7 行目に出ます）。`decision_made` / `progress_assessed` は runtime が計算し直すので、省いてもかまいません
+- `fail` への書き換えは、後に続くイベントの組み直しが要るため案内しません。同じ失敗が続いて止まる例は同梱の `no-progress-stop.json` を見てください
+```
 
-   ```sh
-   work=$(mktemp -d)
-   python3 -I -B - "$work/my.json" <<'PY'
-   import json, sys
-   d = json.load(open("tests/fixtures/ai-loop-v2/delivery/repair-convergence.json", encoding="utf-8"))
-   d["events"] = [e for e in d["events"] if e["seq"] <= 6]
-   d["events"][3]["verification"]["status"] = "unavailable"
-   json.dump(d, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-   PY
-   python3 -I -B scripts/ai-loop-v2-preview/try_delivery.py --fixture "$work/my.json"
-   ```
+- 1 項目めは「だけ」と限定しない（4・5 項目めで v2 の書き換えやイベントの削除も案内するため。R-025）
+- 「自分の表」ではなく「自分の手動記録」と書く（#1734 のテンプレートは表ではなく記入欄のため）
+- 受け付けない入力の一般論は既存の列挙に任せ、重複して書かない
 
-   ```text
-   7 decision_made action=stop outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']
-   => outcome=BLOCKED evidence_status=terminal_unready
-   ```
+### 計画段階の実測（2026-12-22、`origin/main` 取り込み後）
 
-   例の後に、書き換えるときの決まりを書く:
-   - 変えるのは、必須の `deterministic.tests`（id が v1 / v3）の `status` だけ。`unavailable` と `inconclusive` はどちらも `BLOCKED` になる。`verifier_id` / `kind` / `required_verifiers` は、値によって受け付けられないので変えない
-   - `specification.plan`（pv1）は `pass` 以外を受け付けない。`independent.review`（v2）はこの fixture では必須でないため、`unavailable` にしても `MERGE_READY` のまま。自分の表で必須にした Verifier を実行できなかったときは、この `MERGE_READY` を合格と読まず、手で `BLOCKED` と報告する
-   - runtime が判定するのは `failure_recorded` か `pr_convergence_recorded` を読んだとき。止まる判定が出た後のイベントは消す
-   - `fail` への書き換えは案内しない（後に続くイベントの組み直しが要るため）。同じ失敗が続いて止まる例は、同梱の `no-progress-stop.json` を見てもらう
-   - 「`decision_made` と `progress_assessed` は省けます」と書く（runtime が計算し直し、書いた値は使わない）
-   - 写しは clone の外（`mktemp -d`）に置く
-   - その他の受け付けない入力は、既存の「変種を試す」の列挙に任せ、重複して書かない
-5. **公開前の注意**: Verifier 表・fixture・出力を issue に貼るときは、非公開のリポジトリ名・パス・ログの値を消す
+同梱 fixture の写しを `try_delivery.py --fixture` に渡した結果。断りが無い行は `repair-convergence.json`。改訂 2 の表（2026-12-18）と全件一致した（main で `scripts/ai-loop-v2/run_event.py` が変わった後も同じ）。スクリプトと出力は repo の外（`<scratchpad>/v1732/rev3/`）、要約は [`evidence/verification/rev3-step1-measure.txt`](./evidence/verification/rev3-step1-measure.txt)。
 
-### B. Legacy README から 1 行リンク（AC-2）
+| # | 書き換え | rc | 最後の `decision_made` / `=>` |
+|---|---------|----|------------------------------|
+| (i) | v3 を unavailable | 0 | 11 行目 `BLOCKED stop=['VERIFIER_UNAVAILABLE']` |
+| (ii) | 同梱 2 本から `decision_made` / `progress_assessed` を削除 | 0 / 0 | `MERGE_READY` / `HUMAN_ESCALATED stop=['NO_PROGRESS']`（削除前と同じ） |
+| (iii) | (i) + (ii) | 0 | 11 行目 `BLOCKED stop=['VERIFIER_UNAVAILABLE']` |
+| (iv) | v1 を unavailable + seq 7 以降を削除 | 0 | 7 行目 `BLOCKED stop=['VERIFIER_UNAVAILABLE']` |
+| (iv 対照) | v1 を unavailable、後のイベントを残す | 1 | `unconsumed input events after terminal decision: 3` |
+| (v) | v3 を inconclusive | 0 | 11 行目 `BLOCKED stop=['VERIFIER_UNAVAILABLE']` |
+| (v-b) | v1 を inconclusive + seq 7 以降を削除 | 0 | 7 行目 `BLOCKED stop=['VERIFIER_UNAVAILABLE']` |
+| (vi) | pv1 を unavailable | 1 | `plan verification failed` |
+| (vii) | v2 を unavailable | 0 | `MERGE_READY` |
+| (viii) | v3 を fail（他は変えない） | 1 | `blocking failure lacks FailureRecord` |
+| (対照) | 書き換えなし | 0 | 11 行目 `MERGE_READY`（(ii) の「削除前と同じ」の比較元） |
 
-`docs/ai/ai-loop/README.md` の冒頭 notice 群（Distribution boundary の直後）に、次の趣旨の 1 行を足す:
-
-> **ai-loop v2 を試すには**: 上流リポジトリの [preview の試し方](https://github.com/s977043/plangate/blob/main/docs/ai/ai-loop-v2/preview-try.md)（clone して fixture を流す。plugin には同梱しない）
-
-絶対 URL にするのは、同期時のリンク変換（`scripts/_ai_loop_link_rewrite.py`）が `https://` を変換しないため。正本を直したあと `sh scripts/sync-plugin-plangate.sh` で plugin 側へ反映する。
-
-### 計画段階の実測（2026-12-18）
-
-同梱 fixture の写しを `try_delivery.py --fixture` に渡した結果。断りが無い行は `repair-convergence.json`。exec の Step 1 で取り直す。
-
-| 書き換え | rc | 結果 |
-|---------|----|------|
-| なし | 0 | `MERGE_READY` |
-| `decision_made` を削除 | 0 | `MERGE_READY`（出力は同じ） |
-| `no-progress-stop.json` から `decision_made` / `progress_assessed` を削除 | 0 | `HUMAN_ESCALATED stop=['NO_PROGRESS']`（出力は同じ） |
-| pv1 を unavailable | 1 | `plan verification failed` |
-| v2 を unavailable | 0 | `MERGE_READY`（必須でないため結果に出ない） |
-| v3 を unavailable（`decision_made` の有無は問わない） | 0 | `BLOCKED stop=['VERIFIER_UNAVAILABLE']` |
-| v3 を inconclusive | 0 | 同上 |
-| v3 を skipped | 1 | `verification enum` で拒否 |
-| v1 を unavailable（後のイベントを残す） | 1 | `unconsumed input events after terminal decision: 3` |
-| v1 を unavailable + seq 7 以降を削除（A-4 の例） | 0 | `BLOCKED stop=['VERIFIER_UNAVAILABLE']`（判定は 7 行目） |
-| `deterministic.tests` の kind を specification / independent_model に変更 | 1 | 拒否 |
-| `required_verifiers` に `independent.review` / 記録の無い id を追加 | 1 | 拒否 |
+照合の単位は**この表の全行（12 区分: 対照・(i)・(ii) の 2 本・(iii)・(iv)・(iv 対照)・(v)・(v-b)・(vi)・(vii)・(viii)）**。(v-b) と (viii) は計画レビュー（R-026 / R-028）を受けて追加した。`verifier_id` / `kind` / `required_verifiers` を変えたときの拒否・受理は改訂 2 の実測（R-004）による。値によって結果が変わるため「変えない」とだけ案内し、TC-02 の対象にしない。
 
 ## Work Breakdown
 
 | Step | Output | Owner | Risk | 🚩 |
 |------|--------|-------|------|----|
-| 0. 変更前の版で TC スクリプトを実行 | TC-01〜06 がすべて FAIL のログ | agent | 低 | 🚩 1 件でも PASS ならテストを直す |
-| 1. 実測: 上の「計画段階の実測」のうち 7 通り（(i) **id が v3** の検証を unavailable、(ii) 同梱 fixture 2 本から `decision_made` / `progress_assessed` を削除、(iii) (i)+(ii)、(iv) **id が v1** を unavailable + seq 7 以降を削除、(v) v3 を inconclusive、(vi) pv1 を unavailable、(vii) v2 を unavailable）を clone 外で実行 | 各 rc・最後の `decision_made` 行・`=>` 行（`evidence/verification/`。ローカルの絶対パスは `<scratchpad>` に置き換える） | agent | 低 | 🚩 上の表と一致 |
-| 2. `preview-try.md` に節を追加 | 差分 | agent | 低 | |
-| 3. `docs/ai/ai-loop/README.md` に 1 行追加 → `sh scripts/sync-plugin-plangate.sh` | 正本と plugin の差分 | agent | 低 | 🚩 追跡ファイルの差分が `references/README.md` だけ |
-| 4. 3 ファイルと、この時点の TASK 文書を名指しで add し、**ローカル commit**（push しない） | 実装 commit | agent | 低 | 🚩 `git show --stat HEAD` に plugin 側を含む |
-| 5. TC-01〜06（スクリプト）と TC-07（関係する回帰テスト 4 本） | ログ・JUnit（repo の外） | agent | 低 | 🚩 全 PASS |
-| 6. V-3: RR review-team（実装の差分）→ critical / major を直す → commit → Step 5 から再実行 | `review-external.md` に R-NNN を追記 | agent | 低 | 🚩 critical / major = 0 |
-| 7. RR QA: 追跡ファイルに未コミットの変更が無い状態で、**最終 commit で TC スクリプトを実行し直してから**監査（監査は JUnit と commit のずれを検出しない） | 監査結果の要約（`evidence/verification/`） | agent | 低 | 🚩 `accepted: true` |
-| 8. status / handoff / INDEX 更新、commit、push、PR 作成（`Refs #1732`）、CI 待ち | PR | agent | 低 | |
+| 0. 変更前の版で TC スクリプトを実行。あわせて、意味を逆にした箇条書き（`<scratchpad>/v1732/rev3/draft-negative.md` ほか）を当てた使い捨て clone で TC-01 が FAIL することを確認（陰性対照）。`git fetch origin` の後に実行する（3 ドット比較の基準を最新にするため） | TC-01 / TC-03 が FAIL、TC-02 が PASS。逆記述版で TC-01 FAIL | agent | 低 | 🚩 TC-01 / TC-03 が PASS、または逆記述版で TC-01 が PASS ならテストを直す |
+| 1. 実測表の全行（12 区分）を clone 外で取り直す | rc・最後の `decision_made` 行・`ERROR` 行（TC-02 が兼ねる） | agent | 低 | 🚩 全行一致 |
+| 2. `preview-try.md` に箇条書きを追加 | 差分（追加のみ） | agent | 低 | |
+| 3. 名指しで add し、ローカル commit | 実装 commit | agent | 低 | 🚩 TASK 文書以外の変更が `preview-try.md` 1 件 |
+| 4. TC-01〜03（スクリプト）と TC-04（ta-123） | ログ（repo の外） | agent | 低 | 🚩 全 PASS |
+| 5. V-3: RR review-team（`git diff origin/main...HEAD`）→ critical / major を直して commit → Step 4 から | `review-external.md` に R-NNN | agent | 低 | 🚩 critical / major = 0 |
+| 6. RR QA: 最終 commit で TC を実行し直してから監査（`--map` は下記） | 監査結果の要約（`evidence/verification/`） | agent | 低 | 🚩 `accepted: true` |
+| 7. status / handoff / INDEX 更新、commit、push、PR 作成（`Refs #1732`）、CI 待ち | PR | agent | 低 | |
 | C-3 / C-4 | 承認 / merge | human | — | |
 
-## Testing Strategy（Verifier 一覧。本 TASK で提案する表の形で書く）
+## Testing Strategy（Verifier 一覧）
 
-TC スクリプトは共有ノートの `TASK-1732-tc.py`（repo には入れない）。使い捨ての clone で、変更前は TC-01〜06 がすべて FAIL、下書きを当てて commit した後はすべて PASS になることを確認済み。
+TC スクリプトは repo の外（`<scratchpad>/v1732/rev3/tc.py` と `measure.py`）。計画時（2026-12-22）に次を確認済み: 変更前の版で TC-01 / TC-03 が FAIL・TC-02 が PASS、上の箇条書きを当てて commit した使い捨て clone で 3 件 PASS、意味を逆にした箇条書き・組の語句を残して後ろで打ち消す版・矛盾する行を足す版のいずれでも TC-01 が FAIL。
+
+TC-01 は、範囲の中の非空行が**本 plan の Approach にある ```markdown ブロック（「書き換えの決まり:」と 6 項目）と完全一致**することを確かめる（R-029 / R-035）。語句や禁止語による照合は、言い換えの否定を防げなかったため主判定にしない。文面は plan に固定されるので、exec や V-3 で文面を変える必要が出たら plan を改訂して再承認を取る（Replan Triggers）。TC-03 は `origin/main...HEAD`（merge-base 基準）で、追加行がアンカー行と「受け付けない入力」の間に収まり、既存行の変更が無いことを hunk の位置で確かめる（R-031 / R-032）。
 
 | Verifier | 種別 | 実行コマンド | 対象範囲 | CI と同じか | 必須か | unavailable 時の扱い |
 |----------|------|-------------|---------|------------|-------|--------------------|
-| TC スクリプト（TC-01〜06） | deterministic | `python3 TASK-1732-tc.py --repo . --base <実装前の commit> --junit <repo の外>/tc.xml` | 追加する節・リンク・同期・例の実行 | CI に無い | 必須 | 止める |
-| 回帰テスト（TC-07） | deterministic | `env PG_EXTRAS_INCLUDE="ta-123-ai-loop-v2-preview-try.sh ta-54-ai-loop-link-selfcontained.sh ta-26-plugin-sync.sh ta-77-approval-surface-gate.sh" sh tests/run-tests.sh` | この変更が関係する 4 本（preview 試用・リンクの自己完結・plugin 同期・承認面の台帳）と base テスト | 狭い（全体は CI の `test.yml` が 2 シャードで実行する。macOS では ta-100 が変更前の版でも symlink の検査で止まり、シャード全体が完走しない） | 必須 | 止める |
-| CI の全テスト | deterministic | PR の `test.yml`（main / ta-61 の 2 シャード） | 回帰全体 | 同じ | 必須 | C-4 に渡さない |
-| plugin 同期 drift（TC-03 に含む） | deterministic | commit 後に `sh scripts/sync-plugin-plangate.sh` → `git diff --quiet -- plugin/plangate/` | `plugin/plangate/**` の追跡ファイル | 同じ（`sync-plugin-plangate.yml` の drift-check） | 必須 | 止める |
-| markdownlint | deterministic | — | — | CI の対象外（`ci.yml` の globs に `docs/ai/**` が無い） | 対象外 | — |
-| RR review-team（計画） | independent_model | `/river-review:review-team docs/working/TASK-1732`（plan の全文を含む） | plan パッケージ | CI に無い | 必須（Human 指示 2026-12-18） | 止める。critical / major は C-3 前に直す |
-| RR review-team（実装）= V-3 | independent_model | `/river-review:review-team`（`git diff origin/main...HEAD`） | 差分 | CI に無い | 必須（Human 指示 2026-12-18） | 止める。critical / major は直して再実行 |
-| RR QA | deterministic（証拠の監査） | `/river-review:qa` の手順 4〜5 と同じ 2 コマンドを、出力先だけ repo の外に変えて実行。入力は `--junit <repo の外>/tc.xml`、`--map`（下記）、`--tasks docs/working/TASK-1732/todo.md`、`--entry review-qa-only`、`--started-at <TC 実行の直前の時刻>`、`--command`、`--exit-code <TC スクリプトの rc>` | AC-1〜4 と TC の対応 | CI に無い | 必須（Human 指示 2026-12-18） | 止める |
+| TC スクリプト（TC-01〜03） | deterministic | `python3 -I -B tc.py --repo .`（`--base` の既定は `origin/main`、3 ドットで比較） | 追加する箇条書き・runtime の実測・変更範囲 | CI に無い | 必須 | 止める |
+| 回帰（TC-04） | deterministic | `env PG_EXTRAS_INCLUDE="ta-123-ai-loop-v2-preview-try.sh" sh tests/run-tests.sh` | preview 試用の期待出力と base テスト | 狭い（全体は PR の `test.yml`） | 必須 | 止める |
+| CI の全テスト | deterministic | PR の `test.yml` | 回帰全体 | 同じ | 必須 | C-4 に渡さない |
+| markdownlint | deterministic | — | — | CI の対象外（`ci.yml` の globs に `docs/ai/**` が無い。exec の T-5 で globs を再確認し、対象に入っていれば同じコマンドを対象ファイルに実行する） | 対象外 | — |
+| RR review-team（計画） | independent_model | `/river-review:review-team docs/working/TASK-1732` | plan パッケージ | CI に無い | 必須（Human 指示） | 止める。critical / major は C-3 前に直す |
+| RR review-team（実装）= V-3 | independent_model | `/river-review:review-team`（`git diff origin/main...HEAD`） | 差分 | CI に無い | 必須（Human 指示） | 止める |
+| RR QA | deterministic（証拠の監査） | `/river-review:qa`（`review-qa-only`、出力は repo の外） | AC-4 と TC の対応 | CI に無い | 必須（Human 指示） | 止める |
 
-RR QA の `--map`:
+RR QA の `--map`（AC-1〜3 は #1734 で充足済みのため対象外）:
 
 ```json
-{"AC-1":["TASK-1732 > TC-01"],"AC-2":["TASK-1732 > TC-02","TASK-1732 > TC-03"],"AC-3":["TASK-1732 > TC-04"],"AC-4":["TASK-1732 > TC-05","TASK-1732 > TC-06"]}
+{"AC-4":["TASK-1732 > TC-01"]}
 ```
 
-RR QA の合格条件は、監査が `accepted: true`、4 つの AC がすべて `status: PASS`、`revision.observedHead` が実装の最終 commit、`dirty: false`。初版の RR QA では `verified: false` と完了判定 `UNVERIFIED` が設計どおりの結果で、失敗とは扱わない。PASS の根拠は TC の実行結果とする。
+TC-02 は文書を読まない（runtime の事実確認）ため、AC-4 には対応させない（R-030）。
 
 ## Stop Condition
 
-- AC-1〜4 を満たし、上表の必須 Verifier がすべて合格、Step 1 の実測ログがある → exec 完了
+- 箇条書きを追加し、上表の必須 Verifier がすべて合格 → exec 完了
 
 ## Replan Triggers
 
-- Step 1 の結果が「計画段階の実測」の表と 1 件でも違う → 停止して再計画
-- 同期で `references/README.md` 以外の追跡中の plugin ファイルに差分が出る → 停止（差分は捨てずに報告）
-- 変更ファイルが plan の 3 ファイル（+ `docs/working/TASK-1732/**`）を超える必要が出る → 停止し Mode 再判定
-- TC-07 か CI の全テストが FAIL → `origin/main` の結果と比べる。変更が原因なら停止
-- RR review-team で同じ critical / major が修正後も 2 回続けて出る（同じ箇所・同じ指摘）→ `NO_PROGRESS` として停止し Human に渡す
-- RR QA の監査が `accepted: false` → 停止（証拠の作り方か AC→TC の対応の誤り）
+- Step 1 の結果が実測表と 1 件でも違う → 停止して再計画
+- 変更ファイルが `preview-try.md`（+ `docs/working/TASK-1732/**`）を超える必要が出る、または既存行の変更が要る → 停止し Mode 再判定
+- 追加する文面を plan の ```markdown ブロックから変える必要が出る（V-3 の指摘を含む）→ 停止し、plan を改訂して再承認
+- TC-04 か CI が FAIL → `origin/main` と比べ、変更が原因なら停止
+- RR review-team で同じ critical / major が修正後も 2 回続けて出る → `NO_PROGRESS` として停止し Human に渡す
+- RR QA が `accepted: false` → 停止
 
 ## Risks & Mitigations
 
-- 案内が runtime の実際の受理条件とずれる → 例をコードブロックから取り出して実行し、記載の 2 行と照合する（TC-05）
-- Legacy namespace の freeze 方針との衝突 → 1 行の入口案内に留め、V2 の挙動・契約は書かない（Q-3）
-- 将来 #1395 で呼び方が変わると節が古くなる → 既存の「非正式の範囲と既知の制約」に従い、#1395 merge 後の更新対象に含まれる（節内で #1395 を参照）
-- PR #1689 が `docs/ai/ai-loop/README.md` の冒頭を書き換えている → exec 開始時に #1689 の状態を確認し、merge 済みなら最新の main を取り込んでから 1 行を足す
+- 案内が runtime の受理条件とずれる → TC-02 で実測表の全行を取り直す（`verifier_id` / `kind` / `required_verifiers` の主張は改訂 2 の実測による。TC-02 の対象外）
+- #1395 で runtime の受理条件が変わると古くなる → 既存の「非正式の範囲と既知の制約」の #1395 後の更新対象に含まれる
+- 箇条書きが「受け付けない入力」の列挙と重複・矛盾する → 一般的な拒否条件は書かず、fixture の値の書き換えに限る
 
-## Questions / Unknowns
+## Questions / Unknowns（決着済み）
 
-- **Q-1**: 提案 3 のテンプレートの置き場所。推奨 = `preview-try.md` の新節内（preview 利用者向けで、全 PBI 共通の `docs/working/templates/plan.md` に入れると preview を使わない PBI にも列が増える）。代案 = `docs/working/templates/plan.md` の Testing Strategy に任意の表として追加
-- **Q-2**: 節 A-4 のコード例を CI で守るか。推奨 = 守らない（TA-123 を変えず、exec での実行照合のみ。#1395 で書き直す前提の preview 文書のため）。代案 = TA-123 に「節の例を流して `=>` 行を照合する」TC を足す（テスト変更が入り Mode が上がる）
-- **Q-3**: freeze 中の Legacy README（`docs/ai/ai-loop/README.md`）への 1 行追加を、同 notice の「migration support」の範囲として扱ってよいか。推奨 = よい（V2 への入口案内のみで、V2 の挙動・契約は書かない）
-- Unknown: なし（`decision_made` を省いた fixture は受理されると実測済み）
+- **Q-1**（テンプレートの置き場所）: 決着。#1734 で `preview-try.md` の「実タスクへの手動適用」に置かれた
+- **Q-2**（節の例を CI で守るか）: 本改訂では対象外。新しいコード例を足さず、既存の例は #1734 の範囲
+- **Q-3**（Legacy README への 1 行追加）: 本改訂では対象外。#1734 で追加済み
+- Unknown: なし
+- **C-3 で Human に確認したいこと（R-033）**: AC-1 の節名（「自分のタスクで試す」ではなく「実タスクへの手動適用」）と AC-3 の形（表ではなく記入欄）を、#1734 の実物で充足とみなしてよいか。plan は内容で充足と判断したが、pbi-input の AC 文言は改めていない
 
 ## Mode判定
 
-**モード**: standard
+**モード**: light
 
 **判定根拠**:
-- 変更ファイル数: 3（`docs/ai/ai-loop-v2/preview-try.md` / `docs/ai/ai-loop/README.md` / 同期生成の `plugin/plangate/skills/ai-loop-cycle/references/README.md`）→ standard
-- 受入基準数: 4 → standard
-- 変更種別: doc（`.md` のみ）。doc-light は AC 数が light を超えるため選ばない
-- リスク: 低（runtime・テスト・HO パスに触れない。外部作用層・承認境界・セキュリティ境界に触れないため `review-principles.md` §7-quater の 2 ラウンド下限は非該当）
-- **最終判定**: standard。C-2 はフェーズ適用マトリクス上スキップだが、Human 指示（2026-12-18）により RR review-team を計画段階でも実施する。V-3 は RR review-team で実施。進め方は ai-loop v2 の考え方を手で当てはめる（Human 指示 2026-12-18）。C-3 は Human が発行する（autonomous APPROVE は使わない）
+- 変更ファイル数: 1（`docs/ai/ai-loop-v2/preview-try.md`）→ ultra-light〜light
+- 受入基準数: 1（AC-4 の残り）→ light
+- 変更種別: doc（HO パスなし）。doc-light も満たすが、Human 指示により V-3（RR review-team）と RR QA を残すため light とする
+- リスク: 低（外部作用層・承認境界・セキュリティ境界に触れない）
+- **最終判定**: light。計画レビューは Human 指示により RR review-team で実施。C-3 は Human が発行する（autonomous APPROVE は使わない）
