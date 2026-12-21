@@ -11,7 +11,9 @@ AI コーディングエージェントの失敗の多くは「実装が下手�
 - Iron Law: `NO EXECUTION WITHOUT REVIEWED PLAN FIRST`（正本: [core-contract.md](https://github.com/s977043/PlanGate/blob/main/docs/ai/core-contract.md)）
 - plan の Goal は「作文ではなく実行可能な計画」（正本: [contracts/plan.md](https://github.com/s977043/PlanGate/blob/main/docs/ai/contracts/plan.md)）
 
-計画フェーズの成果物（`plan.md` / `todo.md` / `test-cases.md`）が承認ゲート C-3 を通って初めて、実装（exec）が解禁されます。**計画の品質がそのまま実装の安全性と完遂率を決める**——これが投資の理由です。
+たとえば「不正な入力を拒否する」という依頼なら、計画の段階で「どの入力に HTTP 400 を返すのか」「正常な入力はどう扱うのか」を決めます。ここで決めた条件が実装後のテストの基準になります。
+
+承認付きの標準フローでは、計画（`plan.md`）、作業順と進捗（`todo.md`）、受入条件（`test-cases.md`）を C-3 で確認し、承認を得てから実装に進みます。AI が全タスクにチェックを付けても、受入条件を満たす証拠がなければ合格とは判断できません。
 
 PlanGate 全体の位置づけは [Product Overview](./overview.md) を、導入前後の変化は [Before / After](./before-after.md) を参照してください。
 
