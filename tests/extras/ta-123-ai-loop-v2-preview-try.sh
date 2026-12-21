@@ -136,6 +136,43 @@ else
     _t123_fail "TC-04: clone status changed after default run"
   fi
 
+  # TC-06: the manual plan and both Legacy entry points must travel together.
+  _t123_manual=$(sed -n '/^## 実タスクへの手動適用$/,/^## /p' "$_T123_DOC" | sed -n '/^```text$/,/^```$/p')
+  _t123_missing=
+  for _t123_field in 'NON-AUTHORITATIVE PREVIEW' 'Human C-3' 'Human C-4' \
+    'Verifier 名・必須/任意・コマンド・成功条件' '対象/除外・CI との差' \
+    '利用不能時の代替手段・担当・再開条件' '試行 ID・対象 SHA' \
+    '終了値または未実行理由・PASS/FAIL/INCONCLUSIVE' \
+    '同じ失敗が再発し有意な差分がない場合（NO_PROGRESS）' '修正上限'; do
+    if ! printf '%s\n' "$_t123_manual" | grep -qF "$_t123_field"; then
+      _t123_missing="$_t123_missing $_t123_field"
+    fi
+  done
+  if [ -z "$_t123_missing" ]; then
+    _t123_pass "TC-06: manual verification and stop conditions"
+  else
+    _t123_fail "TC-06: missing manual guidance:$_t123_missing"
+  fi
+  for _t123_entry in docs/ai/ai-loop/README.md \
+    plugin/plangate/skills/ai-loop-cycle/references/README.md; do
+    if python3 -I -B - "$_T123_ROOT/$_t123_entry" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+visible = re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S)
+url = "https://github.com/s977043/PlanGate/blob/main/docs/ai/ai-loop-v2/preview-try.md"
+link = r"^> \[[^\]\n]+\]\(" + re.escape(url) + r"\)"
+sys.exit(0 if re.search(link, visible, re.M) else 1)
+PY
+    then
+      _t123_pass "TC-06: upstream preview link in $_t123_entry"
+    else
+      _t123_fail "TC-06: missing upstream preview link in $_t123_entry"
+    fi
+  done
+
   # --- TC-03 (docs / template) and TC-05 ---------------------------------
   if [ -r "$_T123_DOC" ] && head -n 5 "$_T123_DOC" | grep -qF "$_T123_BANNER"; then
     _t123_pass "TC-03: preview-try.md states the banner near the top"
@@ -222,6 +259,17 @@ PY
   if [ "$_t123_gen_rc" != "0" ]; then
     _t123_fail "variant generation failed (rc=${_t123_gen_rc})"
   else
+    # TC-07: explicit input disables matching even for a bundled file.
+    _t123_run "$_T123_PY" --fixture "$_T123_FX/repair-convergence.json"
+    if [ "$_t123_rc" = 0 ] \
+      && printf '%s\n' "$_t123_out" | grep -qF '=> outcome=MERGE_READY' \
+      && printf '%s\n' "$_t123_out" | grep -qF 'RESULT: SHOWN (--fixture: no expectation check)' \
+      && ! printf '%s\n' "$_t123_out" | grep -qF 'RESULT: OK'; then
+      _t123_pass "TC-07: explicit bundled fixture shows projection without matching"
+    else
+      _t123_fail "TC-07: unexpected explicit fixture result (rc=$_t123_rc)"
+    fi
+
     # --- TC-E02: missing --fixture path ----------------------------------
     _t123_run "$_T123_PY" --fixture "$_T123_TMP/does-not-exist.json"
     _t123_expect_error "TC-E02 missing fixture" "fixture not found"

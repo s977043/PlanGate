@@ -1,7 +1,6 @@
 # PlanGate
 
-> 「承認なし、コードなし」― AI コーディングエージェントのためのゲート型ワークフロー  
-> English: A lightweight governance harness for safe AI coding agents.
+**AI駆動開発の品質を、計画からつくる。**
 
 [![GitHub release](https://img.shields.io/github/v/release/s977043/plangate)](https://github.com/s977043/plangate/releases)
 [![CI](https://github.com/s977043/plangate/actions/workflows/ci.yml/badge.svg)](https://github.com/s977043/plangate/actions/workflows/ci.yml)
@@ -10,13 +9,46 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![English](https://img.shields.io/badge/lang-English-blue)](README_en.md)
 
+PlanGate は、担当者と AI が実装前に「何を変えるか」「何を変えないか」「どう確かめるか」を決め、実装後にその条件を満たしたかを検証するための OSS です。計画や進捗、判断の根拠をファイルに残すので、作業を中断しても Claude Code と Codex の間で引き継げます。
+
+承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。
+
+[導入手順を見る](https://s977043.github.io/PlanGate/pages/guides/getting-started.html) · [導入済みの方は最初の計画を作る](https://s977043.github.io/PlanGate/pages/guides/first-plan.html) · [導入経路別の保護範囲（Hook Coverage）](https://s977043.github.io/PlanGate/pages/reference/hook-coverage.html)
+
+## 最初の導入と撤去
+
+検証用 Git プロジェクトのルートで、利用する CLI の手順だけを実行してください。Marketplace 版には承認を強制する Hook は同梱されません。
+
+### Claude Code
+
+```bash
+claude plugin marketplace add s977043/PlanGate
+claude plugin install plangate@plangate --scope local
+claude plugin list
+```
+
+### Codex
+
+```bash
+codex plugin marketplace add s977043/PlanGate
+codex plugin add plangate@plangate
+codex plugin list --json
+```
+
+一覧で `plangate@plangate` が Claude Code では local・enabled、Codex では installed・enabled ともに true なら導入成功です。
+
+### プラグインを撤去する場合のみ
+
+導入した方の行だけを実行します。
+
+```bash
+claude plugin uninstall plangate@plangate --scope local --keep-data
+codex plugin remove plangate@plangate
+```
+
+[Getting Started](docs/pages/guides/getting-started.md) · [Quickstart (日本語)](docs/pages/guides/first-plan.md) · [Architecture](docs/pages/explanation/product/architecture.md) · [Reference](docs/pages/reference/architecture-reference.md) · [minimal-node](examples/minimal-node/README.md) · [sample-task](examples/sample-task/plan.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Plugin README](plugin/plangate/README.md)
+
 > PlanGate は OpenSSF Best Practices Passing バッジを取得しています。これは、OSS プロジェクトとしてのドキュメント、ライセンス、貢献フロー、品質管理、脆弱性報告手順などの基本的なベストプラクティスを満たしていることを示します。OpenSSF による安全性保証や脆弱性がないことの証明ではありません。
-
-PlanGate は、AI コーディングエージェントのためのガバナンス優先ワークフローハーネスです。
-人間が承認した計画・タスク・受入テストが揃うまで、AI にプロダクションコードを書かせません。
-計画の精度が実装品質を方向づけ、承認ゲートと検証がその品質を実装まで漏らさず着地させます（品質は計画で生まれ、後段で保全される）。
-
-一般的なエージェントフレームワークが「自律性」を重視するのに対し、PlanGate は **承認境界・監査可能性・スクラム親和性** を重視します。
 
 ![PlanGate overview](docs/assets/harness-plangate-readme-dark-v2.png)
 
@@ -33,6 +65,12 @@ PlanGate を初めて知った方は、以下の順に **15-30 分** で読む�
 ## PlanGate の本質的価値
 
 PlanGate が配布するのは **「AI 開発の安全な型」** です。AI に何でも自動でやらせる枠組みではありません。
+
+- **AI 自身のチェックリスト**: `plan.md` で目的・スコープ・工程を、`todo.md` で作業順序と進捗を、`test-cases.md` で受入条件を確認します。AI が作成・更新し、担当者と共有する資料であり、人がすべての工程を実行するための表ではありません。ToDo のチェックは進捗の記録であり、合否は受入基準と最新の検証証拠で判定します。
+- **復旧と引き継ぎ**: コンテキスト圧縮や中断後も、最新状態に更新した `INDEX.md` / `current-state.md` と必要な計画・ToDo・証拠から、現在地と残作業を確認できます。Claude Code と Codex CLI の間でも、共有された成果物から作業を引き継げます。再開時には所定の承認の有効性と計画との整合性を再確認します（[Context Lifecycle](docs/ai/context-lifecycle.md)）。
+- **判断経緯の資産化**: 計画、変更経緯、判断根拠（`decision-log.jsonl` など）、レビュー、検証証拠を作業コンテキストに残すことで、人や別のエージェントが後から確認し、類似タスクに再利用できます。
+
+**誰が承認するか**: 着手前の人間承認（Human C-3）が必要な場合、基本は承認権限を持つ作業担当者本人が判断します。テックリードによる全件承認を前提にせず、権限がない場合や追加承認が必要な場合は所定の承認者に委ねます。モード・委任条件・承認経路は [PlanGate ガイド](docs/plangate.md) と [Core Contract](docs/ai/core-contract.md) などの既存契約に従います。CLI / 会話による承認方法の違い（[設定契約](docs/ai/settings-wiring-contract.md)）も必要な承認記録を省略する理由にはなりません。
 
 | PlanGate **がやること**                              | PlanGate **がやらないこと**                      |
 | ---------------------------------------------------- | ------------------------------------------------ |
@@ -88,35 +126,7 @@ flowchart LR
 
 ## 最新状態
 
-PlanGate は **v8.26.0**（Latest）で、ai-loop v2 を「非正式の preview」として上流 clone で試せるようにし（`python3 -I -B scripts/ai-loop-v2-preview/try_delivery.py`、手順は `docs/ai/ai-loop-v2/preview-try.md`）、意見を受ける Issue テンプレート `ai-loop v2 preview feedback` を追加しました（#1690。Plugin では配布していません）。**v8.25.0** では、EH-3 が `PLANGATE_HOOK_TASK` 未設定（no-task）のセッションでも、条件をすべて満たす `Write` による未承認 TASK の `plan.md` の**初回作成だけ**を許可するようにしました（#1649。既存 plan.md の改変は従来どおり block。hook を配線した上流リポジトリが対象で、plugin 配布物に hook は含まれません）。plugin skill の検証規約も強化しました — 変更前のコードでも満たされる期待値は変更の証拠として無効（WARN、置換できなければ FAIL）、lint / test は CI が実際に呼ぶコマンド経由で実行、導入先の settings タスクロックは `N/A` ではなく停止と degrade の記録（#1631 / #1638）。plugin README は導入経路・成功確認・撤去手順を経路ごとに整理し、Codex では `codex plugin marketplace add` の後に `codex plugin add plangate@plangate` が要ることを明記しました（#1625 / #1628 / #1637）。**`bin/plangate` と `schemas/` は本リリースで変更ゼロ**です。**V-1 / handoff の判定が変わりうるため、更新前に [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)をご確認ください**。v8.24.0 で、計画レビューの回答を機械可読に受け取る経路を **opt-in** で追加しました — `plangate render` が任意の `review-questions.json` から自己完結の対話 HTML を生成し、回答を plan / questions の SHA-256 つき JSON にエクスポートします（#1527。**フィードバック専用で承認ではありません**。質問を渡さない従来の出力は byte 同一）。エクスポートした JSON は fail-closed の検証器 `scripts/validate_plan_feedback.py` で照合します（#1534）。ai-loop V2 は Ratchet の delta を repository の実差分から観測する deterministic scope observer へ移しました（#1516）。plugin の案内文（rules / agents / commands / skills の Markdown 13 ファイル）は導入先 project root の決定順（#1497）に合わせて更新しました（#1512 ほか。**文面のみで挙動は不変**ですが、**version bump が無いと `/plugin update` で届かない**ため本リリースで bump します）。opt-in の pre-push ガードは、マージ済みブランチ名への新規 push を checkout 中の HEAD ではなく **push 先 ref** で判定します（#1552）。**`bin/plangate` と `schemas/` は本リリースで変更ゼロ**です。v8.23.0 で、Context の受け渡しを**「会話の持ち越し」から「正本 artifact の参照」へ**移しました — **Intent Context Package v1** の契約（#1396。新規 schema `intent-context-package.schema.json`）・Dynamic Context Engine からの参照（#1404）・**Context Lifecycle の fresh-context 方針**（#1411。worker / model / runtime の切り替えや独立レビューの開始時は、会話を持ち越さず正本の state を checkpoint してから再開する。standard 以上で必須）。ai-loop V2 は **Delivery runtime・verification-skipped Ratchet・Runtime Evidence** を最初の縦切りとして実装しました（#1402 / #1409 / #1466）。**`bin/plangate` は status / validate / exec の C-3 判定を共通化し、壊れた承認記録や dispatch の想定外 rc を fail-closed で止めます**（#1481 / #1492）。**`bin/plangate` の既定の対象 repo は、CLI 本体の置き場所から cwd の git root に変わります**（#1497。決定順は `--project-root` > `PLANGATE_PROJECT_ROOT` > cwd の git root > CLI 本体の root。従来の挙動に戻すには `--project-root <clone>`）。`schemas/` は追加と任意フィールド・enum 値の追加のみ（削除行 0）で、**`validate-schemas` は `intent-context.json` / `plan-contract.json` / `plan-deliberation.json` を新たに検証します（従来は SKIP）**。**plugin の `working-context` skill の運用規則も変わります。更新前に [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)をご確認ください**。v8.22.0 で、承認境界のガードを**「文字列で近似する」実装から「トークン列で判定する」実装へ**作り直しました — **EH-3 が linked worktree 配下の Hardening Override を素通りさせていた穴**の解消（#1277。本リポジトリでは linked worktree が 60 本以上あり、**承認境界が最も使われる経路で外れていました**）・**EH-12 が破壊的でない git コマンドを block していた誤検知**の解消（#1326。`git push` のトークン列に属さない `--force` / `+` を拾っており、`echo` の引数やコミットメッセージのような**実行されない文字列**でも発火していました。実 hook 44 ケースの対照で**本物の破壊的操作 32 件は是正前後とも 32/32 BLOCK**・非破壊 12 件が 6 件の誤 block → 0 件）・**承認の適用順の明示**（#1318。各層を弱めず順序だけを定める 5 段）・**version bump ゲートのリリース時配線**（#1257。bump しないと `/plugin update` は no-op で consumer に 1 件も届かない）。ai-loop V2 は **Phase 0.1 を完了**しました（#1275。canon docs 自身の Independence Level は I1 を明示的な例外とし、**失効条件を判定コマンド + baseline つきで定義**）。**`bin/plangate` は本リリースで変更ゼロ**、`schemas/` は説明文 1 行のみです。**`scripts/hooks/` / `scripts/check-git-destructive.sh` を配線している利用者は block 挙動が変わります（plugin 経由の導入には影響しません）。更新前に [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)をご確認ください**。v8.21.0 で「参照はあるが解決されない」「ガードはあるが迂回できる」構造を実測で潰しました — skill の参照解決順から**構造上必ず空振りする plugin root 段**を除去（#954。最終 PR #1158 だけで 41 ファイル。`docs/**` は plugin の配布対象外のため常に解決されない手順だった）・不在 rules 参照の張り替えと正本宣言の 4 root 統一（#1123/#1125/#1126/#1127）・クラス A（rules 参照）の解決梯子を 4 skill へ追加（#1159。plugin 経由で判定正本が引けない状態の解消）・**EH-3 の Hardening Override 迂回の解消**（#1089。`PLANGATE_HOOK_TASK` を設定したセッションでは HO 9 カテゴリすべてが block されなかった）・**EH-13 承認トークンガードの迂回 2 クラスの封鎖**（#1115/#1110。実測で 21 コマンドが素通りしていた）・C-1 セルフレビュー項目数の実体（全 25 項目）への是正（#960）。あわせて **`sh` で `.py` を起動すると `gh pr merge` / `gh pr review --approve` が実際に走ってしまう経路**（NO MERGE BY AI の迂回）を封鎖しました（#1169。隔離 sandbox 実測で `gh` 12 回 + `git` 3 回発火 → 是正後 0 件。`scripts/` 直下 27 本 + `scripts/ai-loop/` 30 本 + 配布ミラー 30 本に polyglot ガードを適用し、`sh`/`bash`/`zsh` 起動は `exit 2` で停止。**この分は plugin 配布物にも入ります**）。さらに plugin 配布 allowlist を実体照合するようにして配布漏れ 2 件（`discovery.py` / `test_discovery.py`）を是正しました（#1173）。**`scripts/hooks/` を配線している利用者は block 挙動が強化されます（plugin 経由の導入には影響しません）。加えて `sh` 誤起動ガードは plugin 経由の導入にも影響します。更新前に [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)を必ずご確認ください**。`schemas/*.json` / `bin/plangate` は本リリースで変更ゼロです。v8.20.0 で「緑を出していた検出器が実際には別のものを測っていた」箇所を実測で潰しました — Codex plugin の `registered: YES` false green の解消（#1085/#1090）・Codex 用 plugin マニフェスト `.codex-plugin/plugin.json` の新設と parity 機械検出・skill frontmatter 破損の 4 root 同時是正（#1084。導入先で skill が読み込まれない状態の解消）・Codex CLI parity 記述の「強制力 0/11」への再是正（#1078 系）。`schemas/*.json` / `bin/plangate` / `scripts/hooks/*.sh` は同リリースでは変更ゼロでした（**EH-3 の HO 迂回 #1089 は v8.20.0 タグ時点では未解消のまま出荷。v8.21.0 で解消**）。v8.19.0 で「黙って素通りしていた失敗を止まる形に変える」ハードニングを行いました — 承認トークン直書きガード **EH-13 の fail-closed 化**（**`jq` が実質必須になります。更新前に [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)を必ずご確認ください**）・protected branch 上の破壊的 git 操作ガード **EH-12**・テスト extras の共有 exit 契約による「静かに通る失敗」の封鎖・plugin skill の参照解決是正（Codex 経由導入で常に解決不能だった相対リンクを 3 段フォールバック化）。v8.18.0 で実 PR 収束（`MERGE_READY`）の一気通貫を実現しました — delivery 決定論判定エンジン・GitHub Collector / Action Executor / Reconciler・実行境界検査器 + gh/git 実行ラッパ（allowlist 方式・NO MERGE BY AI をソース走査と実走 spawn ledger で実証）・Plan-first C-3' 束縛・判定基盤 carve-out。実 PR 1 周の実走証跡付きで EPIC #870 の close blocker を解消しています。v8.17.1 で ai-loop の Phase 1 移行（導入先実リポジトリ検証の正式化）・fail-closed + allowed_paths の機械層配線・計測基盤の実データ稼働（metrics.py / run メタ刻印）・LoopSpec cost_cap・HOTL 境界正本化を plugin 配布に反映しました。v8.16.0 で ai-loop（旧 Arbiter）を自身の開発プロセスへの dogfooding として初実運用（Run-001〜021 の摩擦是正閉ループを確立。PlanGate 本番フロー WF-00〜07 は不変・ai-loop は PoC）、`ai-loop-cycle` スキルを plangate プラグインへ同梱、Hook Enforcement 物理配線を 11/12 に前進、サブエージェント委譲プロトコル正本を新設しました。v8.15.0 で Review Gate 機械化・EH-3 doc-light・approve ハードニング・CLI テスト完備・OpenSSF Scorecard 対応を導入しました。v8.14.0 で C-3 レビュー HTML 出力（`plangate render`）と人間ワンアクション C-3 承認（`plangate approve`）を導入しました。v8.13.0 で全体監査駆動の健全化（docs 鮮度・テスト隔離・スリム化）、エージェント model tier、Hook enforcement の実態整合を実施しました。v8.12.0 で並列レビューア実行・Plugin sync 品質ガード・導入促進（Why PlanGate）・運用ガードを整備しました。v8.11.0 で Claude Code / Codex Plugin の正式配布に対応し、v8.10.0 までに Hook enforcement・Metrics v1・Harness Improvement Governance の上に **Reporting & Retrospective v1** を載せ、events.ndjson から sprint retrospective を決定論的に導出できるガバナンスハーネスへ到達しました。これにより [EPIC #193 Harness Improvement Roadmap](https://github.com/s977043/plangate/issues/193) は **完遂（CLOSED / COMPLETED）** しています。
-
-v8.7.0〜v8.10.0 はリリース済みで、外部 OSS 利用者の **「どこまで使えばよいか不明」問題** に応える OSS 整備（段階的導入ガイド / Plugin 成熟化 / バージョニング安定性ポリシー）と、自己評価・context 分離・モデル特性対応・reporting の各基盤を順次投入しました。
-
-| 項目             | 状態                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 最新リリース     | **v8.26.0**（Latest）— **ai-loop v2 preview を上流 clone で試す手順と意見用の Issue テンプレート**（#1690。非正式・Plugin 配布なし）+ 派遣前 preflight 検査（#1674）+ CLI tests の 2 shard 化（#1685 / #1694）。**`plugin/`・`bin/plangate`・`schemas/`・`scripts/hooks/` は変更ゼロ** / **v8.25.0**（2026-11-26）— **EH-3 の no-task セッションでの plan.md 初回作成許可**（#1649。hook 配線利用者のみ）+ **plugin skill の検証規約の強化**（#1631 / #1638。変更前でも成立する期待値の無効化・CI と同じ経路での実行）+ plugin README の導入・成功確認・撤去手順（#1625 / #1628 / #1637）+ plugin 同期スクリプトの fail-open 是正（#1582 / #1584 / #1610）+ `release-prep.sh --check` の書き込み副作用の解消（#1580）。**`bin/plangate` / `schemas/` は変更ゼロ** — [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)を参照 / **v8.24.0**（2026-10-12）— **計画レビューの対話フィードバック HTML と fail-closed 検証器**（#1527 / #1534。opt-in・承認ではない）+ **ai-loop V2 Ratchet の deterministic scope observer**（#1516）+ plugin 案内文の project root 追従（#1512 ほか。文面のみ）+ **pre-push ガードの push 先 ref 判定**（#1552）+ CI Test job の ta-61 並列化（#1555。kill-switch `PG_T61_PARALLEL=1`）。**`bin/plangate` / `schemas/` は変更ゼロ** — [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)を参照 / **v8.23.0**（2026-10-07）— **Intent Context Package v1**（#1396）+ **Context Lifecycle の fresh-context 方針**（#1411。plugin を含む）+ **ai-loop V2 の Delivery runtime / Ratchet / Runtime Evidence**（#1402 / #1409 / #1466）+ 外部レビュー結果の正規化境界（#1413）+ **`bin/plangate` の C-3 判定共通化**（#1481 / #1492）+ **`validate-schemas` の対象拡大** + **`bin/plangate` の既定の対象 repo を cwd の git root に**（#1497）。**plugin の `working-context` skill の運用規則が変わり、`validate-schemas` / C-3 判定 / 対象 repo の挙動が変わります** — [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)を参照 / **v8.22.0**（2026-09-23）— **EH-3 の linked worktree 素通りの解消**（#1277）+ **EH-12 の誤検知の解消**（#1326。block 対象は不変・32/32 BLOCK を維持）+ **承認の適用順の明示**（#1318）+ **version bump ゲートのリリース時配線**（#1257）+ **ai-loop V2 Phase 0.1 完了**（#1275）。**hook 配線利用者は block 挙動が変わります** — [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)を参照 / **v8.21.0**（2026-08-19）— skill 参照解決順の空振り段の除去（#954）+ **EH-3 の HO 迂回の解消**（#1089）+ **EH-13 承認トークンガードの迂回 2 クラス封鎖**（#1115/#1110）+ C-1 項目数の実体化（#960）+ **`sh` 誤起動から `gh pr merge` へ到達する経路の封鎖**（#1169。plugin 配布物を含む）。**hook 配線利用者は block 挙動が強化され、plugin 導入先でも該当 `.py` の `sh` 起動が `exit 2` になります** — [CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)を参照 / **v8.20.0**（2026-08-14）— 配布経路の false green 是正（Codex plugin の `registered` 判定 / skill frontmatter 破損の 4 root 同時是正）+ Codex 用 plugin マニフェスト新設と parity 機械検出 + Codex CLI parity の実測化（強制力 0/11）。**EH-3 の HO 迂回（#1089）はタグ時点では未解消 / v8.21.0 で解消** / **v8.19.0**（2026-08-13）— 承認トークンガード EH-13 の fail-closed 化（**`jq` が実質必須。[CHANGELOG の「更新前に必ずお読みください」](CHANGELOG.md)を参照**）+ protected branch 破壊的 git 操作ガード EH-12 + テスト「静かに通る失敗」の封鎖 + plugin skill 参照解決の是正                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| リリース済       | **v8.7.0** OSS 整備 3 主軸 + Run Outcome Review v1 (#228) + Trace Timeline v1 (Experimental, #229) / **v8.8.0** Keep Rate v1・Dynamic Context Engine v1・Model Profile v2・Gate Event Normalization・Dogfooding Eval v1 / **v8.9.0** Reporting & Retrospective v1 / **v8.10.0** Codex CLI parity・Hook/Guard 拡充・Skill 整備 / **v8.11.0** Claude Code / Codex Plugin 正式配布対応 / **v8.12.0** 並列レビューア実行・Plugin sync 品質ガード / **v8.13.0** 全体健全化（docs 鮮度・テスト隔離・スリム化）+ エージェント model tier / **v8.14.0** C-3 レビュー HTML 出力 + 人間ワンアクション approve / **v8.15.0** Review Gate 機械化 + EH-3 doc-light + approve ハードニング + CLI テスト完備 + OpenSSF Scorecard 対応 / **v8.16.0** ai-loop 初実運用（Run-001〜021）+ plugin 同梱 + サブエージェント委譲プロトコル正本 / **v8.17.0〜v8.17.1** ai-loop Phase 1 移行 + fail-closed / allowed_paths の機械層配線 + 計測基盤の実データ稼働 + LoopSpec cost_cap + HOTL 境界正本化 / **v8.18.0** 実 PR 収束（MERGE_READY）の一気通貫 — delivery 決定論判定エンジン + GitHub Collector / Action Executor / Reconciler + 実行境界検査器 + Plan-first C-3' 束縛 / **v8.19.0** 承認境界ガードの fail-closed 化（EH-13）+ protected branch 破壊的 git 操作ガード（EH-12）+ tests/extras 共有 exit 契約 / **v8.20.0** 配布経路の false green 是正（Codex plugin registered 判定 / skill frontmatter 4 root）+ Codex 用 plugin マニフェストと parity 機械検出 |
-| Roadmap          | **EPIC #193 完遂（CLOSED / COMPLETED）** — Phase 0〜6 + Governance + Lightweight Plan Quality Checks 全 Done、子 PBI 12/12 CLOSED                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Hook enforcement | **12/12 hooks 実装済み**（EH-1〜EH-9 + EHS-1〜EHS-3。物理配線は 11/12（残り EH-7 のみ・[#500](https://github.com/s977043/plangate/issues/500) で配線予定）、詳細は [`docs/ai/hook-enforcement.md`](docs/ai/hook-enforcement.md)）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Metrics v1       | `bin/plangate metrics` による workflow event 集計（v8.6.0 初出）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Reporting v1     | events.ndjson から sprint retrospective を導出（v8.9.0）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Baseline         | v8.5.0 直後の baseline を `docs/ai/eval-baselines/` に固定（v8.6.0 初出）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Governance       | Issue / Label / Milestone Governance + Metrics Privacy Policy（v8.6.0 初出）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| CLI テスト       | `sh tests/run-tests.sh`（全 PR を CI で検証。件数は実行結果が正）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Hook テスト      | `sh tests/hooks/run-tests.sh`（同上）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Eval             | `bin/plangate eval` による 8 観点評価と release blocker 検知                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Schema           | `validate-schemas` + CI による JSON artifact 検証                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-
-PlanGate では、以下のような不変条件を hook / CLI で検査できます。
-
-- `plan.md` なしの production code 編集を検知する
-- C-3 承認なしの実装をブロックする
-- 承認後の `plan.md` 改変を `plan_hash` で検知する
-- `test-cases.md` なしの V-1 実行を検知する
-- 検証 evidence なしの PR 作成を検知する
-- `forbidden_files` による scope 外編集を検知する
-- C-3 / C-4 承認なしのマージを検知する
-- standard / high-risk / critical で V-3 外部レビューを必須化する
+PlanGate は **v8.26.0**（Latest）です。更新前に [CHANGELOG](CHANGELOG.md) で過去の変更と検証判定への影響を確認してください。
 
 ## Requirements
 
@@ -133,35 +143,11 @@ OS: macOS / Linux（POSIX shell が動作する環境）。Windows は WSL 推�
 
 ## インストール
 
-### Option A: Marketplace から 1 コマンド（最推奨）
+### Option A: Marketplace から（推奨）
 
-**Claude Code（セッション内スラッシュコマンド）:**
+[最初の導入と撤去](#最初の導入と撤去) を参照してください。登録後にプラグインを追加します。
 
-```text
-/plugin marketplace add s977043/PlanGate
-```
-
-その後、セッション内で:
-
-```text
-/plugin install plangate
-```
-
-**CLI から:**
-
-```bash
-# Claude Code
-claude plugin marketplace add s977043/PlanGate
-claude plugin install plangate
-
-# Codex（marketplace 登録 → plugin 導入の 2 段階）
-codex plugin marketplace add s977043/PlanGate
-codex plugin add plangate@plangate
-```
-
-> **`marketplace add` は marketplace を登録するだけで、plugin はまだロードされません。** 続けて `codex plugin add plangate@plangate` を実行してください（Codex のサブコマンド名は `install` ではなく `add` です）。導入後は `codex plugin list` が `installed, enabled` を示し、`bin/plangate doctor` の Codex Plugin セクションが `registered: YES` になります。`marketplace add` だけで止めると `registered: NO` のままです。
->
-> スキルを `.codex/skills/` に直接展開する場合は **Option B**（clone + `install.sh --codex`）を使用してください。**`install.sh --codex` は `.codex/skills/` へのコピーのみを行い、`codex plugin add` は実行しません**（Option A と Option B は別経路です）。
+直接展開はオフライン利用などに限定し、既存ファイルをバックアップしてください。撤去時に既存ファイルを削除するおそれがあります ([#1636](https://github.com/s977043/PlanGate/issues/1636)).
 
 ### Option B: clone + install スクリプト
 
@@ -179,8 +165,6 @@ sh ~/plangate/install.sh --codex     # Codex のみ
 sh ~/plangate/install.sh --dry-run   # 変更内容を確認（実行しない）
 ```
 
-> **導入後**: hook 強制を有効化するには `~/plangate/bin/plangate doctor --fix` を実行してください。
->
 > **前提**: `install.sh` の manifest 生成・アンインストールには `python3` が必要です（未導入時は明示エラーで停止します）。
 
 ### Option C: `.claude/` を直接コピー
@@ -195,27 +179,14 @@ cp -r ~/plangate/.claude/ path/to/your-project/.claude/
 > 既存利用者や段階的移行を行う場合、plugin と `.claude/` のデュアル運用は技術的に可能ですが、同名 Skill / コマンドの解決順に注意してください。
 > plugin 側を明示的に呼び出す場合は `plangate:<skill-or-agent>` prefix を使用します。詳細は [plugin 移行ガイド](docs/plangate-plugin-migration.md) を参照してください。
 
-### 導入後: hook 強制を有効化する 🚨 必須
+### Hook の確認
 
-> ⚠️ **重要**: clone / plugin 導入だけでは **hook 強制（EH-1〜EH-9 のゲート不変条件検査）が配線されません**。本コマンドを実行しないと PlanGate の核となる承認境界保護が無効状態のままになります。
-
-clone / plugin 導入直後に、必ず次の 1 コマンドを実行して `.claude/settings.json` への hook 配線を確立してください:
-
-```bash
-bin/plangate doctor --fix
-```
-
-> **前提コマンド**: 本コマンドが配線する EH-13（承認トークン書き込みガード）は **`jq` と `sed` を必須**とします（v8.19.0 で fail-closed 化）。いずれかが PATH に無いと **Edit / Write と Bash が `exit 2` で止まります**。詳細と適用境界は [段階的導入ガイド §1](docs/staged-adoption-guide.md)、回避策は [CHANGELOG](CHANGELOG.md) を参照してください。
-
-- `--fix` は `.claude/settings.example.json` を正本に hooks を **merge-only**（既存キー温存）で適用し、EH-8 スクリプトに実行ビットを付与し、`.gitignore` に必要な除外を追記し、`docs/working/` を作成します。実行前に確認を求めます。
-- 事前に変更計画だけ確認したい場合は `bin/plangate doctor --fix --dry-run`（一切書き換えません）。
-- CI など非対話環境では `bin/plangate doctor --fix --yes` で確認をスキップします（`--yes` 無しの非対話実行は安全のため中断します）。
-- `bin/plangate doctor` 単体は配線状態を検査するのみで、何も書き換えません。
-- gh / codex は自動インストールしません。未導入時は案内のみ表示します。
+Plugin 単体では編集を強制停止できません。PlanGate 本体のルートで `bin/plangate doctor --fix --dry-run` を使うと、本体向けの設定案を確認できます。別の導入先の設定は修復されません。
+承認を必須にする場合は、各プロジェクトの配線を確認し、隔離環境で承認済みの編集が通り、未承認の編集が止まることを実測してください。
 
 ## 仕組み
 
-PlanGate は AI 実装の前後に 2 つの人間承認ゲートを設けます。
+以下は Human C-3 を通る基本フローです。工程の進行と検証は主に AI が担い、適用される工程と人間の判断点は既存のモード・承認経路に従います。C-4/merge は Human-owned です。
 
 | ゲート  | タイミング              | 判断                           |
 | ------- | ----------------------- | ------------------------------ |
@@ -257,6 +228,8 @@ PlanGate は AI 実装の前後に 2 つの人間承認ゲートを設けます�
 
 ## 10 分チュートリアル
 
+この例は Human C-3 が必要な承認経路を使います。実際の作業で適用されるゲートは、[PlanGate ガイド](docs/plangate.md)のモードと承認経路に従います。
+
 ### ステップ 1: 作業コンテキストを作成する
 
 ```bash
@@ -283,11 +256,13 @@ AI が `plan.md`、`todo.md`、`test-cases.md`、`review-self.md` を生成し�
 
 ### ステップ 4: C-3 ゲート — 人間がレビューして承認する（人間作業）
 
-`docs/working/TASK-0001/plan.md` を読み、判断します。
+承認権限を持つ作業担当者（または所定の承認者）が `plan.md`、`todo.md`、`test-cases.md` とレビュー結果を確認し、判断します。
 
-- **APPROVE** → exec に進む
-- **CONDITIONAL** → 必要な修正を記録して進む
+- **APPROVE** → 所定の承認記録を発行して exec に進む
+- **CONDITIONAL** → 指摘を反映し、簡易 C-1 を再実行して、確定後の計画に対する APPROVED の承認記録を発行してから exec に進む
 - **REJECT** → PBI を修正して計画を再生成する
+
+承認者は [C-3 承認モードの設定契約](docs/ai/settings-wiring-contract.md#c-3-approval-mode-設定eh-3-conversation-経路-task-0144) で既定の CLI モードまたは設定済みの会話モードの手順を確認します。承認記録が `APPROVED` になってからステップ 5 に進みます。
 
 ### ステップ 5: 実行する
 
