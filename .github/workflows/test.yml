@@ -39,3 +39,24 @@ jobs:
           PG_EXTRAS_INCLUDE: ${{ matrix.shard.extras_include }}
           PG_EXTRAS_EXCLUDE: ${{ matrix.shard.extras_exclude }}
         run: sh tests/run-tests.sh
+
+  validator-vectors:
+    name: RunEvent incremental contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check validator version against history
+        working-directory: scripts/ai-loop-v2
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          python3 validator_vectors.py "$base" "$BASE_SHA"
+          python3 -m unittest -v test_incremental test_delivery_v2
