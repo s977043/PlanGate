@@ -1,38 +1,28 @@
-# C-1 セルフレビュー: TASK-1732
+# C-1 セルフレビュー: TASK-1732（改訂 2 への簡易 C-1）
 
-> 対象: `plan.md` / `todo.md` / `test-cases.md`（`pbi-input.md` を入力として照合）。テンプレート: `docs/working/templates/review-self.md`
-> 注: `plan.md` は EH-3 の block で repo 内に未配置（下記 C1-PLAN-00）。レビューは同内容の控えに対して行った
+> 対象: 改訂 2 の `plan.md` / `todo.md` / `test-cases.md`（`pbi-input.md` を入力として照合）。テンプレート: `docs/working/templates/review-self.md`
+> 改訂前の C-1 は commit 6c9a5b47 を参照。改訂 2 の `plan.md` は、配置前の控えに対して確認した
 
-**総合判定: WARN**（FAIL なし。WARN 2 件は C-3 で Human 判断が要る Q とテストの保証範囲）
+**総合判定: WARN**（FAIL なし。WARN 1 件は Q-2 の決定で受け入れ済みの保証範囲）
 
 | check_id | 判定 | 根拠 |
 |----------|------|------|
-| C1-PLAN-01 受入基準網羅性 | PASS | AC-1〜4 が Approach A-1〜A-4 / B と 1 対 1 で対応 |
-| C1-PLAN-02 Unknowns 処理 | PASS | `decision_made` 省略の受理可否を Step 1 で実測し、結果ごとの書き方を plan に分岐として定義 |
-| C1-PLAN-03 スコープ制御 | PASS | runtime・fixture・TA-123・共通テンプレート・HO パスを Non-goals に明記。変更 3 ファイルを列挙 |
-| C1-PLAN-04 テスト戦略 | PASS | Verifier 表（対象範囲・CI と同じか・unavailable 時の扱い）で記述。markdownlint は CI 対象外と実測（`ci.yml` globs） |
+| C1-PLAN-01 受入基準網羅性 | PASS | AC-1〜4 が Approach A-1〜A-5 / B と TC-01〜06 に対応 |
+| C1-PLAN-02 Unknowns 処理 | PASS | `decision_made` を省いた fixture の受理を実測済み。残る Unknown は 0 件 |
+| C1-PLAN-03 スコープ制御 | PASS | 変更対象の 3 ファイルと Q-1〜Q-3 は改訂前と同じ。R-012 は見送り |
+| C1-PLAN-04 テスト戦略 | PASS | TC-03 は CI の drift-check と同じ判定。TC-07 は関係する 4 本で、CI より狭いことと理由を明記 |
 | C1-PLAN-05 Work Breakdown Output | PASS | 各 Step に Output あり |
-| C1-PLAN-06 依存関係 | PASS | Step 1 → 2、Step 3 内の正本 → 同期の順を明記 |
-| C1-PLAN-07 動作検証自動化 | **WARN** | TC-05 / TC-06（案内したコマンドの実行照合）は exec 時の手動実行のみで、CI では守られない。Q-2 で Human 判断 |
+| C1-PLAN-06 依存関係 | PASS | 実装 → commit → TC → V-3 → RR QA の順。plan の Step 0〜8 と todo の T-1b〜T-8 が対応 |
+| C1-PLAN-07 動作検証自動化 | **WARN** | 節の例の実行照合（TC-05）は exec のときだけで、CI では守られない（Q-2） |
 | C1-PLAN-08-AEE Stop Condition | PASS | 記入あり |
-| C1-PLAN-09-AEE Replan Triggers 機械値 | PASS | 「plugin 差分が 1 ファイルを超える」「変更ファイルが 3 を超える」「TA-123 FAIL」「(i) が BLOCKED にならない」 |
-| C1-SUP-PLAN-01 No Placeholders | PASS | 節の構成・リンク文言・表の列を具体化済み |
-| C1-SUP-PLAN-02 Task Sizing | PASS | 1 タスク 1 ファイル相当 |
-| C1-TODO-08〜12 | PASS | 粒度・depends_on・🚩・完了条件あり。T-1 で c3.json と plan_hash を確認（Iron Law: C-3 前に exec しない） |
-| C1-TODO-RB rollback | PASS | 実装タスクに `git checkout --` の戻し手順 |
-| C1-TEST-13 AC→TC 網羅 | PASS | 全 AC に TC、回帰 TC-07 |
-| C1-TEST-14 具体性 | PASS | コマンド・期待値を記載。TC-07 は CI と同じ `tests/run-tests.sh` 経路を含む |
-| C1-TEST-15 エッジケース | PASS | TA-123 マーカー衝突・アンカー・リンク変換 |
-| C1-B1B2-16 確認質問 | PASS | Q-1〜Q-3 |
-| C1-B1B2-17 アプローチ比較 | PASS | テンプレート置き場（Q-1）、CI 保護の有無（Q-2）で代案と推奨を併記 |
-| C1-SEC-01 秘密情報非接触 | PASS | 社外非公開の利用者リポジトリ名・PR を書かない旨を Constraints に明記 |
-| C1-SCOPE-DISC-01 発見事項の分離 | **WARN** | 発見: 主 checkout（`CLAUDE_PROJECT_DIR`）の EH-3 が 2026-09-29 版で `PLAN_CREATE_ALLOW`（#1649）を持たず、no-task の plan.md 初回作成が止まる。本 TASK のスコープ外として報告のみ（下記） |
+| C1-PLAN-09-AEE Replan Triggers 機械値 | PASS | 「実測表と 1 件でも違う」「plugin 差分が 1 ファイルを超える」「変更ファイルが 3 を超える」「同じ指摘が 2 回続く」「`accepted: false`」 |
+| C1-TODO-08〜12 / RB | PASS | 粒度・depends_on・🚩・rollback あり。T-5 の rollback は 1 ファイルに限定 |
+| C1-TEST-13 AC→TC 網羅 | PASS | 全 AC に TC。TC-07 は回帰として AC に対応させない |
+| C1-TEST-14 具体性 | PASS | TC-01〜06 は変更前にすべて FAIL、下書きを当てた clone ですべて PASS。説明を逆にする・区切り行を壊す・出力例を変えると FAIL になることも確認 |
+| C1-TEST-15 エッジケース | PASS | TA-123 マーカー・コードブロック内の見出し・リンク変換・未追跡 skill |
+| C1-SEC-01 秘密情報非接触 | PASS | 実測ログの絶対パスを置き換える。RR QA の出力は repo の外 |
 | C1-UI-01 | N/A | UI 変更なし |
 
-## 指摘
+## 改訂前からの持ち越し
 
-| ID | 内容 | 対応 |
-|----|------|------|
-| C1-PLAN-00 | plan.md を Write すると EH-3 が `plan.md edited without TASK context` で block。原因: hook は `${CLAUDE_PROJECT_DIR}/scripts/hooks/check-plan-hash.sh`＝主 checkout（main が 1b4d697 / 2026-09-29）を実行しており、#1649 の `PLAN_CREATE_ALLOW` が無い（`grep -c PLAN_CREATE_ALLOW` = 0）。迂回せず、控えを共有ノートに置いた | Human 判断待ち（主 checkout の更新、または `PLANGATE_HOOK_TASK=TASK-1732` での再起動） |
-| C1-PLAN-07 | 上表 | Q-2 |
-| C1-SCOPE-DISC-01 | 上表 | 別 TASK 化の要否は Human 判断 |
+- C1-PLAN-00 / C1-SCOPE-DISC-01: 主 checkout の EH-3 に `PLAN_CREATE_ALLOW`（#1649）が無く、`plan.md` をこのセッションから書けない。改訂 2 の配置は、`PLANGATE_HOOK_TASK` を付けたワーカーが行う
