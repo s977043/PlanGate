@@ -164,6 +164,14 @@ else
   pass=$((pass + 1))
 fi
 
+if python3 -B "$REPO_ROOT/tests/hooks/test_handoff.py" -v; then
+  printf '[PASS] handoff headings and 28 synthetic evidence cases\n'
+  pass=$((pass + 1))
+else
+  printf '[FAIL] handoff regression tests\n'
+  fail=$((fail + 1))
+fi
+
 # ---- check-fix-loop.sh ----
 note "check-fix-loop.sh"
 

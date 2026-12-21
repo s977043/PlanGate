@@ -1,12 +1,12 @@
 # PlanGate Documentation
 
-PlanGate は、AI コーディングエージェントをプロダクト開発に安全に組み込むためのゲート型ワークフローハーネスである。
+**AI駆動開発の品質を、計画からつくる。**
 
-AI がいきなりコードを書くのではなく、まず PBI を読み、計画、TODO、受入条件を作り、人間が承認してから実装へ進む。
+PlanGate は、担当者と AI が実装前に「何を変えるか」「何を変えないか」「どう確かめるか」を決め、実装後にその条件を満たしたかを検証するための OSS です。計画や進捗、判断の根拠をファイルに残すので、作業を中断しても Claude Code と Codex の間で引き継げます。
 
-```text
-No approved plan, no code.
-```
+承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。Marketplace 版には承認を強制する Hook は同梱されません。
+
+[導入済みの方は最初の計画を作る](./guides/first-plan.md)
 
 ## はじめに読むもの
 
@@ -22,6 +22,8 @@ No approved plan, no code.
 | [Demo Script](./guides/product-demo-script.md) | 5分 / 15分のデモ手順 |
 | [Value Proposition Canvas](./explanation/product/value-proposition-canvas.md) | Customer Jobs / Pains / Gains の整理 |
 | [高品質な実行計画ができるまで](./explanation/product/plan-creation-process.md) | PBI INPUT から C-3 承認まで、計画を生むプロセスの解説 |
+| [アーキテクチャ解説](./explanation/product/architecture.md) | 統制層・実行層・計画・検証・ai-loop を図解で理解する |
+| [日本語リファレンス](./reference/architecture-reference.md) | Gate・Workflow・CLI・配布定義の索引 |
 | [Documentation Management](./guides/governance/documentation-management.md) | River-Reviewerを参考にしたドキュメント管理方針 |
 
 ## ドキュメント配置方針

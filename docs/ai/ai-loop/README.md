@@ -14,6 +14,9 @@
 >
 > **Distribution boundary**: `docs/ai/ai-loop-v2/**` は upstream repository の設計正本であり、installed plugin へはまだ同梱しない。plugin 利用者は、この V1 reference から V2 の挙動・契約・利用可能性を推測しない。V2 の plugin 配布・同期契約は後続 Phase で別途定義する。
 >
+> [ai-loop v2 の試用手順と手動適用テンプレート](https://github.com/s977043/PlanGate/blob/main/docs/ai/ai-loop-v2/preview-try.md)（上流の非正式 preview。実行は fixture 専用で、Plugin には未同梱）。
+>
+> Run-001 の HUMAN_ESCALATED に対する人間判断 (a) を受けて新設。
 > 本ファイルは薄い入口であり、資産の再列挙・taxonomy 表の複製は行わない。
 
 ## living な文書地図はどこにあるか

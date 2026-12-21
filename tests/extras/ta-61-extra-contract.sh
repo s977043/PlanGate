@@ -435,14 +435,14 @@ _w_contam_args() {
   done
 }
 _w_rc=0
-PG_EXTRA_CONTRACT_PROBE='' PG_EXTRA_CONTRACT_TARGET='' _w_to sh "$_w_f" </dev/null >"$_w_res/out1" 2>&1 || _w_rc=$?
+PG_EXTRAS_INCLUDE= PG_EXTRAS_EXCLUDE= PG_EXTRA_CONTRACT_PROBE='' PG_EXTRA_CONTRACT_TARGET='' _w_to sh "$_w_f" </dev/null >"$_w_res/out1" 2>&1 || _w_rc=$?
 case "$_w_rc" in
   124|142) _w_contention >"$_w_res/cont1" ;;
 esac
 printf '%s\n' "$_w_rc" >"$_w_res/rc1"
 [ "$_w_rc" = "0" ] || exit 0
 _w_rc=0
-_w_to env $(_w_contam_args "$4") PG_EXTRA_CONTRACT_PROBE=force-fail PG_EXTRA_CONTRACT_TARGET="$_w_id" sh "$_w_f" </dev/null >"$_w_res/out2" 2>&1 || _w_rc=$?
+_w_to env $(_w_contam_args "$4") PG_EXTRAS_INCLUDE= PG_EXTRAS_EXCLUDE= PG_EXTRA_CONTRACT_PROBE=force-fail PG_EXTRA_CONTRACT_TARGET="$_w_id" sh "$_w_f" </dev/null >"$_w_res/out2" 2>&1 || _w_rc=$?
 case "$_w_rc" in
   124|142) _w_contention >"$_w_res/cont2" ;;
 esac
@@ -1211,7 +1211,7 @@ if [ "$_T61_NO_RECURSE" = "1" ] || [ "${PG_T61_SKIP_SUITE:-0}" = "1" ]; then
 elif pg_extra_contract_is_standalone; then
   _T61_LAST=$(cd "$_T61_DIR" && ls $_T61_GLOB | tail -1)
   _t61_rc=0
-  _t61_out=$(PG_T61_NO_RECURSE=1 sh "$_T61_RUNNER" </dev/null 2>&1) || _t61_rc=$?
+  _t61_out=$(PG_EXTRAS_INCLUDE= PG_EXTRAS_EXCLUDE= PG_T61_NO_RECURSE=1 sh "$_T61_RUNNER" </dev/null 2>&1) || _t61_rc=$?
   # 到達判定は runner が全 extras に出す完了マーカーで行う。各ファイルが自前で
   # 出す "=== TA-NN" 見出しは規約ではなく、ta-86 以降は出さない（#1423）。
   if [ "$_t61_rc" = "0" ] && printf '%s\n' "$_t61_out" | grep -Eq 'Results: [0-9]+ passed, 0 failed' && printf '%s\n' "$_t61_out" | grep -Fq "[extras] <<< $_T61_LAST done in"; then
@@ -1221,7 +1221,7 @@ elif pg_extra_contract_is_standalone; then
   fi
   # TC-15 (runner): contaminated env incl. probe vars must not affect the harness
   _t61_rc=0
-  _t61_out=$(env $(_t61_contam_args) PG_EXTRA_CONTRACT_PROBE=force-fail PG_EXTRA_CONTRACT_TARGET=ta-26-plugin-sync PG_T61_NO_RECURSE=1 sh "$_T61_RUNNER" </dev/null 2>&1) || _t61_rc=$?
+  _t61_out=$(env $(_t61_contam_args) PG_EXTRA_CONTRACT_PROBE=force-fail PG_EXTRA_CONTRACT_TARGET=ta-26-plugin-sync PG_EXTRAS_INCLUDE= PG_EXTRAS_EXCLUDE= PG_T61_NO_RECURSE=1 sh "$_T61_RUNNER" </dev/null 2>&1) || _t61_rc=$?
   if [ "$_t61_rc" = "0" ] && printf '%s\n' "$_t61_out" | grep -Eq 'Results: [0-9]+ passed, 0 failed'; then
     t61_pass "TC-15: contaminated-env harness run (guarded envs + probe vars) matches clean baseline"
   else
