@@ -1,0 +1,38 @@
+# S-4b positive control / HEAD=b9ffcbf5e26d821b0b72441ad83023050ca4cc02 / 2026-12-18 07:23
+## TC-18 (a) normal
+rc=1
+TA-125: ho-paths.md / EH-3 parity (#1722)
+  [PASS] TC-01: AC-4 parity test ran once, not skipped, passed
+Results: 14 passed, 1 failed
+## TC-18 (b) EH-3 source absent -> AC-4 skips
+rc=1
+TA-125: ho-paths.md / EH-3 parity (#1722)
+  [FAIL] TC-01: AC-4 parity test did not pass as a single non-skipped run (rc=1)
+    T125_RESULT run=1 skipped=1 ok=True
+Results: 13 passed, 2 failed
+## TC-18 (c) EH-3 gains an unmapped pattern
+rc=1
+TA-125: ho-paths.md / EH-3 parity (#1722)
+  [FAIL] TC-01: AC-4 parity test did not pass as a single non-skipped run (rc=1)
+    T125_RESULT run=1 skipped=0 ok=False
+Results: 13 passed, 2 failed
+## TC-18 (d) wrong test name -> 0 tests
+rc=1
+TA-125: ho-paths.md / EH-3 parity (#1722)
+  [FAIL] TC-01: AC-4 parity test did not pass as a single non-skipped run (rc=1)
+    T125_RESULT run=1 skipped=0 ok=False
+Results: 13 passed, 2 failed
+## TC-18 (e) runner launched from a cwd outside the checkout
+rc=1
+TA-125: ho-paths.md / EH-3 parity (#1722)
+  [PASS] TC-01: AC-4 parity test ran once, not skipped, passed
+Results: 14 passed, 1 failed
+## TC-19 bundled table removed -> ta-30 TC-08 fail-closed
+rc=1
+  [FAIL] TC-08 展開先 arbiter テスト FAIL または解決元が展開先でない (rc=1 src=none)
+Results: 23 passed, 2 failed
+
+# 注: 全ケース共通の 1 FAIL は core の「exec: c3-prime recovery contract failed」。sandbox が
+# git archive の展開（.git なし）であることによる環境差で、control (a)(e) でも同数。判定は各 TC の
+# ta-125 / TC-08 の行で行う: (a)(e) PASS、(b) skip=1、(c) ok=False、(d) 誤名ロードで ok=False、
+# TC-19 src=none で FAIL — いずれも期待どおり。

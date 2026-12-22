@@ -128,11 +128,28 @@ if [ -n "$_t30_tmp" ] && [ -d "$_t30_tmp" ]; then
     t30_fail "TC-07 bundled resources 欠落 (references=$_t30_refs scripts=$_t30_scr)"
   fi
 
-  # TC-08: 展開先で arbiter テストが自立 PASS（bundled 配置の ho-paths 解決）
-  if python3 "$_t30_tmp/ai-loop-cycle/scripts/test_arbiter.py" >/dev/null 2>&1; then
-    t30_pass "TC-08 展開先 arbiter テスト自立 PASS"
+  # TC-08: 展開先で arbiter テストが自立 PASS（bundled 配置の ho-paths 解決）。
+  #   上流の docs/ai/ai-loop/ho-paths.md を拾わないよう、表の無い一時 cwd から
+  #   サブシェルで実行し、CLI が報告する ho_paths_source が展開先の
+  #   references/ho-paths.md（実体も展開ツリー内）であることを照合する（#1722）
+  _t30_cwd=$(mktemp -d 2>/dev/null || printf '')
+  _t30_ac="$_t30_tmp/ai-loop-cycle"
+  _t30_tc08_rc=0
+  _t30_src=""
+  if [ -n "$_t30_cwd" ]; then
+    (cd "$_t30_cwd" && python3 "$_t30_ac/scripts/test_arbiter.py") >/dev/null 2>&1 || _t30_tc08_rc=$?
+    _t30_src=$(cd "$_t30_cwd" && printf '%s' '{"changed_files":["docs/x.md"],"allowed_paths":["docs/**"],"lite":{"size_ok":true,"no_new_design":true,"follows_pattern":true,"reversible":true},"class":"no-merge","verdicts":{"model_a":"approve","model_b":"approve","reject_category":null,"model_c":null,"model_d":null},"target_sha":"abc1234","gates":{"c1":"PASS","breakdown":"pass"}}' \
+      | python3 "$_t30_ac/scripts/arbiter.py" 2>/dev/null \
+      | python3 -c 'import json,os,sys; s=json.load(sys.stdin).get("ho_paths_source"); print(os.path.realpath(s) if s else "")' 2>/dev/null) || _t30_src=""
+    rm -rf "$_t30_cwd"
+  fi
+  _t30_want=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$_t30_ac/references/ho-paths.md" 2>/dev/null || printf '')
+  _t30_tree=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$_t30_tmp" 2>/dev/null || printf '')
+  if [ "$_t30_tc08_rc" -eq 0 ] && [ -n "$_t30_src" ] && [ "$_t30_src" = "$_t30_want" ] \
+    && [ ! -L "$_t30_ac/references/ho-paths.md" ] && case "$_t30_src" in "$_t30_tree"/*) true ;; *) false ;; esac; then
+    t30_pass "TC-08 展開先 arbiter テスト自立 PASS（ho_paths_source=展開先 references/ho-paths.md）"
   else
-    t30_fail "TC-08 展開先 arbiter テスト FAIL"
+    t30_fail "TC-08 展開先 arbiter テスト FAIL または解決元が展開先でない (rc=$_t30_tc08_rc src=${_t30_src:-none})"
   fi
 
   # TC-09: 2 回目実行は全 skip（bundled 込み up-to-date 判定）
