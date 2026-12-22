@@ -39,11 +39,12 @@ def fixture():
     allowed = ["allowed", "updated"]
     specs = [spec("user@1", "user", denied, [1, 2]),
              spec("admin@1", "admin", allowed, [2]),
-             spec("user@2", "user", denied, [3], "user@1")]
+             spec("user@2", "user", allowed, [3], "user@1"),
+             spec("user@3", "user", denied, [4], "user@2")]
     cases = []
     for n in range(1, 11):
         head = f"{n:040x}"
-        active = ["user@2"] if n in (6, 10) else ["user@1"]
+        active = [{6: "user@2", 10: "user@3"}.get(n, "user@1")]
         if n == 9:
             active.append("admin@1")
         tests = []
