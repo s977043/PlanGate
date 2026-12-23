@@ -1,8 +1,25 @@
 # TASK-1392 Status
 
+## 2026-12-23 JST 改訂（独立レビューの反映）
+
+plan 一式だけを変更した。Human C-3 は未発行で、実装・main の取り込みは未実施。以下の過去記録に優先する。
+
+- plan.md の SHA-256: `9cc5d366906dc652e25c626fe8eb520d662654ef9b785038ccee2f406e07a1bb`（この改訂のコミット時点）。以前のハッシュ（`72500c18…`、`d635144b…`）は使わない
+- Human 決定（2026-12-22）: 案 A。1 Run の要素数に上限（`MAX_SNAPSHOT_NODES`、暫定 65,536）を加える。200 ms と 8 MiB は変えない。#1391 の追加の契約変更（案 B）はしない
+- 反映: R-162〜R-174（`review-external.md` "Independent review before C-3"）。両レーンの指摘で不採用はなし。根拠の要約は `evidence/node-bound/summary.md`（ローカル計測）
+- 前の CI: run 48598825956（head `4350e420`）の job「plangate CLI tests (main)」は failure（2026-12-10T16:55:36Z〜17:02:29Z、6 分 53 秒）、「plangate CLI tests (ta-61)」は success。この改訂の CI は未確認
+
+Human の確認が要る点:
+
+- **R-165**: 暫定 65,536 は、CI で同時 load が 200 ms を超える見込みが高い（換算 208〜241 ms、混雑したローカル計測）。未達なら plan どおり Human に戻す
+- **R-164**: inputs 256 件の Decision が続く Run は、最大 199 周（約 400 events）で止まる。値は広げていない
+- **R-174**: ST-32b の計測表が CI ジョブの 10 分制限に収まらない可能性がある。制限の変更は HO パス（workflow）なので Human が行う
+
+次: この改訂の独立再レビュー（新しい失敗クラスが 3 件あり未収束）→ 新しいハッシュで Human C-3。
+
 ## 2026-12-19 JST 再承認候補
 
-Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。以下の過去記録に優先する。計画のみを変更し main の取り込み・実装は未実施。
+Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。2026-12-23 の節を除き、以下の過去記録に優先する。計画のみを変更し main の取り込み・実装は未実施。
 
 - #1735 は main `e987fec8` に反映済み。#1672 の実装基準は `4350e420`。差分の重複は run_event.py。隔離コピーの100件成功は TA-122 の性能合格を示さない。
 - [旧 head の CI](https://github.com/s977043/PlanGate/actions/runs/48598825956/job/149338955626) は 8,309,226 bytes で commit 296 ms・同時 load 379 ms、基準は各 p95 200 ms。ST-32b は統合後に測る。
@@ -31,6 +48,7 @@ Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。以下の過�
 | 2026-12-09 04:08 | BLOCKED | Q-3 を (c) Replan に再決定。原因を計測し `replan-proposal.md` を作成（推奨 B: compaction / checkpoint）。`blocker`: ST-32 が逐次実行でも閾値超過 / `owner`: human（C-3 再承認）/ `unblock_condition`: Replan 後の C-3 APPROVED |
 | 2026-12-10 11:28 | plan | Replan 案 B を Human が選択（2026-12-09、下記「Human 決定」）。試作で実測 → plan 反映 → C-2 → 簡易 C-1 へ |
 | 2026-12-11 01:54 | C-3 待ち | Replan B の C-2 R5（新クラス 1、レーン判定が割れ安全側で新扱い）→ 是正 → R6（両レーン新クラス 0）で収束。是正漏れ R-154〜R-161 を反映。簡易 C-1 は **PASS with WARN**。Human による `approvals/c3.json` の発行待ち（plan.md sha256 `d635144b…`）。exec は #1391 増分 API が main に入るまで BLOCKED のまま |
+| 2026-12-23 23:15 | plan | C-3 前の独立レビュー（2026-12-22、High 3 件）と Human 決定（案 A）を反映（R-162〜R-174）。簡易 C-1 は **PASS with WARN**。独立再レビュー待ち |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 

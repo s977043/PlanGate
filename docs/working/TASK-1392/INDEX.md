@@ -1,6 +1,6 @@
 # TASK-1392 INDEX
 
-> 最終更新: 2026-12-19
+> 最終更新: 2026-12-23
 > 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」に従い、
 > plan 完了時に生成し、**以降はフェーズ遷移のたびに更新する**
 > （C-3 承認 / plan 確定反映・再編集 / exec 完了 / V-1 判定確定 / WF-05 発行 / BLOCKED 化・解除）。
@@ -13,7 +13,9 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 C-3 待ち
 
-> **2026-12-19 JST 現在**: #1735 は main e987fec8 に反映済み。Q-2(b) は #1395 の別 PR。更新版 plan.md の SHA-256 に対する Human C-3 再承認待ち。旧ハッシュは無効。以下の日付付き記録は履歴。
+> **2026-12-23 JST 現在**: C-3 前の独立レビュー（High 3 件）を受け、Human が案 A（要素数の上限）を選択。R-162〜R-174 を plan 一式に反映した。新しい失敗クラスが 3 件あり未収束なので、**独立再レビューの後**に新しい plan.md の SHA-256（`status.md`）で Human C-3 を依頼する。C-3・実装は未承認。Human の確認事項は R-164 と R-165。
+
+> **2026-12-19 JST 時点**: #1735 は main e987fec8 に反映済み。Q-2(b) は #1395 の別 PR。更新版 plan.md の SHA-256 に対する Human C-3 再承認待ち。旧ハッシュは無効。以下の日付付き記録は履歴。
 
 > **2026-12-11 追記**: Replan B（Human 決定 2026-12-09）を plan / todo / test-cases に反映し、C-2 を R1〜R6（R-109〜R-161）実施。R6 で両レーンとも新クラス 0 となり収束（`review-external.md` "Convergence (Replan B)"）。簡易 C-1 は **PASS with WARN**（`review-self.md`）。次: Human が現行 plan.md（sha256 `d635144b…`）で `approvals/c3.json` を発行。exec は承認後も #1391 増分 API が main に入るまで進めない。詳細は `status.md`
 
@@ -56,7 +58,9 @@ C-3 待ち
 
 ## 次のアクション
 
-更新版 plan.md のハッシュで Human C-3 を確認し、todo.md の Preflight を実施する。実装前に main と承認対象の差分を再確認する。
+1. R-162〜R-174 の改訂を独立に再レビューする
+2. Human が R-164（256 inputs の Decision が多い Run は約 199 周で止まる）と R-165（暫定 65,536 は CI で未達の見込み）を確認し、新しいハッシュで C-3 を判断する
+3. 承認後に todo.md の Preflight を実施する。実装前に main と承認対象の差分を再確認する
 
 ### 過去の判断（現行の着手許可には使わない）
 
@@ -74,9 +78,10 @@ C-3 待ち
 | pbi-input.md | plan, review | 要件・責務境界（R-017 の改訂注記あり） |
 | plan.md | exec, review | 実行計画（改訂版の Human C-3 待ち） |
 | todo.md | exec | タスク一覧・進捗（Preflight に #1391 consumable の条件） |
-| test-cases.md | exec, review | テストケース定義（ST-01〜ST-46。取り下げた ST は冒頭の注記を参照） |
+| test-cases.md | exec, review | テストケース定義（ST-01〜ST-58 と ST-32b の計測表。取り下げた ST は冒頭の注記を参照） |
 | review-self.md | C-3, review | C-1 結果（最新の節が有効） |
-| review-external.md | C-3, review | R-001〜R-108、Human 決定、残存脅威モデル（追記専用） |
+| review-external.md | C-3, review | R-001〜R-174、Human 決定、残存脅威モデル（追記専用） |
+| evidence/node-bound/summary.md | C-3, review | 要素数の上限の計算と、R-162〜R-174 のローカル計測の要約 |
 | current-state.md | status, 復旧 | 現在状態スナップショット |
 | decision-log.jsonl | 監査, 振返り | 判断履歴（append-only） |
 

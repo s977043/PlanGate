@@ -681,3 +681,37 @@ Residual threat model (Replan B, in addition to the plan's Trust limit and earli
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-154〜R-161 | reflected | (Replan B C-2 R6 commit) | converged: no new class |
+
+## Independent review before C-3 (2026-12-22 / reviewed head `eef7ea78` merged with main `93bfe2cf`)
+
+Two lanes, without seeing each other's results. Design: High 2 / Medium 2 / Low 1 (D-1〜D-5). Adversarial: High 3 / Medium 1 / Low 3 (H-1〜H-3, M-1, L-1〜L-3). The Human chose option A for D-1 / H-1 on 2026-12-22 and approved the plan revision and the push; C-3 and implementation are not approved. Items marked "revision" were found while reflecting the findings (2026-12-23). Every row was checked against the code or by a local run before it was reflected; figures: `evidence/node-bound/summary.md` (local, not CI).
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-162 | D-1, H-1 | High | time follows the number of JSON values, not only bytes; accepted histories with many values miss 200 ms, and ST-32b names no history shape | reviewers' measurement, re-run by the organizer; CPU time re-measured per shape | adopted (Human: option A): `MAX_SNAPSHOT_NODES`, provisional 65,536; 200 ms and 8 MiB unchanged → plan "Node bound", ST-32b matrix, ST-56〜56e |
+| R-163 | revision | High | a node reserve taken from the PF-5 maximum Decision (306 nodes) is too small: #1391 accepts a terminal Decision of 5,349 nodes within 27,042 bytes (many short fingerprints), which would then fail at the bound | computed with the #1391 validator | adopted: `TERMINAL_RESERVE_NODES = 5,376` → plan "Node bound", ST-56b |
+| R-164 | revision | Medium | the bound newly stops valid histories: Decisions with 256 `inputs` stop after 199 rounds, or at event 620 when inputs grow from the start | computed | value not widened; **reported to the Human** → plan "What fits", #1395 handoff |
+| R-165 | revision | High | a history can fill nodes and bytes together; with this and three node-only shapes the converted estimate for concurrent load is 208〜241 ms, so the provisional value is likely to miss on CI | CPU time, busy local machine | adopted: shape added to ST-32b; a miss returns to the Human → plan "Node bound", ST-32b matrix |
+| R-166 | D-2, H-2 | High | `NaN` / `Infinity` / integer keys in `evidence_delta` commit and the next load is `SnapshotInvalid`; the Run becomes unreadable | reproduced (3 cases) | adopted: round-trip check on create, commit and conflict → plan "Write-then-read check", framing bullet, ST-54 / 54a / 54b / 54d |
+| R-167 | revision | Medium | set, mixed keys and lone surrogates leave `commit` as raw `TypeError` / `UnicodeEncodeError` | reproduced | adopted: JSON value check before #1391 → same section, ST-54c |
+| R-168 | H-3 | High | with no lock file, the loser of two concurrent calls gets `RuntimeUnwritable` (stop) instead of `RunAlreadyExists` | reproduced on macOS: 180 and 81 of 200; 0 with the lock file present. Linux not measured | adopted: bounded retry on `ENOENT` after the root check → plan "Locking", ST-55 / 55a |
+| R-169 | D-3, L-2 | Medium | a shared lock hardly helps two threads (GIL); more than two readers are not covered | confirmed: two threads 89 → 73 ms, two processes 129 → 68 ms (minimum) | adopted: candidate qualified; guarantee stated as two readers → plan "Size and cost bound" |
+| R-170 | D-4 | Medium | reverting the whole PR after merge fails the #1391 history check | confirmed with `check_version` on main | adopted: revert the store only; #1391 goes forward to /3, keeping every vector → plan rollback bullet, ST-53f |
+| R-171 | M-1 | Medium | passing the envelope count as `verified_prefix` can pass the tests | confirmed: same Snapshot for 2,046 and 68 | adopted: spy with a mutation control → plan Preflight dependency bullet, ST-58 |
+| R-172 | D-5, L (stale text) | Low | commit step 7, the #1391 dependency notes and the reserve formula describe an older state | checked against main and `run_store.py` | adopted: wording only → plan commit step 7, retry, reserve, Decision and re-binding dependencies |
+| R-173 | L-1 | Low | no nesting limit: commit accepts 492 levels, and a caller 20 frames deeper cannot load the result | reproduced (Python 3.14) | adopted: `MAX_EVENT_DEPTH = 32`; at that nesting load works from 918 frames deeper → plan "Nesting limit", ST-57 |
+| R-174 | L-3 | Low | p95 of 20 samples does not show a single outlier | arithmetic (19th of 20) | adopted: at least 40 samples, all durations and the maximum recorded; the 10-minute CI job limit may not hold the matrix → ST-32b matrix |
+
+No finding of the two lanes was rejected. Not adopted: option B (dropping the prefix copy in #1391) and option C (guaranteeing only the lightest shape), by the Human decision.
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| cost-axis-not-bounded | 2,046 events holding 60,000 JSON values | pre-C-3 | R-162 / R-165 | R1〜R6 measured one shape (one long string per event), where bytes and time move together |
+| written-but-unreadable | commit `evidence_delta: [NaN]`, then load | pre-C-3 | R-166 / R-167 | R1〜R6 took "the writer produces canonical bytes" as given and attacked the reader |
+| first-use-race | two processes create with no lock file | pre-C-3 | R-168 | earlier rounds and tests ran with the lock file present or in one process |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-162〜R-174 | reflected | (pre-C-3 revision commit, 2026-12-23) | 3 new classes, so **not converged**; an independent re-review of this revision is needed before C-3 |

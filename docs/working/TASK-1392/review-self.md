@@ -302,3 +302,22 @@ Verdict: **PASS with WARN** — ready for Human C-3 re-approval (c3.json issuanc
 | open items | WARN — performance unproven until ST-32b on the CI runner with final shape checks (R-149); exec blocked until the #1391 incremental API (incl. `VALIDATOR_REF` grammar and golden vectors) is on main (request posted by a Human); plan_hash changed, so `approvals/c3.json` must be issued by a Human |
 
 Verdict: **PASS with WARN** — ready for Human C-3 (c3.json issuance; plan.md sha256 `d635144b91d94298fca7ddfbafa0f7d1185f18592382021d936fdfaaabfaeaa6` at this commit).
+
+## C-1 simple re-run after the pre-C-3 review revision (2026-12-23)
+
+| item | result |
+|---|---|
+| option A reflected (Human decision 2026-12-22); 200 ms, 8 MiB and Q-2(b) unchanged; no further #1391 contract change | PASS |
+| R-162〜R-174 each have a row, evidence and a place in the plan or the test cases; R and ST references resolve, no duplicate ST row, code fences and table columns consistent (script check) | PASS |
+| reviewer-only claims (rollback, event count, stale text, nesting, shared lock) checked against the code or by a run before reflection | PASS |
+| largest Decision and 2,046-event light histories fit the node bound (computed) | PASS (306 and at most 55,243 of 60,160) |
+| every new rule has a test: ST-53f, ST-54〜54d, ST-55 / 55a, ST-56〜56e, ST-57, ST-58 | PASS |
+| rollback stated for each new implementation item in todo | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): p95 ≤ 200 ms per shape and path; a miss returns to the Human | PASS |
+| valid histories excluded by the bound | WARN — 256-input Decisions stop after 199 rounds (R-164); Human to confirm |
+| provisional node bound | WARN — likely to miss 200 ms for concurrent load on CI (R-165); unproven until ST-32b |
+| CI job time for the ST-32b matrix | WARN — may exceed the 10-minute limit (R-174) |
+| convergence | WARN — 3 new failure classes; independent re-review needed before C-3 |
+| not measured | WARN — the lock creation race on Linux (R-168); CI of this revision |
+
+Verdict: **PASS with WARN** — not yet ready for Human C-3; the independent re-review comes first (plan.md sha256 `9cc5d366906dc652e25c626fe8eb520d662654ef9b785038ccee2f406e07a1bb`).
