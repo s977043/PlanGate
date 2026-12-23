@@ -9,7 +9,7 @@ ai-loop（V1）で、必須手順の飛ばし・根拠の無い申告・maker �
 
 ## 現在のフェーズ
 
-exec（PR-1。C-3 は 2026-12-24 に APPROVED、`approvals/c3.json` の `plan_hash` は `plan.md` と一致）
+PR 作成済（PR-1。C-3 は 2026-12-24 に APPROVED、`approvals/c3.json` の `plan_hash` は `plan.md` と一致）
 
 > C-1 総合判定: WARN（`review-self.md` の判定語をそのまま転記）
 
