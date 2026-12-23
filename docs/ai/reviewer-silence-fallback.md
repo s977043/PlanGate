@@ -4,7 +4,7 @@
 > **効力**: 一部（本書の手順は有効。§5 の既存正本〔review-principles / gate-checks〕への反映と `min_reviewers` の schema 追加は未適用）
 > **対象読者**: 両方
 > **要約**: PR 上のレビュアー（bot 等）が沈黙したら代替レビューを実施して証跡を残す。どの系統もレビューしていない PR を、AI は C-4 へ渡さない。C-2 / V-3 の外部 AI レビューが実行できなかったときの判定は [`external-reviewer-interface.md`](./external-reviewer-interface.md) §10（WARN で条件付き進行可）で、本書とは適用場面が違う（§1-bis）。
-
+>
 > Issue [#685](https://github.com/s977043/plangate/issues/685)。
 > notionnext-blog の直近マージ済み PR 20 件監査で、外部 bot レビュアー
 > （gemini-code-assist）の daily quota 切れにより 6 本（30%）が実質

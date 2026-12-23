@@ -34,7 +34,7 @@ breaking は major のみ・移行ガイド必須 / Beta=breaking を CHANGELOG
 > **plugin だけでは hook による強制は効かない**。承認ゲートを機械的に止める層（EH-* hook・`bin/plangate`）は
 > 上流リポジトリを clone し、settings を適用した環境でのみ動く（[`hook-enforcement.md`](./hook-enforcement.md) /
 > [`settings-wiring-contract.md`](./settings-wiring-contract.md)）。
-
+>
 > Beta コンポーネントの非互換変更は **CHANGELOG に影響度タグ必須**
 > （[versioning-stability-policy.md](./versioning-stability-policy.md) §4）。
 > Plugin 全体が Stable に昇格した時点で本表は §3.1 厳格適用へ移行し
@@ -139,7 +139,7 @@ rm -rf .plangate-plugin \
 
 ### 3.1 優先順位
 
-```
+```text
 消費側 .claude/<kind>/<name>   >   .plangate-plugin/<kind>/<name>（plugin 同梱）
 ```
 

@@ -4,7 +4,7 @@
 > **効力**: あり（分類と回復方針の規範。機械的な強制はない）
 > **対象読者**: 両方
 > **要約**: ツール失敗を category に分け、category ごとの回復方針（retry / 文脈補完 / 停止 / backlog 還流）を固定する。承認トークン（c3.json）が無いときも AI は生成せず、Human に発行を依頼して停止する。
-
+>
 > PlanGate runtime / tool 実行におけるツール失敗の **分類・severity・回復
 > ポリシー・計測** の正本。Model Profile v2 の `retry_strategy` と Metrics v1
 > の `tool_error` event に接続する。

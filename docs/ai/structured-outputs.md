@@ -28,6 +28,7 @@ PlanGate の **機械判定向け成果物** を、自然文プロンプト（�
 | **handoff summary** | WF-05 完了時の引き継ぎ要約 | [`handoff-summary.schema.json`](../../schemas/handoff-summary.schema.json) |
 
 **4 新規 schema（合計）**:
+
 - `review-result.schema.json` — C-1 / C-2 / V-1 / V-3 共通基底（phase で識別）
 - `acceptance-result.schema.json` — V-1 専用、test-cases 突合
 - `mode-classification.schema.json` — mode 判定 + 根拠

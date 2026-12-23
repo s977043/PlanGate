@@ -20,6 +20,7 @@
 
 判定: `gate_id` が付与され、status（§3）に正規化できる event を Gate event と
 みなす。**status 入力が schema 上 optional な Gate event の扱い（V-3 MJ-1）**:
+
 - `external_review_completed`: `verdict` があれば §3 で正規化。無ければ
   `conditional`（レビュー実施済だが判定未確定）として扱い signal を落とさない。
 - `fix_loop_incremented`: status を持たない進行 signal。`fix_loop_count` を

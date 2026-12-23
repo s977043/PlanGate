@@ -20,7 +20,7 @@
 > fail-closed 化）。`settings-wiring-contract.md` 旧記載の「EH-10」は上記予約
 > （#760 / #762）と衝突していたため、TASK-1023 G-6（Human 裁定 2026-08-10）で
 > 衝突しない最小の空き番号 **EH-13** へ改番した。
-
+>
 > **実装と物理配線の区別**: 「スクリプト実装 + 単体テスト済み」と
 > 「発火経路（settings.json / CI / bin/plangate）への物理配線済み」は別物である。
 > hook ごとの配線状態は下表と §0.1 の表を正本とし、件数は表から読む（本書に件数を書かない）。
@@ -55,7 +55,7 @@
 > | | EHS-3 | `bin/plangate verify` —V-1 FAIL 時に fix-loop increment + `validation_bias=strict` で上限超過 block（TASK-0146 増分2） |
 > | | EHS-2 | `bin/plangate handoff --verify` —handoff.md 6 要素不足を `validation_bias=strict` で block（TASK-0146 増分3） |
 > | ⏳ doctor 可視化のみ | EH-7 | `bin/plangate doctor` CLI Hook Wiring セクション + 手動推奨（#500 後続） |
-
+>
 > 関連: [`responsibility-boundary.md`](./responsibility-boundary.md) / [`tool-policy.md`](./tool-policy.md) / [`model-profiles.md`](./model-profiles.md)
 > 実装: [`scripts/hooks/check-plan-exists.sh`](../../scripts/hooks/check-plan-exists.sh) / [`check-c3-approval.sh`](../../scripts/hooks/check-c3-approval.sh) / [`check-plan-hash.sh`](../../scripts/hooks/check-plan-hash.sh) / [`check-test-cases.sh`](../../scripts/hooks/check-test-cases.sh) / [`check-verification-evidence.sh`](../../scripts/hooks/check-verification-evidence.sh) / [`check-forbidden-files.sh`](../../scripts/hooks/check-forbidden-files.sh) / [`check-merge-approvals.sh`](../../scripts/hooks/check-merge-approvals.sh) / [`check-v3-review.sh`](../../scripts/hooks/check-v3-review.sh) / [`check-handoff-elements.sh`](../../scripts/hooks/check-handoff-elements.sh) / [`check-fix-loop.sh`](../../scripts/hooks/check-fix-loop.sh)
 > 設定例: [`.claude/settings.example.json`](../../.claude/settings.example.json) / 単体テスト: [`tests/hooks/run-tests.sh`](../../tests/hooks/run-tests.sh)
@@ -253,6 +253,7 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
 ### EH-3: plan_hash 改竄検知
 
 - **トリガー**: `approvals/c3.json` 発行後、`plan.md` が変更されたが `c3.json` の `plan_hash` が更新されていない
+
 > **#282 / TASK-0105 ハードニング**: c3.json の plan_hash 抽出を寛容
 > `sed` から **strict JSON 解析**（`scripts/plan_hash_util.recorded_plan_hash`
 > と意味一致）へ変更。不正 JSON / 非 object / prefix 不一致の c3.json は
@@ -407,11 +408,11 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
 > c3.json が exec する checkout にあることが前提。task レーンは c3.json が無いと STRICT でも
 > plan.md 編集を通す。bin/plangate 側の legacy c3.json の fail-open は #1646。
 > 回帰網: `tests/extras/ta-119-eh3-plan-create.sh`。
-
+>
 > EH-3 の HO block は**多層防御の 1 層**にすぎない。承認境界の最終的な保証主体は
 > **C-4 Human レビュー**と **GitHub branch protection** であり、本 hook の block を
 > 単独の保証と見なさないこと。
-
+>
 > **`PLANGATE_HOOK_TASK` 未設定セッションの正規経路（#1095）**
 >
 > EH-3 の no-task 経路は、コメント上「非 plan.md は SKIP」と読めるが、
@@ -517,7 +518,7 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
 - **検出対象**: `git reset --hard` / `git push --force|--force-with-lease|
   --force-if-includes|-f` / `git push <remote> +<refspec>`（先頭 `+` の強制更新）
 - **既知制約**: ユーザー定義 git alias は解決不能。`git -C <other-repo>` は
-  cwd の branch で判定する（安全側＝過剰 block に倒れる）。最初の `git ` 以降を
+  cwd の branch で判定する（安全側＝過剰 block に倒れる）。最初の `git`（直後の空白を含む）以降を
   一括で見るため `git status; echo "reset --hard"` のような文字列も
   **main 上でのみ**過剰 block しうる（安全側・EH-9 と同じ緩さ）。
   worktree を壊す `git checkout -f` / `git clean -fd` は本 hook の対象外
@@ -648,6 +649,7 @@ docs/working/TASK-XXXX/plan.md を作成してください。
 ```
 
 形式:
+
 - `[Hook EH-N]` プレフィックスで該当条件を識別
 - 1 行サマリ + 解消手順 1 行
 - 詳細は本ファイルへリンク

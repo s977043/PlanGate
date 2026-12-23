@@ -58,7 +58,7 @@ v7 opt-in は PBI 単位で段階的に可能。既存 `workflow-conductor` + `i
 
 ### パターン1: 標準PlanGateフロー（推奨）
 
-```
+```text
 1. Claude Code: /working-context TASK-XXXX（コンテキスト準備）
 2. Claude Code: /ai-dev-workflow TASK-XXXX brainstorm（要件整理）
 3. Claude Code: /ai-dev-workflow TASK-XXXX plan（計画生成+レビュー）
@@ -81,7 +81,7 @@ Codex の実行は正規入口 `scripts/codex-guarded.sh` を通す（pre-flight
 
 ### パターン2: 探索 → 実装
 
-```
+```text
 1. Claude Code: コードベース探索・影響範囲分析
 2. Claude Code: 変更方針のドラフト作成
 3. Codex CLI: ドラフトに基づく機械的変更の実行
@@ -92,7 +92,7 @@ plan 生成を省略できる ultra-light / light モードの小規模な変更
 
 ### パターン3: Codex 単独（小規模変更）
 
-```
+```text
 1. Codex CLI: 明確なタスクの単独実行
 ```
 

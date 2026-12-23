@@ -35,7 +35,7 @@ PlanGate — ゲート型AI駆動開発ワークフローのリポジトリ。
 
 ## B. ディレクトリ構造
 
-```
+```text
 /bin/plangate            - PlanGate CLI 実体（v8〜）
 /schemas                 - artifact 用 JSON Schema（plan / handoff / status / approval 等）
 /workflows               - モード別 YAML（ultra-light / light / standard / high-risk / critical）
@@ -130,7 +130,7 @@ PlanGate — ゲート型AI駆動開発ワークフローのリポジトリ。
 | `docs/ai/eval-comparison-template.md`                                                       | prompt × model profile × reasoning effort 比較表テンプレート                                                                                             |
 | **`docs/ai/responsibility-boundary.md`**                                                    | CLAUDE.md / Skill / Hook の責務境界（強制力の軸）                                                                                                        |
 | **`docs/ai/tool-policy.md`**                                                                | phase 別 allowed_tools 定義                                                                                                                              |
-| **`docs/ai/hook-enforcement.md`**                                                           | runtime 強制（EH-* / EHS-*）の正本。hook ごとの既定挙動（warn / block）は §0.2                                                                         |
+| **`docs/ai/hook-enforcement.md`**                                                           | runtime 強制（EH-\* / EHS-\*）の正本。hook ごとの既定挙動（warn / block）は §0.2                                                                         |
 | `schemas/model-profile.schema.json`                                                         | Model Profile JSON Schema                                                                                                                                |
 | `schemas/{review-result,acceptance-result,mode-classification,handoff-summary}.schema.json` | Structured Outputs schema × 4                                                                                                                            |
 

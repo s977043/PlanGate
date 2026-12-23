@@ -189,7 +189,6 @@ minor・additive）として行い、free-form 化はしない。
   eval comparison（`--harness-compare`・main 在席）で v1 baseline と
   対比可能（profile を harness_metadata に記録）。
 
-
 ## 9. critical mode 禁止の運用
 
 `gpt-5_mini` と `gpt_6_luna` は `disallowed_modes: [critical]` を持つ。これにより:

@@ -63,7 +63,6 @@ EH-12（`scripts/check-git-destructive.sh`、`Bash`）は `.claude/settings.exam
   AI は契約定義・検証・適用 script 提供まで。適用は人間。
 - 本契約の追加 hook は settings.example.json と整合させること。
 
-
 ## 責務分離（V-3 MJ-2/MJ-3 反映）
 
 | 層 | 検証対象 | 手段 | 役割 |
@@ -90,7 +89,6 @@ V-1/handoff 完了の DoD（`05_verify_and_handoff.md`
 2. **`doctor --check-settings`**: 構造検証で未適用箇所を決定論的に列挙。
 
 > ~~既知の限界（V2 候補）~~: ~~完全な PreToolUse-hook レベルの機械 block~~ — ~~**解消済 (PR #347)**。`.codex/hooks.json` + `.codex/hooks/eh-bridge.sh` で Codex CLI 側にも EH-1/2/3/6/9 が物理 PreToolUse block として配線済。~~ **❌ 未解消（#1078 実測 2026-08-13）**: `.codex/hooks.json` は parse 拒否され **Codex 側の hook 登録は 0 件**。EH-1/2/3/6/9 は Codex セッションで一度も発火していない。Claude Code 側は従来通り `.claude/settings.json` で配線。詳細は本ファイル後段の §Codex CLI parity 参照。
-
 
 ## Codex CLI parity (#336 / Gap 4) — ~~達成済~~ ~~部分達成（5 / 11 wiring）・強制力は未検証~~ **強制力 0 / 11（Codex 側 hook は 1 件も登録されていない）**
 
@@ -298,7 +296,7 @@ failed to parse hooks config <repo>/.codex/hooks.json: unknown field `$schema_no
 > 追跡は `status.md` の BLOCKED 項目。
 > 本節の実測根拠: `hooks-list-reverify.md`
 
-**判明事項** (2026-05-25 PR #347): OpenAI Codex CLI は `PreToolUse` / `PostToolUse` hook API を公式提供しており、Claude Code の hook 仕様と直接互換 (matcher / stdin JSON / exit 2 で deny / `hookSpecificOutput.permissionDecision`)。公式仕様: https://developers.openai.com/codex/hooks
+**判明事項** (2026-05-25 PR #347): OpenAI Codex CLI は `PreToolUse` / `PostToolUse` hook API を公式提供しており、Claude Code の hook 仕様と直接互換 (matcher / stdin JSON / exit 2 で deny / `hookSpecificOutput.permissionDecision`)。公式仕様: <https://developers.openai.com/codex/hooks>
 
 ### 三層の強制機構
 
@@ -521,6 +519,7 @@ PreToolUse hook ではなく **`bin/plangate` CLI サブコマンド経由**で�
 ### doctor 可視化
 
 `bin/plangate doctor` の `=== CLI Hook Wiring (EH-4/5/7) ===` セクションが:
+
 1. EH-4/5/7 スクリプトの存在・実行権限を PASS/WARN/FAIL で報告
 2. `bin/plangate verify` への配線状態（grep 確認）を PASS/WARN で報告
 

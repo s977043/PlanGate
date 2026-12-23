@@ -77,7 +77,7 @@ usage を表示。
 
 `maintenance.json` 存在時、EH-3 は以下の順序で判定:
 
-```
+```text
 (i)   target_file 正規化 (./ 除去・絶対パス → repo 相対)            [R-028]
 (ii)  Hardening Override 物理先頭判定 (HO パターン → block)         [R-003/R-015]
 (iii) maintenance ファイル base validation (TTL 内/approved_by 等)
