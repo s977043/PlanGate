@@ -76,7 +76,7 @@ Legacy ai-loop に許可する変更:
 | 許可カテゴリ | **security fix**。根拠の無い自己申告だけで人の確認を飛ばせる穴を塞ぐため。厳密に当たるのは arbiter の `declarations` で、手順と `pre_pr_check.py` は両解釈がある。本 §2 の既定は不許可側だが、`pre_pr_check.py` は Human が含めると個別に決定し（2026-12-22）、手順は例外と認める案を示した Plan 全体を Human が C-3 で承認した。承認は #1733 の範囲に限り、同種の変更の先例にしない |
 | 不許可カテゴリに当たらない理由 | 承認された Plan の解釈では、既存の必須手順の前倒し表示と確認、W チェックの委託条件の厳格化、および `AUTO_APPROVED` を減らす変更だけで、eligibility の拡張・新しい autonomy model・orchestration stage を足さない。`pre_pr_check.py` は V1 の既存手順の実施を確かめるだけで、V2 の verifier ではない |
 | V2 側で実装しない理由 | 実務で使われているのは配布中の V1 で、V2 は plugin に含まれない |
-| 承認         | Human C-3（2026-12-24、[`c3.json`](../../working/TASK-1733/approvals/c3.json)）。範囲は [`plan.md`](../../working/TASK-1733/plan.md)「Freeze 例外の申告」と Q-1、項目ごとの扱いは [`status.md`](../../working/TASK-1733/status.md)「C-3 Gate」 |
+| 承認         | Human C-3（2026-12-24、`docs/working/TASK-1733/approvals/c3.json`）。範囲は `docs/working/TASK-1733/plan.md`「Freeze 例外の申告」と Q-1、項目ごとの扱いは `docs/working/TASK-1733/status.md`「C-3 Gate」 |
 
 [`taxonomy.md`](./taxonomy.md) §7 の「C-3' arbiter の Legacy 実装は変更しない」は **V2 taxonomy を Legacy 実装へ逆輸入しない**（語彙・state 機械の書き換えをしない）という意味であり、本 §2 が定める freeze 例外（security fix 等）を禁じるものではない。2 つの記述はこの限定で読む。
 
