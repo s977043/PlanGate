@@ -1,0 +1,33 @@
+# TASK-1733 INDEX
+
+> 最終更新: 2026-12-24
+> 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」
+
+## チケット概要（1-2文）
+
+ai-loop（V1）で、必須手順の飛ばし・根拠の無い申告・maker の要約に頼った W チェックを減らす（#1733 の提案 A・B・C・E）。AI によるマージ（提案 D）は対象外。
+
+## 現在のフェーズ
+
+C-3 待ち
+
+> C-1 総合判定: WARN（`review-self.md` の判定語をそのまま転記）
+
+## 次のアクション
+
+Human が Q-1〜Q-3 を判断し、`bin/plangate approve TASK-1733` で承認 → exec（todo.md T-1 から）
+
+## ファイルマップ（読み込み優先度）
+
+| ファイル | フェーズ依存 | 説明 |
+|---------|------------|------|
+| pbi-input.md | plan, review | 要件・受入基準 |
+| plan.md | exec, review | 実行計画 |
+| todo.md | exec | タスク一覧・進捗 |
+| test-cases.md | exec, review | テストケース定義 |
+| review-self.md | C-3, review | C-1 結果 |
+| review-external.md | C-3, review | C-2 の指摘と採否 |
+
+## 変更ファイル一覧（概要）
+
+PR-1: SKILL.md 2 部・`execution-runbook.md`・`phase0-migration.md`。PR-2: `arbiter.py` とテスト・裁定の文書。PR-3: 新規 `pre_pr_check.py` とテスト・同期スクリプト。ほかに生成物（`.codex/skills/`・`plugin/plangate/`）
