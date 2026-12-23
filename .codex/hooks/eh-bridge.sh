@@ -3,7 +3,7 @@
 #
 # Reads Codex stdin JSON, extracts file path(s) from tool_input (Edit/Write or
 # apply_patch), runs the named PlanGate hook with PLANGATE_HOOK_FILE /
-# PLANGATE_HOOK_TASK set, translates exit code / stdout JSON to Codex's
+# PLANGATE_HOOK_TASK set, translates only the child exit code to Codex's
 # hookSpecificOutput {permissionDecision}.
 #
 # Usage:
@@ -18,7 +18,7 @@ set -eu
 
 HOOK_NAME=${1:-}
 if [ -z "$HOOK_NAME" ]; then
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"eh-bridge: hook name missing"}}\n'
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"eh-bridge: hook name missing"}}\n'
   exit 0
 fi
 
@@ -26,7 +26,7 @@ REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 HOOK_SCRIPT="$REPO_ROOT/scripts/hooks/$HOOK_NAME"
 
 if [ ! -f "$HOOK_SCRIPT" ]; then
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"eh-bridge: PlanGate hook %s not found"}}\n' "$HOOK_NAME"
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"eh-bridge: PlanGate hook not found"}}\n'
   exit 0
 fi
 
@@ -64,28 +64,15 @@ if [ -n "$FILE_PATH" ]; then
   esac
 fi
 
-# Run PlanGate hook. Capture exit code; stderr stays visible for debugging.
-set +e
-sh "$HOOK_SCRIPT" >/tmp/eh-bridge-out.$$ 2>&1
-rc=$?
-set -e
-
-reason=""
-if [ -f /tmp/eh-bridge-out.$$ ]; then
-  reason=$(tail -n 5 /tmp/eh-bridge-out.$$ | tr '\n' ' ' | tr '"' "'" | head -c 400)
-  rm -f /tmp/eh-bridge-out.$$
-fi
-
+# Keep untrusted diagnostics out of the JSON response.
+rc=0
+sh "$HOOK_SCRIPT" >/dev/null 2>&1 || rc=$?
 case "$rc" in
   0)
     printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}\n'
     ;;
-  2|1)
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"PlanGate %s blocked: %s"}}\n' "$HOOK_NAME" "$reason"
-    ;;
   *)
-    # Unknown exit code: allow but flag in reason for debugging
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"PlanGate %s rc=%d (unexpected, allowing)"}}\n' "$HOOK_NAME" "$rc"
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"PlanGate hook denied (rc=%d)"}}\n' "$rc"
     ;;
 esac
 exit 0
