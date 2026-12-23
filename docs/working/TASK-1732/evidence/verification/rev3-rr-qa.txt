@@ -1,0 +1,13 @@
+# TASK-1732 改訂 3 RR QA（/river-review:qa、review-qa-only、2026-12-24）
+# 対象 commit: 3908a6f4（実装 43c2abe4 + 検証記録）。JUnit・証拠・監査結果は repo の外（<scratchpad>/v1732/）
+
+TC 再実行: python3 -I -B tc.py --repo .  rc=0（TC-01 / TC-02 / TC-03 PASS）
+--map: {"AC-4":["TASK-1732 > TC-01"]}
+
+監査: accepted=true / rejectReasons=[] / violations=[]
+revision: observedHead=3908a6f4 / dirty=false
+AC-4: status=PASS / verified=false
+完了判定: UNVERIFIED（ACCEPTANCE_CRITERION_UNVERIFIED, UNSUPPORTED_COMPLETION_CLAIM, EVIDENCE_SOURCE_UNAVAILABLE）
+
+- verified=false と UNVERIFIED は、この監査の現在の仕様による（AC の母集団と実行者の独立性を渡せないため、どの AC も verified=true にならない）。plan の合格条件は accepted=true
+- unsupportedClaims は 1 件（T-0 のチェックにテストの証拠が無い）。T-0 は計画レビューで、結果は review-external.md のラウンド 3・4
