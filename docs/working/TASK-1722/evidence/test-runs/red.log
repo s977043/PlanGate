@@ -1,0 +1,58 @@
+# S-1 RED / HEAD=d48557c408961de789ed307f8fc935dc5fa05626 (+ uncommitted test_arbiter.py) / 2026-12-17 15:16
+# ho-paths.md == 85a25c72: yes
+## RED-1 / TC-13: python3 scripts/ai-loop/test_arbiter.py
+FAIL: test_10b_reordered_table_still_passes (__main__.HoPathsParityMutationTests.test_10b_reordered_table_still_passes)
+FAIL: test_10c_o_target_exists_but_does_not_match (__main__.HoPathsParityMutationTests.test_10c_o_target_exists_but_does_not_match)
+FAIL: test_17_shrunk_codex_hooks_pattern (__main__.HoPathsParityMutationTests.test_17_shrunk_codex_hooks_pattern)
+FAIL: test_ac4_parity_against_eh3 (__main__.HoPathsParityTests.test_ac4_parity_against_eh3)
+FAIL: test_baseline_inputs_pass (__main__.HoPathsParityMutationTests.test_baseline_inputs_pass)
+FAIL: test_dot_slash_prefix_matches_new_pattern (__main__.BoundaryCheckTests.test_dot_slash_prefix_matches_new_pattern)
+FAIL: test_e_mapping_target_missing_from_table (__main__.HoPathsParityMutationTests.test_e_mapping_target_missing_from_table)
+FAIL: test_tc01_codex_hooks_json (__main__.BoundaryCheckTests.test_tc01_codex_hooks_json)
+FAIL: test_tc02_cursor_hooks_json (__main__.BoundaryCheckTests.test_tc02_cursor_hooks_json)
+FAIL: test_tc03_codex_hooks_sh (__main__.BoundaryCheckTests.test_tc03_codex_hooks_sh)
+FAIL: test_tc04_cursor_hooks_sh (__main__.BoundaryCheckTests.test_tc04_cursor_hooks_sh)
+FAIL: test_tc05_check_approval_token_write (__main__.BoundaryCheckTests.test_tc05_check_approval_token_write)
+FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (__main__.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='.codex/hooks.json')
+FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (__main__.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='.codex/hooks/eh-bridge.sh')
+FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (__main__.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='.cursor/hooks.json')
+FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (__main__.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='.cursor/hooks/plangate-eh1-plan.sh')
+FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (__main__.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='scripts/check-approval-token-write.sh')
+FAIL: test_tc07_nested_paths_match_like_eh3 (__main__.BoundaryCheckTests.test_tc07_nested_paths_match_like_eh3)
+FAILED (failures=18)
+rc=1
+## RED-2 / TC-14: arbiter CLI (changed_files=allowed_paths=[.codex/hooks/eh-bridge.sh])
+[arbiter] decision=AUTO_APPROVED / priority 6: verdict=approve-approve（合意）
+  "boundary_check": "clean",
+  "decision": "AUTO_APPROVED",
+  "ho_paths_source": "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1722/docs/ai/ai-loop/ho-paths.md",
+exit=0
+## TC-20: 85a25c72 の表を検査関数へ直接渡す
+source=/private/tmp/claude-502/s/127857286380/scratchpad/ho-paths.85a25c72.md patterns=21 failures=21
+  {'kind': 'pair', 'target': ('.claude/commands/*.md', '.claude/commands/a/x.md', '.claude/commands/**/*.md'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.claude/commands/*/*.md', '.claude/commands/a/x.md', '.claude/commands/**/*.md'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.claude/commands/*/*.md', '.claude/commands/a/b/x.md', '.claude/commands/**/*.md'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.claude/agents/*.md', '.claude/agents/a/x.md', '.claude/agents/**/*.md'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.claude/agents/*/*.md', '.claude/agents/a/x.md', '.claude/agents/**/*.md'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.claude/agents/*/*.md', '.claude/agents/a/b/x.md', '.claude/agents/**/*.md'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.codex/hooks.json', '.codex/hooks.json', '.codex/hooks.json'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.cursor/hooks.json', '.cursor/hooks.json', '.cursor/hooks.json'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.codex/hooks/*.sh', '.codex/hooks/eh-bridge.sh', '.codex/hooks/**/*.sh'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.codex/hooks/*.sh', '.codex/hooks/a/x.sh', '.codex/hooks/**/*.sh'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.codex/hooks/*.sh', '.codex/hooks/a/b/x.sh', '.codex/hooks/**/*.sh'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.cursor/hooks/*.sh', '.cursor/hooks/plangate-eh1-plan.sh', '.cursor/hooks/**/*.sh'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.cursor/hooks/*.sh', '.cursor/hooks/a/x.sh', '.cursor/hooks/**/*.sh'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('.cursor/hooks/*.sh', '.cursor/hooks/a/b/x.sh', '.cursor/hooks/**/*.sh'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'pair', 'target': ('scripts/check-approval-token-write.sh', 'scripts/check-approval-token-write.sh', 'scripts/check-approval-token-write.sh'), 'checks': {'ii', 'iv-b'}}
+  {'kind': 'depth', 'target': '.claude/agents/*.md'}
+  {'kind': 'depth', 'target': '.claude/agents/*/*.md'}
+  {'kind': 'depth', 'target': '.claude/commands/*.md'}
+  {'kind': 'depth', 'target': '.claude/commands/*/*.md'}
+  {'kind': 'depth', 'target': '.codex/hooks/*.sh'}
+  {'kind': 'depth', 'target': '.cursor/hooks/*.sh'}
+[PASS] pair 組集合 == 新規 7 パターンを写像先に持つ組（15 組）
+[PASS] pair 15 組 / 9 キー
+[PASS] 各組の失敗検査項目 == {ii, iv-b}
+[PASS] depth 失敗キー == 6 キー
+[PASS] pair・depth 以外の失敗 0 件
+rc=0
