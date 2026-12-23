@@ -92,6 +92,22 @@ CLI（＝上流リポジトリの clone）が要るのは、本スキルの外�
 > コマンドの引数仕様であって CLI サブコマンドではない（CLI 入口を設けるか否かは
 > issue #982 で未決）。
 
+## run 開始時の TODO
+
+Step 0 に入る前に、次をこの順で TODO に登録し、`MERGE_READY` まで 1 つずつ消す。
+裁定が `AUTO_APPROVED` 以外なら Step 5 の分岐に従い、Human の承認なしに 5（exec）以降へ進まない。
+
+1. Step 0: 粒度判定
+2. Step 1: 入力の組み立て
+3. Step 2: W チェック
+4. Step 3〜4: 裁定と record の保存
+5. exec
+6. Step 5.5: grader が `pass`
+7. 強化セルフレビューが PASS（`references/execution-runbook.md` §2 (6)）
+8. PR 作成前チェック（Step 5.5 の後の節）
+9. PR 作成
+10. CI と AI レビューへの対応（同 §2 (7)）→ `MERGE_READY`。merge は Human が行う
+
 ## Step 0: breakdown-gate による粒度判定（#780 Slice B）
 
 `breakdown-gate` スキル（同梱・または導入先の等価スキル）でタスク粒度を
@@ -198,6 +214,7 @@ lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで�
 
 Model A / Model B を Agent ツールで **独立に**（相手の結論を見せずに）並列起動する。
 返答は `verdict` / `reject_category`（reject 時のみ）/ `理由` の 3 行 raw 指定で受け取る。
+依頼文に maker の検証結果の要約を入れず、対象のパスと再実行できるコマンドを渡す（Model C / D も同じ）。
 
 ### Model A（順方向・設計妥当性）委託プロンプト定型
 
@@ -205,6 +222,7 @@ Model A / Model B を Agent ツールで **独立に**（相手の結論を見�
 対象: <changed_files>（target_sha: <target_sha>）
 役割: 変更が「正しく作られているか」を検証する。
 観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。
+独立性: maker の検証結果の要約は渡されない。届いても根拠にしない。計画や差分の主張は自分で再実行して確かめる。再実行しなかった主張は、理由の行に「未検証: <主張>」と書く。
 他モデルの結論は見せない・参照しない。
 
 出力形式（常に3行、raw）:
@@ -221,6 +239,7 @@ reject_category: none (approve時) | ho_path_contact | permission | irreversible
 対象: <changed_files>（target_sha: <target_sha>）
 役割: 変更が「どう壊れるか」を検証する（adversarial）。
 観点: 失敗モード・境界値・悪用経路・想定外の入力。加えて、LoopSpec の external_sources に列挙された出典について、記録物（裁定 record・plan-memory・摩擦台帳・run 記録への追記分）の diff を対象に、当該出典の内容がコピーされている箇所を探し、出典（URL / issue・PR 番号）の併記がない転記があれば違反として指摘する。検出できるのは逐語（高一致率）コピーのみ — 言い換え転記・provenance の真偽は判別できず maker の誠実申告に依存する（限界の自己開示）。
+独立性: maker の検証結果の要約は渡されない。届いても根拠にしない。計画や差分の主張は自分で再実行して確かめる。再実行しなかった主張は、理由の行に「未検証: <主張>」と書く。
 他モデルの結論は見せない・参照しない。
 
 出力形式（常に3行、raw）:
@@ -283,8 +302,8 @@ python3 "<skill_dir>/scripts/arbiter.py" --input /path/to/input.json \
 
 ## Step 5: 分岐後の行動
 
-- **exit 0（AUTO_APPROVED）**: exec → 強化セルフレビュー（diff-audit スキル全観点 +
-  導入先の plan-review readiness 相当の観点）→ PR 作成 → CI/AI レビュー指摘対応ループ
+- **exit 0（AUTO_APPROVED）**: exec → grader（Step 5.5）→ 強化セルフレビュー（diff-audit スキル全観点 +
+  導入先の plan-review readiness 相当の観点）→ PR 作成前チェック → PR 作成 → CI/AI レビュー指摘対応ループ
   （`MERGE_READY` まで）
 - **exit 2（HUMAN_ESCALATED）**: **停止して人間へ**。`w_check` / `boundary_check` /
   `lite_check` の内容を提示し、人間の判断を仰ぐ。AI が自己解決してはならない
@@ -356,6 +375,26 @@ feedback: <1〜3文>
   （false-fail 連鎖を人間が判断可能にする）
 - grader 出力は裁定 record と同様、run 記録へ全文貼付する（監査可能性。record 保存先は
   導入先プロジェクトで定義）
+
+## PR 作成前チェック
+
+次がすべて済むまで PR を作らない。Human が escalate を承認して exec した run でも同じ。
+中身の定義は Step 5.5 と `references/execution-runbook.md` §2 (6) にある。
+W チェックや通常のコードレビューなど、別のレビューで代用しない。
+
+- [ ] grader が `verdict: pass`
+- [ ] 強化セルフレビューが全観点 PASS
+- [ ] `git diff --name-only <base>...HEAD` に、宣言外の変更が無い
+- [ ] grader と強化セルフレビューの証跡を、run 記録か PR 本文に残した
+
+証跡には、次の 2 行を 1 つずつ書く。grader の証跡では、呼び出し側が 3 行 raw に `head_sha:` を足す。
+
+```text
+head_sha: <判定した commit の 40 桁 SHA>
+verdict: pass | fail（grader）/ PASS | FAIL（強化セルフレビュー）
+```
+
+再試行のたびに証跡を分ける。判定の後に、運用記録（run 記録など）以外のファイルを変更したら、両方をやり直す。
 
 ## Step 6: RunEvidence + passive PBI live-shadow capture（shadow-only）
 

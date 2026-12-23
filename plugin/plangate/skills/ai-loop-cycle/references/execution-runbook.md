@@ -106,6 +106,9 @@ git diff --name-only <base>...<head>
 
 ### (2) Model A / Model B による W チェック（サブエージェント 2 体・独立実行）
 
+委託プロンプト定型と独立性の条件は
+[`ai-loop-cycle` SKILL.md](../SKILL.md) Step 2 を正本とする。
+
 - **Model A**（順方向・設計妥当性）: 変更が「正しく作られているか」を検証する
   サブエージェントを起動し、`approve` / `reject` の verdict を得る
 - **Model B**（逆方向・adversarial）: 変更が「どう壊れるか」を検証する
@@ -222,7 +225,8 @@ Step 5.5 を正本とし、本節では再定義しない）。
    実例主張が、**検証可能な出典**（run 記録・PR・実測出力のいずれか）に紐づくことを
    確認する（記録なき実践主張は削除する — F-38。Run-018 W チェック B の検出が実例）
 
-全観点 PASS を確認してから PR を作成する。FAIL がある場合は exec へ差し戻す。
+全観点 PASS を確認し、[`ai-loop-cycle` SKILL.md](../SKILL.md)
+「PR 作成前チェック」を済ませてから PR を作成する。FAIL がある場合は exec へ差し戻す。
 
 ### (7) PR 後の CI / AI レビュー指摘対応ループ（MERGE_READY まで）
 

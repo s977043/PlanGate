@@ -68,6 +68,16 @@ Legacy ai-loop に許可する変更:
 | 不許可カテゴリに当たらない理由 | 配線するのは **Legacy arbiter の既存 escalate 経路への carve-out 適用**であり、V2 の Policy Gate / Evaluation Trust Boundary の**本実装ではない**。V2 側は同じ protected surface 定義を再利用するだけで、Legacy 実装を V2 正本にしない |
 | 承認         | 本 §2 の判定手順に従い Human C-3 で裁定する（未裁定のまま着手しない）                                                                                            |
 
+### 実例: #1733
+
+| 論点         | 判定 |
+| ------------ | ---- |
+| 対象         | Legacy の `ai-loop-cycle` スキル、`docs/workflows/ai-loop/` の 3 文書（`execution-runbook.md` / `decision-table.md` / `lite-criteria.md`）、`scripts/ai-loop/arbiter.py`、新規 `scripts/ai-loop/pre_pr_check.py` |
+| 許可カテゴリ | **security fix**。根拠の無い自己申告だけで人の確認を飛ばせる穴を塞ぐため |
+| 不許可カテゴリに当たらない理由 | 既存の必須手順の前倒し表示と確認、および `AUTO_APPROVED` を減らす変更だけで、eligibility の拡張・新しい autonomy model・orchestration stage を足さない |
+| V2 側で実装しない理由 | 実務で使われているのは配布中の V1 で、V2 は plugin に含まれない |
+| 承認         | Human C-3（2026-12-24、[`c3.json`](../../working/TASK-1733/approvals/c3.json)）。範囲は [`plan.md`](../../working/TASK-1733/plan.md)「Freeze 例外の申告」 |
+
 [`taxonomy.md`](./taxonomy.md) §7 の「C-3' arbiter の Legacy 実装は変更しない」は **V2 taxonomy を Legacy 実装へ逆輸入しない**（語彙・state 機械の書き換えをしない）という意味であり、本 §2 が定める freeze 例外（security fix 等）を禁じるものではない。2 つの記述はこの限定で読む。
 
 ## 3. Classification rule

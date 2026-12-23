@@ -1,0 +1,40 @@
+# TASK-1733 作業ステータス
+
+> 最終更新: 2026-12-24 07:10
+> 現在フェーズ: exec
+> モード: critical
+
+## C-3 Gate: APPROVED
+
+Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。Q-1〜Q-3 は plan の推奨どおり。
+
+## フェーズ履歴
+
+| 日時 (YYYY-MM-DD HH:mm) | フェーズ | 結果 / メモ |
+|------------------------|---------|------------|
+| 2026-12-24 06:59 | C-3 Gate | APPROVED |
+| 2026-12-24 07:06 | D: exec（PR-1） | 変更前の裁定を記録（`evidence/verification/baseline.md`）し、手編集 4 ファイルと生成 3 ファイルを変更 |
+
+## 全体構成（PR 一覧）
+
+| PR | ブランチ | 状態 |
+|----|---------|------|
+| PR-1（手順） | `docs/task-1733-ai-loop-selfreport-plan` | 作成前 |
+| PR-2（`declarations`） | 未作成 | PR-1 の merge 待ち |
+| PR-3（`pre_pr_check.py`） | 未作成 | PR-2 の merge 待ち |
+
+## 残タスク
+
+`todo.md` を参照。
+
+## 計画からの変更点
+
+- 比較用スクリプトと record の全文は、PR-1 では commit しない。EH-3 が TASK 未指定のセッションで `.md` 以外の書き込みを止めるため。結果の表だけを残した
+
+## V 系ステップ進捗
+
+PR-1 の結果は PR 本文に書く。
+
+## 次の作業（Claude Code プロンプト）
+
+PR-2 は `.py` を編集するため、`PLANGATE_HOOK_TASK=TASK-1733` を付けて起動したセッションで行う。PR-1 の merge 後に `origin/main` から branch を作り、`todo.md` の T-7 から始める。

@@ -9,13 +9,13 @@ ai-loop（V1）で、必須手順の飛ばし・根拠の無い申告・maker �
 
 ## 現在のフェーズ
 
-C-3 待ち
+exec（PR-1。C-3 は 2026-12-24 に APPROVED、`approvals/c3.json` の `plan_hash` は `plan.md` と一致）
 
 > C-1 総合判定: WARN（`review-self.md` の判定語をそのまま転記）
 
 ## 次のアクション
 
-Human が Q-1〜Q-3 を判断し、`bin/plangate approve TASK-1733` で承認 → exec（todo.md T-1 から）
+PR-1 の C-4 と merge（Human）→ PR-2（todo.md T-7 から。`PLANGATE_HOOK_TASK=TASK-1733` 付きのセッションが必要）
 
 ## ファイルマップ（読み込み優先度）
 
@@ -27,6 +27,7 @@ Human が Q-1〜Q-3 を判断し、`bin/plangate approve TASK-1733` で承認 �
 | test-cases.md | exec, review | テストケース定義 |
 | review-self.md | C-3, review | C-1 結果 |
 | review-external.md | C-3, review | C-2 の指摘と採否 |
+| status.md | exec | フェーズ履歴・計画からの変更点 |
 
 ## 変更ファイル一覧（概要）
 
