@@ -220,6 +220,21 @@ if legacy_found and os.path.lexists(manifest):
     print('[plangate] legacy manifest retained; do not use an older installer to uninstall. ' + migration)
 
 if operation == 'install':
+    # Validate the distribution before any write: an unreadable or agent-less
+    # source must not end in a successful install.
+    def unreadable(exc):
+        fail('cannot read distribution: ' + str(exc) + '; nothing was written')
+    agents = 0
+    for category in sorted(allowed):
+        base = src / category
+        if base.is_symlink() or not base.is_dir():
+            continue
+        for folder, dirs, files in os.walk(base, followlinks=False, onerror=unreadable):
+            dirs[:] = [d for d in dirs if not (Path(folder) / d).is_symlink()]
+            if category == 'agents':
+                agents += sum(1 for n in files if (Path(folder) / n).is_file() and not (Path(folder) / n).is_symlink())
+    if not agents:
+        fail('no agent found under ' + str(src / 'agents') + '; nothing was written')
     # The legacy manifest is never read: it cannot prove which files we own.
     if legacy_found and not os.path.lexists(manifest):
         if force:
