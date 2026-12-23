@@ -22,7 +22,7 @@
 
 ## 承認境界の層図
 
-承認が要るかを判断するときの適用順を示す図。上の層ほど優先する。正本は [`CLAUDE.md`](../../CLAUDE.md) の「承認境界の適用順（迷ったら上が勝つ）」と [`.claude/rules/responsibility-classes.md`](../../.claude/rules/responsibility-classes.md) で、この図はその要約。
+承認が要るかを判断するときの適用順を示す図。上の層ほど優先する。正本は [`CLAUDE.md`](https://github.com/s977043/PlanGate/blob/main/CLAUDE.md) の「承認境界の適用順（迷ったら上が勝つ）」と [`.claude/rules/responsibility-classes.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/responsibility-classes.md) で、この図はその要約。
 
 ```mermaid
 flowchart TB
@@ -34,7 +34,7 @@ flowchart TB
   L1 --> L2 --> L3 --> L4 --> L5
 ```
 
-C-3 Autonomous APPROVE は 5 の枠内の運用で、1〜3 を上書きしない（正本: [`.claude/rules/working-context.md`](../../.claude/rules/working-context.md)）。HO 対象パスの一覧は [`.claude/rules/mode-classification.md`](../../.claude/rules/mode-classification.md) の例外ルール節が正本。
+C-3 Autonomous APPROVE は 5 の枠内の運用で、1〜3 を上書きしない（正本: [`.claude/rules/working-context.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/working-context.md)）。HO 対象パスの一覧は [`.claude/rules/mode-classification.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/mode-classification.md) の例外ルール節が正本。
 
 ## plugin だけで効くもの / 効かないもの
 
@@ -43,10 +43,10 @@ C-3 Autonomous APPROVE は 5 の枠内の運用で、1〜3 を上書きしない
 | 仕組み | plugin だけで効くか | 補足 |
 |---|---|---|
 | rules（`.claude/rules/` の写し） | 効く（読み物として） | AI が読んで従う規範。機械では止まらない |
-| skills / commands / agents | 効く | 手順と観点。一部は `bin/plangate` を呼ぶ（[plugin README](../../plugin/plangate/README.md) の前提条件節） |
+| skills / commands / agents | 効く | 手順と観点。一部は `bin/plangate` を呼ぶ（[plugin README](https://github.com/s977043/PlanGate/blob/main/plugin/plangate/README.md) の前提条件節） |
 | docs/ai のうち同梱される文書 | 効く（読み物として） | `core-contract.md` / `settings-wiring-contract.md` / `plan-metrics-verification.md` と `ai-loop/` の一部が、各 skill の `references/` に写される |
 | docs/ai のその他の文書 | 届かない | 上流リポジトリを clone したときだけ読める |
-| hook（EH-N） | 効かない | 導入先で `.claude/settings.json` に手で配線したときだけ動く。手順は [plugin README](../../plugin/plangate/README.md) の「Hooks の設定について」 |
+| hook（EH-N） | 効かない | 導入先で `.claude/settings.json` に手で配線したときだけ動く。手順は [plugin README](https://github.com/s977043/PlanGate/blob/main/plugin/plangate/README.md) の「Hooks の設定について」 |
 | `bin/plangate`（exec / verify / doctor ほか） | 効かない | 上流を clone して PATH に通したときだけ。C-3 承認の機械チェックもここに含まれる |
 | git hook（pre-commit / pre-push） | 効かない | 上流の `scripts/` を導入したときだけ |
 | CI 検査 | 効かない | 上流リポジトリの GitHub Actions でだけ動く |
@@ -65,7 +65,7 @@ C-3 Autonomous APPROVE は 5 の枠内の運用で、1〜3 を上書きしない
 | [project-rules.md](./project-rules.md) | 規範 | あり | 上流 | ツール非依存のプロジェクトルールと AI 運用 4 原則の正本 |
 | [contracts/](./contracts/README.md) | 規範 | 一部（Stop rules の機械強制は CLI 実行時のみ） | 上流 | phase ごとの成功条件と停止条件 |
 | [prompt-assembly.md](./prompt-assembly.md) | 設計 | 一部（組立処理は擬似コード） | 上流 | Core / Phase / Risk / Model Adapter の 4 層でプロンプトを組む |
-| [adapters/](./adapters/) | 規範 | あり | 上流 | モデル系統ごとの補正 |
+| [adapters/](https://github.com/s977043/PlanGate/tree/main/docs/ai/adapters) | 規範 | あり | 上流 | モデル系統ごとの補正 |
 | [model-profiles.md](./model-profiles.md) | 規範 | あり | 上流 | Model Profile の項目定義とマトリクス |
 | [structured-outputs.md](./structured-outputs.md) | 設計 | 一部（必須化は段階的） | 上流 | 機械判定向け成果物を JSON Schema で形式保証する方針 |
 | [responsibility-boundary.md](./responsibility-boundary.md) | 設計 | 履歴（PBI-116 時点） | 上流 | Prompt / Tool Policy / Hook / CLI validate の責務境界 |
@@ -125,10 +125,10 @@ C-3 Autonomous APPROVE は 5 の枠内の運用で、1〜3 を上書きしない
 |---|---|---|---|---|
 | [eval-plan.md](./eval-plan.md) | 規範 | あり | 上流 | モデル移行を eval 結果で判断する枠組み |
 | [eval-runner.md](./eval-runner.md) | 規範 | あり | 上流 | 8 観点の機械評価 CLI |
-| [eval-cases/](./eval-cases/) | 規範 | あり | 上流 | eval の観点ごとの定義 |
+| [eval-cases/](https://github.com/s977043/PlanGate/tree/main/docs/ai/eval-cases) | 規範 | あり | 上流 | eval の観点ごとの定義 |
 | [eval-baseline-procedure.md](./eval-baseline-procedure.md) | ガイド | あり（手動手順は履歴） | 上流 | baseline の集計手順 |
 | [eval-comparison-template.md](./eval-comparison-template.md) | テンプレート | あり | 上流 | profile / prompt 変更時の比較表 |
-| [eval-baselines/](./eval-baselines/) | 履歴 | 履歴 | 上流 | 計測スナップショット |
+| [eval-baselines/](https://github.com/s977043/PlanGate/tree/main/docs/ai/eval-baselines) | 履歴 | 履歴 | 上流 | 計測スナップショット |
 | [plangatebench.md](./plangatebench.md) | 規範 | あり | 上流 | 回帰検出用の固定 fixture suite |
 | [dogfooding-eval.md](./dogfooding-eval.md) | 規範 | あり | 上流 | PlanGate 自身を評価する eval |
 | [keep-rate.md](./keep-rate.md) | 規範 | あり | 上流 | AI 成果物の残存率の測り方 |
@@ -174,9 +174,9 @@ C-3 Autonomous APPROVE は 5 の枠内の運用で、1〜3 を上書きしない
 
 | 用語 | 意味 | 正本 |
 |---|---|---|
-| HO（Hardening Override） | Human だけが適用するパス群。AI は承認があっても編集しない | [mode-classification.md](../../.claude/rules/mode-classification.md) |
+| HO（Hardening Override） | Human だけが適用するパス群。AI は承認があっても編集しない | [mode-classification.md](https://github.com/s977043/PlanGate/blob/main/.claude/rules/mode-classification.md) |
 | EH-N / EHS-N | hook で強制する不変条件の番号（EHS は CLI 層） | [hook-enforcement.md](./hook-enforcement.md) |
-| C-1〜C-4 | ゲート名。C-1 セルフレビュー / C-2 外部 AI レビュー / C-3 計画承認（Human）/ C-4 PR レビュー（Human） | [working-context.md](../../.claude/rules/working-context.md) |
+| C-1〜C-4 | ゲート名。C-1 セルフレビュー / C-2 外部 AI レビュー / C-3 計画承認（Human）/ C-4 PR レビュー（Human） | [working-context.md](https://github.com/s977043/PlanGate/blob/main/.claude/rules/working-context.md) |
 | WF-00〜07 | PlanGate 本番フローの phase（00 Intent Intake 〜 07 Exploratory Debug） | [docs/workflows/README.md](../workflows/README.md) |
 | HOTL | human-on-the-loop。Human が事前に止めず、事後に監督する運用 | [ai-loop/design-philosophy.md](./ai-loop/design-philosophy.md) |
 | canon | ai-loop V2 の規定文書群。規定を変えるには I4 の独立レビューが要る | [ai-loop-v2/phase0-migration.md](./ai-loop-v2/phase0-migration.md) |

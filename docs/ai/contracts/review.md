@@ -22,7 +22,7 @@
 - 設計品質の判定（PASS / WARN / FAIL）が記録
 - findings が [`schemas/review-result.schema.json`](../../../schemas/review-result.schema.json) 準拠
 - C-1 セルフレビュー（全項目。項目定義の正本: [`docs/working/templates/review-self.md`](../../working/templates/review-self.md)）
-- C-2 / V-3 は mode に応じて実施する。どの mode で実施するかは [`.claude/rules/mode-classification.md`](../../../.claude/rules/mode-classification.md) のフェーズ適用マトリクスに従う（C-3 Autonomous APPROVE の条件として C-2 が必須になる場合は [`.claude/rules/working-context.md`](../../../.claude/rules/working-context.md) に従う）
+- C-2 / V-3 は mode に応じて実施する。どの mode で実施するかは [`.claude/rules/mode-classification.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/mode-classification.md) のフェーズ適用マトリクスに従う（C-3 Autonomous APPROVE の条件として C-2 が必須になる場合は [`.claude/rules/working-context.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/working-context.md) に従う）
 
 ## Stop rules
 

@@ -435,7 +435,7 @@ PostToolUse / Stop）を `.claude/settings*.json` に追加した際に
 ### 責務分界 (継続)
 
 - `.claude/settings.json` / `bin/plangate` / `scripts/hooks/*.sh` 等の Hardening Override 領域を改変するのは依然として **AI 改変不可** (Human-owned)
-- `.codex/hooks.json` / `.codex/hooks/*.sh` も **Hardening Override 対象**（#1226 以降）。新規 hook の追加を含め、適用は Human-owned（AI は patch / apply スクリプトの作成まで）。HO カテゴリの正本は `mode-classification.md`「承認境界周辺の変更」
+- `.codex/hooks.json` / `.codex/hooks/*.sh` も **Hardening Override 対象**（#1226 以降）。新規 hook の追加を含め、適用は Human-owned（AI は patch / apply スクリプトの作成まで）。HO カテゴリの正本は [`mode-classification.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/mode-classification.md)「承認境界周辺の変更」
 - 既存 hook 改変は Human-owned
 
 ## Wiring Integrity Enforcement（#500 / 配線整合性の強制・Specification）

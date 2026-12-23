@@ -204,7 +204,7 @@ INFO: 46 件は repo-local ⇄ plugin export のミラー（正常。判定は d
 
 本スクリプトはスタンドアロンの静的解析ツールとして提供した（#692）。
 その後 #721 で `bin/plangate doctor --json` の v8.6.0 scope に統合済み:
-[`scripts/doctor_check.py`](../../scripts/doctor_check.py) の `check_skill_collisions()` が
+[`scripts/doctor_check.py`](https://github.com/s977043/PlanGate/blob/main/scripts/doctor_check.py) の `check_skill_collisions()` が
 本スクリプトをサブプロセスで実行する（`bin/plangate` 本体は HO 対象のため変更せず、
 `--json` 経路が委譲する `doctor_check.py` 側で統合）。`--json` を付けない
 `bin/plangate doctor` の表示経路からは呼ばれない。

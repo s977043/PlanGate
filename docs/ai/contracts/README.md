@@ -22,7 +22,7 @@ flowchart LR
   reviewPost --> handoff["handoff<br/>handoff.md"]
 ```
 
-C-2 と V-3 をどの mode で実施するかは [`.claude/rules/mode-classification.md`](../../../.claude/rules/mode-classification.md) のフェーズ適用マトリクスが正本。CONDITIONAL から exec までの手順（R-NNN 反映 → 簡易 C-1 → APPROVED の c3.json 発行）は [`.claude/rules/working-context.md`](../../../.claude/rules/working-context.md) の C-3 ゲート節が正本。
+C-2 と V-3 をどの mode で実施するかは [`.claude/rules/mode-classification.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/mode-classification.md) のフェーズ適用マトリクスが正本。CONDITIONAL から exec までの手順（R-NNN 反映 → 簡易 C-1 → APPROVED の c3.json 発行）は [`.claude/rules/working-context.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/working-context.md) の C-3 ゲート節が正本。
 
 ## 契約の一覧
 

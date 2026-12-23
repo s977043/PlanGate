@@ -93,7 +93,7 @@ usage を表示。
 「防御の防御」: maintenance 窓内でも以下は変更不可。重要 infra への変更は
 別承認ルート（PR + Human merge）必須。
 
-対象は HO 12 カテゴリで、正本は [`mode-classification.md`](../../.claude/rules/mode-classification.md)
+対象は HO 12 カテゴリで、正本は [`mode-classification.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/mode-classification.md)
 「承認境界周辺の変更」。本書には一覧を写さない。実装上の一覧は次で抽出できる
 （[`ho-change-workflow.md`](./ho-change-workflow.md)「関連」と同じ方法）:
 
@@ -172,7 +172,7 @@ for line in open('docs/working/_audit/hook-events.log'):
 
 - Issue: [#289](https://github.com/s977043/PlanGate/issues/289) — 元 PBI
 - PBI: TASK-0106 (`docs/working/TASK-0106/`)
-- 責務分界: [`responsibility-classes.md`](../../.claude/rules/responsibility-classes.md) 冒頭の 4 分類表（maintenance 窓の発行は Human-owned。R-012 best-effort + 別 PBI 分割の方針は本書「Documented Limitations」）
+- 責務分界: [`responsibility-classes.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/responsibility-classes.md) 冒頭の 4 分類表（maintenance 窓の発行は Human-owned。R-012 best-effort + 別 PBI 分割の方針は本書「Documented Limitations」）
 - 署名・AI 書込み block: [`approval-token-guard.md`](./approval-token-guard.md)（`PLANGATE_MAINTENANCE_KEY` による HMAC 署名の設定、EH-13 による maintenance.json への AI 書込み block）
 - EH-3 正本: `scripts/hooks/check-plan-hash.sh`
 - schema: `schemas/maintenance.schema.json` (v2)

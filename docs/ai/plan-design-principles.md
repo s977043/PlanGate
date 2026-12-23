@@ -38,7 +38,7 @@ Independent Review Gate
 
 ## plan フェーズのゲート全体図
 
-plan に関わる文書は 6 本に分かれ、それぞれ別の時点を受け持つ。次の図はそれらがどの順で効くかを 1 枚にまとめたもの（各文書の流れ図の要約であり、順序の正本は各文書と [`working-context.md`](../../.claude/rules/working-context.md) の「C-3ゲート」節）。破線は条件付きの経路、「仕様のみ」は機械判定が未実装のもの。
+plan に関わる文書は 6 本に分かれ、それぞれ別の時点を受け持つ。次の図はそれらがどの順で効くかを 1 枚にまとめたもの（各文書の流れ図の要約であり、順序の正本は各文書と [`working-context.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/working-context.md) の「C-3ゲート」節）。破線は条件付きの経路、「仕様のみ」は機械判定が未実装のもの。
 
 ```mermaid
 flowchart TD

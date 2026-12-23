@@ -12,7 +12,7 @@
 ## 背景
 
 AI は Hardening Override (HO) パスを**直接編集できない**（HO 常時 block）。HO 対象は
-12 カテゴリで、正本は [`mode-classification.md`](../../.claude/rules/mode-classification.md)
+12 カテゴリで、正本は [`mode-classification.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/mode-classification.md)
 「承認境界周辺の変更」（実装上の正本は下記「関連」の `case` ブロック）。本書には一覧を写さない
 （写しは欠落・陳腐化するため）。
 

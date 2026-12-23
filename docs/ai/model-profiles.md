@@ -195,7 +195,7 @@ minor・additive）として行い、free-form 化はしない。
 
 - critical mode タスクでこれらのプロファイルを選択した場合、**実行前に block** すべき
 - `model_id` を持つ profile（`gpt_6_luna`）は、`scripts/ai-dev-workflow` が使う
-  [`scripts/_resolve_model_id.py`](../../scripts/_resolve_model_id.py) が `--mode` 未指定と
+  [`scripts/_resolve_model_id.py`](https://github.com/s977043/PlanGate/blob/main/scripts/_resolve_model_id.py) が `--mode` 未指定と
   disallowed mode を起動前に拒否する
 - `model_id` を持たない `gpt-5_mini` は launcher から選択できない（§3）。この profile に対する
   block の実装は無く、本 schema は **判定根拠** を提供するだけ

@@ -31,7 +31,7 @@ PlanGate は public repository として運用されるため、metrics log が�
 
 | カテゴリ | 例 |
 |---------|------|
-| Workflow event 種別 | `c3_decided`, `v1_completed`, `hook_violation`, `exec_started`（値の一覧は [`schemas/plangate-event.schema.json`](../../schemas/plangate-event.schema.json) の `event` enum） |
+| Workflow event 種別 | `c3_decided`, `v1_completed`, `hook_violation`, `exec_started`（値の一覧は [`schemas/plangate-event.schema.json`](https://github.com/s977043/PlanGate/blob/main/schemas/plangate-event.schema.json) の `event` enum） |
 | Phase / Mode | `plan`, `exec`, `verify`, `light/standard/high-risk/critical` |
 | Gate 結果 | `APPROVED`, `REJECTED`, `CONDITIONAL`, `FAIL`, `PASS`, `WARN` |
 | Hook 結果（abstract） | hook 名、`pass` / `block` / `warn` の結果のみ |

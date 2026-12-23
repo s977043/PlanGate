@@ -97,7 +97,7 @@ ls docs/working/PBI-116/approvals/ 2>/dev/null
 
 ### Step 4: Format adherence（schema 準拠率）を計算する
 
-handoff 必須 6 要素（[`hybrid-architecture.md`](../../.claude/rules/hybrid-architecture.md) Rule 5）の存在を grep。
+handoff 必須 6 要素（[`hybrid-architecture.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/hybrid-architecture.md) Rule 5）の存在を grep。
 
 ```sh
 for t in TASK-0039 TASK-0040 TASK-0041 TASK-0042 TASK-0044; do

@@ -1,7 +1,7 @@
 # improvement-seeds hygiene（統合フェーズ）正本仕様（#754）
 
 > **種別**: 設計
-> **効力**: 仕様のみ（起動手段は未実装）。digest を生成する skill / `bin/plangate` サブコマンドは無い。digest は本書の「処理」「出力」に沿って手作業で作る（手作業で作ったサンプル: [`docs/working/improvement-digest.md`](../working/improvement-digest.md) #001）
+> **効力**: 仕様のみ（起動手段は未実装）。digest を生成する skill / `bin/plangate` サブコマンドは無い。digest は本書の「処理」「出力」に沿って手作業で作る（手作業で作ったサンプル: [`docs/working/improvement-digest.md`](https://github.com/s977043/PlanGate/blob/main/docs/working/improvement-digest.md) #001）
 > **対象読者**: 上流リポジトリの運用者
 > **要約**: append-only の `improvement-seeds.md` を変更せずに読み、重複統合・矛盾検出・陳腐化判定をした digest を別ファイルに作り、人間レビューで採用する仕様。
 >

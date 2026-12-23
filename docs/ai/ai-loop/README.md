@@ -8,7 +8,7 @@
 | 版 | 状態 | どこにあるか |
 |---|---|---|
 | **V1**（本ディレクトリ） | **plugin で配布中・使える**。新機能は足さない（freeze） | 本ディレクトリと `docs/workflows/ai-loop/`。plugin では `ai-loop-cycle` スキルの `references/` |
-| **V2** | **上流リポジトリで開発中・plugin には未配布** | 上流の `docs/ai/ai-loop-v2/`。進捗は上流の [`ailoop-v2-delivery-critical-path-2026-10-27.md`](../../working/_reports/ailoop-v2-delivery-critical-path-2026-10-27.md) |
+| **V2** | **上流リポジトリで開発中・plugin には未配布** | 上流の `docs/ai/ai-loop-v2/`。進捗は上流の [`ailoop-v2-delivery-critical-path-2026-10-27.md`](https://github.com/s977043/PlanGate/blob/main/docs/working/_reports/ailoop-v2-delivery-critical-path-2026-10-27.md) |
 
 > **Freeze notice（保守者向け、2026-09-05）**: この namespace は既存 ai-loop の PoC / Legacy 正本・監査証跡として保持する。新しい ai-loop V2 の最上位判断基準は upstream repository の `docs/ai/ai-loop-v2/north-star.md` とし、V2 の新機能・新しい自律モデル・Evolution 機能は原則としてこの Legacy namespace へ追加しない。security fix / critical bug fix / migration support は例外として許可する。移行判断は `docs/ai/ai-loop-v2/phase0-migration.md` を参照する。
 >

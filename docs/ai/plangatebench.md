@@ -70,7 +70,7 @@ PlanGateBench は **シナリオ参照点**であり、eval は実 TASK に対�
   揺れを排除）。
 - fixture と実 TASK の対応は eval 実施時に明示する。
   `eval-comparison.json` では `target.task_ids` に残る
-  （トレーサビリティ。schema は [`schemas/eval-comparison.schema.json`](../../schemas/eval-comparison.schema.json) が正本・本 PBI は非変更）。
+  （トレーサビリティ。schema は [`schemas/eval-comparison.schema.json`](https://github.com/s977043/PlanGate/blob/main/schemas/eval-comparison.schema.json) が正本・本 PBI は非変更）。
 - **完全自動実行はしない**（Non-goal）。fixture は「何を代表とするか」の
   契約であり、実行・採点は既存 eval-runner（決定論・LLM judge 非導入）。
 

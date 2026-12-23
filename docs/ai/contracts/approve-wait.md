@@ -16,9 +16,9 @@ C-3 / Parent C-3 / Child C-3 ゲートの **人間判断を待つ**。AI は本 
 
 - `approvals/c3.json` に `c3_status: APPROVED` または `CONDITIONAL` または `REJECTED` が記録される
 - `plan_hash` が記録され、後続の整合性検証に使われる
-- **execute へ進めるのは APPROVED のみ**。CONDITIONAL は指摘の反映 → 簡易 C-1 → 人間が APPROVED の c3.json を発行してから進む（[`.claude/rules/working-context.md`](../../../.claude/rules/working-context.md) C-3 ゲート節）
+- **execute へ進めるのは APPROVED のみ**。CONDITIONAL は指摘の反映 → 簡易 C-1 → 人間が APPROVED の c3.json を発行してから進む（[`.claude/rules/working-context.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/working-context.md) C-3 ゲート節）
 
-C-3 Autonomous APPROVE（ユーザーが自律実行を明示したとき）の判定条件と `status.md` への記録は [`.claude/rules/working-context.md`](../../../.claude/rules/working-context.md) の同名節に従う。
+C-3 Autonomous APPROVE（ユーザーが自律実行を明示したとき）の判定条件と `status.md` への記録は [`.claude/rules/working-context.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/working-context.md) の同名節に従う。
 
 ## Stop rules
 

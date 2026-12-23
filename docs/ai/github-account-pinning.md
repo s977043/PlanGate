@@ -60,7 +60,7 @@ sh scripts/gh-s977043.sh api graphql -f query='...'
 ```
 
 merge は Human-owned 固定であり、AI はラッパ経由でも `gh pr merge` を実行しない
-（[`responsibility-classes.md`](../../.claude/rules/responsibility-classes.md)）。
+（[`responsibility-classes.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/responsibility-classes.md)）。
 
 ### user の上書き
 

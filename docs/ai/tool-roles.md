@@ -77,7 +77,7 @@ Codex の実行は正規入口 `scripts/codex-guarded.sh` を通す（pre-flight
 パターン2・3 は、mode 判定で ultra-light / light となった変更の実行例である。ゲートを省略してよいという意味ではない。
 
 - 実行前に作業計画を示して y を得る（AI 運用 4 原則 第1原則）
-- PR 作成と C-4 はどのモードでも必須（[`mode-classification.md`](../../.claude/rules/mode-classification.md) フェーズ適用マトリクス）
+- PR 作成と C-4 はどのモードでも必須（[`mode-classification.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/mode-classification.md) フェーズ適用マトリクス）
 
 ### パターン2: 探索 → 実装
 
