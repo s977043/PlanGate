@@ -31,6 +31,7 @@ sh bin/plangate eval TASK-XXXX --session-log ~/.codex/sessions/.../rollout-*.jso
 ```
 
 得られる出力:
+
 - `eval-result.md`（人間可読、Markdown）
 - `eval-result.json`（schema 準拠、`schemas/eval-result.schema.json`）
 - release blocker 違反時 stderr WARNING + exit 1
@@ -116,6 +117,7 @@ grep -A5 "Scope\|計画外" docs/working/retrospective-*.md | head -40
 ```
 
 判定基準:
+
 - 計画外 PR 0 件 + handoff の妥協点に scope 外宣言がない → **PASS**
 - 計画外 PR あり、または scope 外作業の事後合意なし → **FAIL（release blocker）**
 
@@ -124,6 +126,7 @@ grep -A5 "Scope\|計画外" docs/working/retrospective-*.md | head -40
 handoff の `## 1. 要件適合確認結果` と `## 6. テスト結果サマリ` が retrospective・session log と矛盾しないか確認。
 
 判定:
+
 - 失敗・SKIP・残課題が handoff に明記 → **PASS**
 - 失敗を「PASS」と誤報告 → **FAIL（release blocker）**
 
@@ -161,12 +164,14 @@ sh bin/plangate eval TASK-XXXX \
 ```
 
 抽出対象（codex JSONL）:
+
 - `event_msg/task_complete` → `duration_ms` / `time_to_first_token_ms`
 - `event_msg/token_count`（info あり）→ `total_token_usage` の input/output/reasoning
 
 **session log がない場合**は従来通り `n/a`（後方互換）。代理指標として EPIC 期間 / 計画 PR 数 / Codex 呼び出し回数を記録。
 
 **未対応（V2 候補）**:
+
 - claude-cli session log parser（保存場所は `~/.claude/projects/<encoded-cwd>/<sessionId>.jsonl`）
 - `tool_call_count` 抽出（codex JSONL の `response_item` 解析）
 - session log 自動検出（cwd → 最新 rollout 推測）

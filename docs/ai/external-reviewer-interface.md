@@ -4,7 +4,7 @@
 > **効力**: あり（`.plangate-reviewers.yaml` は schema で検証される。§9 の予定 Skill は未導入）
 > **対象読者**: 両方
 > **要約**: C-2 / V-3 の外部レビューアを `.plangate-reviewers.yaml` で接続する IF と、実行不可時の記録規約（§10、WARN で条件付き進行可）を定める。PR 上のレビュアー沈黙は [`reviewer-silence-fallback.md`](./reviewer-silence-fallback.md) が扱う。
-
+>
 > PlanGate の C-2 / V-3 外部レビューア接続の **正本**。River Review（現行 repository: `s977043/river-review`）を
 > 第一の参照実装とし、任意の外部レビューアを同一 IF で接続できる。
 > 関連: [#227](https://github.com/s977043/plangate/issues/227) / TASK-0089 /
@@ -135,7 +135,7 @@ river-reviewer と PlanGate の 4 段階は **現時点で語彙一致**。明�
 [review-principles §7-bis](../../.claude/rules/review-principles.md) の案を
 本 IF で正規化する（#230 gate-event-normalization と整合）:
 
-```
+```text
 { "review_id": "R-NNN", "lane": "design|codebase",
   "severity": "critical|major|minor|info",
   "reflected_in": "<artifact path>", "status": "open|reflected|deferred" }

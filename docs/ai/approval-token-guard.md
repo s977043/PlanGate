@@ -36,9 +36,9 @@ GitHub リポジトリの Settings > Secrets and variables > Actions に `PLANGA
 
 1. ターミナル（インタラクティブ TTY）で実行する（AI セッションからは不可）
 
-```sh
-bin/plangate maintenance start --reason "hook 整備" [--paths "scripts/hooks/foo.sh"] [--minutes 30]
-```
+   ```sh
+   bin/plangate maintenance start --reason "hook 整備" [--paths "scripts/hooks/foo.sh"] [--minutes 30]
+   ```
 
 2. 4層防御を通過後、`docs/working/_maintenance/maintenance.json` が生成される
 3. `PLANGATE_MAINTENANCE_KEY` が設定されている場合、自動的に HMAC 署名が付与される

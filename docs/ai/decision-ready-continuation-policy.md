@@ -104,6 +104,7 @@ Revisit: on new approval, changed main, failed test, or changed scope
 **繰り返し**: 検討 → 異なる観点からのレビュー → 許可済みの小さな対応 → 実物・Evidenceのレビュー。何かを決定するための資料ができたら、**その資料が判断の負担を本当に減らしたか**を振り返る。
 
 観測対象の例:
+
 - Time to usable Evidence / Time to MERGE_READY。完成と偽らず、runの対象・基点を明示。
 - Human Decision Wait（wall-clock）とHuman Attention（active cognitive time）を**別々**に計測。
 - Humanに渡した判断依頼の追加質問、すでに存在するEvidenceの再調査、誤った「Human待ち」分類。
@@ -117,6 +118,7 @@ Revisit: on new approval, changed main, failed test, or changed scope
 ## 8. 境界・導入・非ゴール
 
 **正本と責務の分離**:
+
 - 原則・HIC/HOTL/HITL: [design-philosophy.md](./ai-loop/design-philosophy.md)
 - ai-loop正規経路と権限条件: [00_concept.md](../workflows/ai-loop/00_concept.md) / [rollout-policy.md](../workflows/ai-loop/rollout-policy.md)
 - HO / 実装とマージの責務: [responsibility-classes.md](../../.claude/rules/responsibility-classes.md)

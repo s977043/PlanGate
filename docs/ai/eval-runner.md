@@ -123,7 +123,6 @@ sh bin/plangate eval --harness-compare \
 > （baseline と target で同一パターン → 比較対象の揺れを排除）。
 > `--harness-compare`/`--targets`（#196 / PBI-HI-002）で代表 TASK を比較する。
 
-
 ### dry-run（出力せず確認）
 
 ```sh
@@ -141,6 +140,7 @@ sh bin/plangate eval TASK-0050 \
 ```
 
 抽出元イベント:
+
 - `event_msg/task_complete` → `duration_ms` / `time_to_first_token_ms`
 - `event_msg/token_count` (info あり) → `total_token_usage.input_tokens` / `output_tokens` / `reasoning_output_tokens`
 
