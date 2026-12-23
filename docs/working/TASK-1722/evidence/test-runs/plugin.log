@@ -1,0 +1,22 @@
+# S-4 plugin / HEAD=d48557c408961de789ed307f8fc935dc5fa05626 / 2026-12-17 18:10
+## TC-11: sync is idempotent and matches HEAD (drift-check equivalent: git diff --quiet -- plugin/plangate/)
+sync rc=0
+git diff -- plugin/plangate/: none (drift 0)
+untracked under plugin/plangate (pre-existing .agents/skills origin, not staged):
+?? plugin/plangate/skills/hypothesis-logger/
+?? plugin/plangate/skills/plan-quality-check/
+?? plugin/plangate/skills/plan-quality-reviewer/
+?? plugin/plangate/skills/plangate-working-discipline/
+?? plugin/plangate/skills/pr-watch/
+?? plugin/plangate/skills/source-command-codex-mvp-split/
+?? plugin/plangate/skills/source-command-plangate-setup/
+## TC-12: bundled test_arbiter.py from a cwd without upstream table
+ls: docs: No such file or directory
+rc=0
+test_ac4_parity_against_eh3 (__main__.HoPathsParityTests.test_ac4_parity_against_eh3) ... skipped 'scripts/hooks/check-plan-hash.sh が無い（plugin 同梱の写し等）'
+Ran 277 tests in 0.056s
+OK (skipped=1)
+## TC-12: bundled arbiter CLI ho_paths_source
+  "decision": "HUMAN_ESCALATED",
+  "ho_paths_source": "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1722/plugin/plangate/skills/ai-loop-cycle/references/ho-paths.md",
+expected source: /Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1722/plugin/plangate/skills/ai-loop-cycle/references/ho-paths.md
