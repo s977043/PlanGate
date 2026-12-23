@@ -106,7 +106,7 @@ git diff --name-only <base>...<head>
 
 ### (2) Model A / Model B による W チェック（サブエージェント 2 体・独立実行）
 
-委託プロンプト定型と独立性の条件は
+委託プロンプト定型と独立性の条件、「未検証」が残るときに (3) へ進まない条件（C/D の再裁定も同じ）は
 [`ai-loop-cycle` SKILL.md](../SKILL.md) Step 2 を正本とする。
 
 - **Model A**（順方向・設計妥当性）: 変更が「正しく作られているか」を検証する
@@ -245,9 +245,9 @@ CI の失敗・AI レビューの指摘・conflict のどれを直した場合�
 | 1      | boundary=touches-HO / policy 変更 / irreversible 変更 | 停止して human escalate                                 | `HUMAN_ESCALATED`     |
 | 2      | 対応ラウンド上限 3 超過                               | 停止して human escalate                                 | `HUMAN_ESCALATED`     |
 | 3      | 同型指摘の再発                                        | `review-feedback-loop.md` へ還元し、Optimize 対象へ送る | recurse               |
-| 4      | CI failed                                             | CI failure を調査・修正し、(5b) と (6) を再実行して push        | continue              |
-| 5      | merge conflict                                        | conflict 解消、三点照合、lease-protected push           | continue              |
-| 6      | critical / major の AI review 指摘あり                | 採用して修正、または理由付き不採用を記録                | continue or escalate  |
+| 4      | CI failed                                             | CI failure を調査・修正し、(5b) と (6) を再実行して push | continue              |
+| 5      | merge conflict                                        | conflict 解消、(5b) と (6) の再実行、三点照合、lease-protected push | continue |
+| 6      | critical / major の AI review 指摘あり                | 採用して修正し (5b) と (6) を再実行、または理由付き不採用を記録 | continue or escalate |
 | 7      | minor / info のみ                                     | 採用/不採用理由を記録し、DoD 判定へ進む                 | `MERGE_READY` candidate |
 | 8      | CI green かつ AI review 全件対応済み                  | C-4 待ちへ遷移                                          | `MERGE_READY`         |
 
@@ -257,11 +257,11 @@ CI の失敗・AI レビューの指摘・conflict のどれを直した場合�
 2. **コンフリクトを確認する**（`gh pr view <n> --json mergeable` が `CONFLICTING`）。
    スタック PR の前段 squash マージ起因の場合は、固有コミットのみを
    `git rebase --onto origin/main <旧base> <branch>` で main に載せ替え、
-   三点照合（`git branch -vv`・SHA 同定）のうえ lease-protected push で反映する。
+   (5b) と (6) を再実行し、三点照合（`git branch -vv`・SHA 同定）のうえ lease-protected push で反映する。
    push 直後の mergeable は再計算中の場合があるため数十秒後に再確認する
 3. **AI レビューの着弾を確認してから次へ進む**（PR 作成直後は未着弾のことがある —
    着弾前にマージ準備を完了扱いにすると、指摘未対応のままマージされ得る。F-27 の実害経路）。
-   CI/PR 時の AI レビュー指摘を確認し、各指摘について**採用して修正**するか、
+   CI/PR 時の AI レビュー指摘を確認し、各指摘について**採用して修正**する（push の前に (5b) と (6) を再実行）か、
    **理由付きで不採用とする**かを記録する。**auto-merge は使用しない**
    （2026-07-07 Human 指示）。指摘対応完了（または指摘なしの確認）後に `MERGE_READY` 報告を
    行い、マージは Human が実行する（responsibility-classes: merge は Human-owned）。
