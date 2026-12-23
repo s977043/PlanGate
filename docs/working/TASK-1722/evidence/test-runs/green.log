@@ -1,0 +1,47 @@
+# S-2 GREEN / HEAD=d48557c408961de789ed307f8fc935dc5fa05626 (+ uncommitted ho-paths.md / test_arbiter.py) / 2026-12-17 18:10
+# ho-paths.md sha256: 16821beb6c08ab00b10b17fbad739096402c1e3b388904d01a40cf2bc7a830bc
+## python3 scripts/ai-loop/test_arbiter.py
+test_dot_slash_prefix_matches_new_pattern (__main__.BoundaryCheckTests.test_dot_slash_prefix_matches_new_pattern) ... ok
+test_dotdot_is_unsafe_path_regardless_of_patterns (__main__.BoundaryCheckTests.test_dotdot_is_unsafe_path_regardless_of_patterns) ... ok
+test_tc01_codex_hooks_json (__main__.BoundaryCheckTests.test_tc01_codex_hooks_json) ... ok
+test_tc02_cursor_hooks_json (__main__.BoundaryCheckTests.test_tc02_cursor_hooks_json) ... ok
+test_tc03_codex_hooks_sh (__main__.BoundaryCheckTests.test_tc03_codex_hooks_sh) ... ok
+test_tc04_cursor_hooks_sh (__main__.BoundaryCheckTests.test_tc04_cursor_hooks_sh) ... ok
+test_tc05_check_approval_token_write (__main__.BoundaryCheckTests.test_tc05_check_approval_token_write) ... ok
+test_tc07_nested_paths_match_like_eh3 (__main__.BoundaryCheckTests.test_tc07_nested_paths_match_like_eh3) ... ok
+test_tc08_neighbours_stay_clean (__main__.BoundaryCheckTests.test_tc08_neighbours_stay_clean) ... ok
+test_tc06_new_ho_patterns_escalate_at_priority1 (__main__.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1)
+test_10b_reordered_table_still_passes (__main__.HoPathsParityMutationTests.test_10b_reordered_table_still_passes) ... ok
+test_10c_k_l_unsafe_paths (__main__.HoPathsParityMutationTests.test_10c_k_l_unsafe_paths) ... ok
+test_10c_m_known_gap_case_variant (__main__.HoPathsParityMutationTests.test_10c_m_known_gap_case_variant) ... ok
+test_10c_n_control_and_space_chars (__main__.HoPathsParityMutationTests.test_10c_n_control_and_space_chars) ... ok
+test_10c_o_target_exists_but_does_not_match (__main__.HoPathsParityMutationTests.test_10c_o_target_exists_but_does_not_match) ... ok
+test_10d_symlinked_ho_paths_is_rejected (__main__.HoPathsParityMutationTests.test_10d_symlinked_ho_paths_is_rejected) ... ok
+test_17_shrunk_codex_hooks_pattern (__main__.HoPathsParityMutationTests.test_17_shrunk_codex_hooks_pattern) ... ok
+test_a_unmapped_eh3_pattern (__main__.HoPathsParityMutationTests.test_a_unmapped_eh3_pattern) ... ok
+test_b_arm_split_over_two_lines (__main__.HoPathsParityMutationTests.test_b_arm_split_over_two_lines) ... ok
+test_baseline_inputs_pass (__main__.HoPathsParityMutationTests.test_baseline_inputs_pass) ... ok
+test_c_unsupported_syntax (__main__.HoPathsParityMutationTests.test_c_unsupported_syntax) ... ok
+test_d_stale_mapping_key (__main__.HoPathsParityMutationTests.test_d_stale_mapping_key) ... ok
+test_e_mapping_target_missing_from_table (__main__.HoPathsParityMutationTests.test_e_mapping_target_missing_from_table) ... ok
+test_extract_structure_failures (__main__.HoPathsParityMutationTests.test_extract_structure_failures) ... ok
+test_f_representative_outside_eh3 (__main__.HoPathsParityMutationTests.test_f_representative_outside_eh3) ... ok
+test_g_known_gap_now_ho (__main__.HoPathsParityMutationTests.test_g_known_gap_now_ho) ... ok
+test_h_known_gap_outside_eh3 (__main__.HoPathsParityMutationTests.test_h_known_gap_outside_eh3) ... ok
+test_i_empty_representatives (__main__.HoPathsParityMutationTests.test_i_empty_representatives) ... ok
+test_j_depth_representative_removed_or_swapped (__main__.HoPathsParityMutationTests.test_j_depth_representative_removed_or_swapped) ... ok
+test_ac4_parity_against_eh3 (__main__.HoPathsParityTests.test_ac4_parity_against_eh3) ... ok
+test_dot_slash_prefix_variant_is_caught_as_touches_ho (__main__.PathNormalizationSecurityTests.test_dot_slash_prefix_variant_is_caught_as_touches_ho)
+Ran 277 tests in 0.110s
+
+OK
+rc=0
+## TC-14 GREEN: arbiter CLI (same input as RED-2)
+[arbiter] decision=HUMAN_ESCALATED / priority 1: boundary=touches-HO（絶対条件・固定）。一致パス: .codex/hooks/eh-bridge.sh (.codex/hooks/**/*.sh / HO-hook)
+  "boundary_check": "touches-HO",
+  "decision": "HUMAN_ESCALATED",
+  "ho_paths_source": "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1722/docs/ai/ai-loop/ho-paths.md",
+exit=2
+## edge: '..' path via CLI (input error, exit 1)
+[arbiter] 入力エラー: changed_files に不正なパスがあります（`..` セグメント（traversal）。リポジトリ相対の正規パスのみ受理）: '.codex/hooks/../hooks/eh-bridge.sh'
+exit=1

@@ -61,10 +61,17 @@ if [ ! -f "$handoff_path" ]; then
   exit 0
 fi
 
-count=$(grep -cE "^## [1-6]\." "$handoff_path" || echo 0)
+# A repeated heading must not compensate for a missing section.
+missing=$(awk '
+  /^## [1-6][.]/ { seen[substr($0, 4, 1)] = 1 }
+  END {
+    for (i = 1; i <= 6; i++)
+      if (!(i in seen)) printf " %d", i
+  }
+' < "$handoff_path") || missing=" unreadable"
 
-if [ "$count" -lt 6 ]; then
-  reason="handoff.md has only $count of 6 required sections"
+if [ -n "$missing" ]; then
+  reason="handoff.md missing sections:$missing"
   log_event "VIOLATION" "$reason"
   if [ "${PLANGATE_HOOK_STRICT:-0}" = "1" ]; then
     printf '[Hook EHS-2 BLOCK] %s\n' "$reason" >&2
