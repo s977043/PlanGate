@@ -748,3 +748,39 @@ R-178 and R-182 repeat the class of R-167 (raw exceptions); R-177, R-179〜R-181
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-175〜R-185 | reflected (R-181 / R-185: reported) | (A + B revision commit, 2026-12-24) | 2 new classes and a missing design lane, so **not converged**; an independent re-review with both lanes is needed before C-3 |
+
+## Second re-review before C-3 (2026-12-24 / reviewed head `d8f43135`)
+
+Two lanes: design (High 1, Low L-1〜L-5) and counterexample (High 2, exceptions, Low-1 / Low-2). The author received the organizer's summary, not the full reports; **the text of L-4 and L-5 did not arrive** (R-201). On 2026-12-24 the Human decided "revise as recommended": input limits, and `halt_run` for states that accept no Decision. C-3 and implementation are not approved. Items marked "revision" were found while reflecting the findings. Every row was checked against the code or by a local run first; figures: `evidence/node-bound/summary.md` §8〜§10 (local, not CI).
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-186 | Human decision | — | input limits: nesting 12, one commit 8,192 values and 2 MiB, integers of 64 bit | 238 existing tests, 3 golden vectors and the largest Decision fit (at most 474 values, 30,265 bytes, nesting 4, integer 1,234,567; terminal Decision 5,349 values) | adopted. Signed range, both ends included; checked by #1392 on drafts, `binding`, `rebinding` and halt evidence. Size: `SnapshotCapacityExceeded`; depth and range: `ValidationRejected`. Applies to every write; write side only, except depth. The early stop of R-183 uses the new constants → plan "Write-then-read check", ST-57, ST-62a, ST-64〜64c |
+| R-187 | Human decision | — | states that accept no Decision are stopped with `halt_run` at a bound | prototype: of 8,337 attempts 4,046 ended, 4,291 halted, none failed; terminal reserve alone: 693 failed | adopted: one step in `PR_CONVERGING` only. The guarantee is restated as "end in a Decision state, stop in any other"; a stopped Run has no outcome. Replaces the 1〜3 step paths of R-175 → plan "Reserve until termination", outcome table, ST-60〜60e, #1395 handoff |
+| R-188 | organizer | Medium | who builds the terminal Decision, and with which stop reason | `decide()` raises `DecisionError` without required results and has no capacity input; #1391 accepts `BUDGET_EXHAUSTED` and refuses `HUMAN_ESCALATED` without a reason; the taxonomy does not name storage | adopted: #1395 builds it. `BUDGET_EXHAUSTED` is proposed and **put to the Human** → plan outcome table, "For the Human at C-3" |
+| R-189 | counterexample Low-1 | Low | an `event_ref` registered in advance makes the real event a duplicate | reproduced for a transition and for one exact terminal Decision; `halt_run` and a Decision citing another ref succeed | no longer blocks ending or stopping; remains as a way to force a stop. Residual → plan "Refs registered in advance", ST-60f |
+| R-190 | design High | High | the performance fixtures name no state, step count or event count; the ST-32 fixture (revision 0, 2,047 events) broke the 2-step reserve of the previous revision | prototype: 2,047th event refused with 2 steps, accepted with 0, the next one refused | adopted: state, steps and events for ST-32 / 32a and each ST-32b shape, asserted by the fixture; "What fits" judges nodes only → ST-32 rows, matrix, plan "What fits" |
+| R-191 | counterexample High (2) | High | the matrix has no shape with many keys at the nesting limit and none for a large single commit | measured at exactly 12 levels and at each per-commit limit | adopted: 2 history shapes, 4 commit shapes, nested chains with escape-heavy text; conflict recording measured on every history shape; up to about 452 s → ST-32b matrix |
+| R-192 | revision | High | the new limits remove both shapes of R-181, but other shapes are still above 200 ms: a commit that uses both limits 203〜246 ms, full-history loads with depth-12 keys or chains and escape-heavy text 203〜212 ms | 20 samples each | the limits were **not** changed; numbers and options **put to the Human**; the shapes keep a verdict → plan "Node bound", "For the Human at C-3" |
+| R-193 | counterexample (exceptions) | Medium | raw exceptions: `transition` lone surrogate, `halt_run` reason list / object, `source_sha = 10**5000` in `binding` and `rebinding` | reproduced: `UnicodeEncodeError`, `TypeError`, `ValueError` | adopted: type and name checks first; the integer range closes the third → plan commit step 2-0, "halt_run arguments", ST-65 / 66 |
+| R-194 | counterexample (halt evidence) | Medium | halt evidence has no bound: `NaN` is written and later read as `UNREADABLE`, 18 shared levels write 1.3 MB, 100,000 levels are accepted on Python 3.14. The note "no change needed: deep or surrogate halt evidence" of the previous section holds for the outcomes tried there only | reproduced | adopted: the same value check with its own budget, and a second call with `evidence = null` so that a stop is not lost → plan "halt_run arguments", ST-66a, #1395 handoff |
+| R-195 | design L-1 | Low | the plan and ST-59b speak of a Snapshot returned by a conflict | `StateConflict` holds only `conflict_evidence` | adopted: wording → plan "prefix adoption", Integration API, ST-59b |
+| R-196 | design L-2 | Low | "nothing else refers to them" is not true and not needed | the parsed document, the fold and the Snapshot refer to the events | adopted: nobody **changes** them while the cursor is in use → plan "prefix adoption" |
+| R-197 | design L-3 | Low | rollback names no target; main has no `run_store.py` | `git ls-tree` at `36889bbf` | adopted: before the merge the branch at `4350e420`; after it, removal or a forward fix → plan rollback bullet |
+| R-198 | counterexample Low-2 | Low | adoption accepts the same input only within the recursion limit of the copy | code | adopted: limit stated; #1392 stays within 12 levels → plan "prefix adoption", ST-59 |
+| R-199 | organizer | Low | the iterative key walk was reported to have no effect, against "45 → 31 ms" in the plan | **not confirmed**: that harness restores the recursive function before the timed section, so both arms measured it. With the iterative version asserted inside the timed calls: 59 → 46 and 42 → 30 ms at 32 levels, 50 → 45 and 35 → 29 ms at 12 | kept as a candidate, with the smaller effect at 12 levels stated → plan "next Replan trigger" |
+| R-200 | organizer | — | "For the Human at C-3" lists points that are already decided | plan text | rewritten to the 9 open points |
+| R-201 | revision | — | design L-4 and L-5 are named in the request without content | the text was not found in the material available to the author | **open**: not judged, not reflected → todo |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| fixture-breaks-own-rule | ST-32 at 2,047 events in `PLAN_VERIFYING` under a 2-step reserve | second re-review | R-190 | the reserve was new in the previous revision, and its tests were checked against the rule, but the older performance fixture was not |
+
+R-191 / R-192 repeat `cost-axis-not-bounded`; R-193 / R-194 repeat the raw-exception class of R-167 and `amplified-input`.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-186〜R-200 | reflected (R-188 / R-192: put to the Human) | (limits and halt policy revision commit, 2026-12-24) | 1 new class. This revision itself has had no independent review |
+| R-201 | open | — | text of L-4 / L-5 needed |

@@ -342,3 +342,25 @@ Verdict: **PASS with WARN** — not yet ready for Human C-3; the independent re-
 | not measured | WARN — CI of this revision; the lock creation race on Linux (R-168) |
 
 Verdict: **PASS with WARN** — not yet ready for Human C-3; an independent re-review with both lanes comes first (plan.md sha256 `699e12272547019ba902d57ab5e492303a3ee60ba1f673e88ea932ebc1f97e06`).
+
+## C-1 simple re-run after the input limits and halt policy revision (2026-12-24)
+
+| item | result |
+|---|---|
+| both Human decisions of 2026-12-24 reflected with the decided values; 200 ms, 8 MiB, 65,536, options A + B and Q-2(b) unchanged | PASS |
+| R-186〜R-201 each have a row; R and ST references resolve, no duplicate ST row, code fences and table columns consistent (script check) | PASS |
+| findings checked by a run or in the code before reflection; the one that did not hold (the key walk has no effect) is recorded with the reason | PASS |
+| existing tests, golden vectors and the largest Decision fit the new limits | PASS (238 tests on a copy) |
+| the guarantee says "end in a Decision state, stop in any other"; outcome table, reserve rule, ST-60 series and #1395 handoff agree | PASS as a rule (local prototype); the implementation is judged by ST-60〜60f |
+| every new rule has a test: ST-57, ST-60e / 60f, ST-62a, ST-64〜64c, ST-65, ST-66 / 66a, ST-32b fixtures and shapes | PASS |
+| rollback stated for each new implementation item in todo | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): p95 ≤ 200 ms per shape and path; a miss returns to the Human | PASS |
+| shapes above 200 ms in the local estimate | WARN — 203〜246 ms for a commit at both limits, 203〜212 ms for two kinds of full history (R-192); Human to decide |
+| stop reason for ending at a storage bound | WARN — accepted by #1391, not named by the taxonomy (R-188); Human to confirm |
+| scope: the `TypeError` fix in #1391 goes beyond the approval that names option B | WARN — Human to confirm at C-3 |
+| CI job time for the ST-32b matrix | WARN — up to about 452 s where about 3 min are left (R-185 / R-191) |
+| findings not received | WARN — design L-4 / L-5 (R-201) |
+| convergence | WARN — 1 new failure class; this revision has had no independent review |
+| not measured | WARN — CI of this revision; the lock creation race on Linux (R-168); conflict recording on three of the heaviest histories |
+
+Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WARN items above visible (plan.md sha256 `3df0a18befd6853f527800ce8c23af40ed470e80a4197f5f7dda0507de277e6e`).
