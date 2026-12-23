@@ -86,6 +86,17 @@
 | R-041 | minor | 運用記録の定義に場所の条件が無い（R-027 の漏れ） | 採用 | run の保存先に限り、コード・テスト・設定を除外の対象外にする |
 | R-042 | info | 計画の PR-3 は `docs/working/TASK-*/` を除くため、`plan.md` も除かれて SKILL.md と食い違う | PR-3 で対応 | PR-3 の実装時に SKILL.md の定義へそろえる |
 
+## V-3: PR-1 の確認（2026-12-24、対象 `8bae51ed`）
+
+- 是正の確認: R-035〜R-041 はすべて塞がり、新しい critical / major は無い。**収束と判断**。残る minor 3 件（grader に運用記録の定義の本文を渡さない / `理由` が 1〜3 文のまま / Step 2 で escalate すると record が残らない）は PR 本文に既知の課題として書く
+- canon（`phase0-migration.md`）の確認: critical 0 / major 0 / minor 3
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-043 | minor | 実例が、freeze 例外を広げる先例として読める | 採用 | 既定は不許可側であること、#1733 に限ることを明記 |
+| R-044 | minor | 範囲の説明に提案 C（W チェックの条件）が無い | 採用 | 「W チェックの委託条件の厳格化」を追加 |
+| R-045 | minor | 個別の裁定をたどれず、`status.md` の「推奨どおり」が Q-1 (3) と逆 | 採用 | `status.md` に項目ごとの結果を書き、実例からリンク |
+
 ## 監査表
 
 | R-NNN | status | reflected_in(commit) | notes |

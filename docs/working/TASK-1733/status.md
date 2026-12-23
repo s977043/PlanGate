@@ -6,7 +6,17 @@
 
 ## C-3 Gate: APPROVED
 
-Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。Q-1〜Q-3 は plan の推奨どおり。
+Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。個別の裁定は次のとおり。
+
+| 項目 | 結果 |
+|------|------|
+| Q-1 (1) B（`declarations`）の freeze 例外 | 認める（推奨どおり） |
+| Q-1 (2) PR-1（A の手順・C・E）の freeze 例外 | 認める（推奨どおり） |
+| Q-1 (3) A の機械化（`pre_pr_check.py`）の freeze 例外 | 認める。AI の推奨は見送りだったが、Human が含めると決定（2026-12-22） |
+| Q-2 `lite-criteria.md` の改版 | PR の差分を draft とし、Human の merge を発行とみなす（推奨どおり） |
+| Q-3 `declarations` の必須化 | すぐ有効（推奨どおり） |
+
+(1)(2) と Q-2・Q-3 は、「推奨どおりに承認されたものとして扱う。違えば教えてほしい」と伝えたうえで、Human が実装の開始を指示した。`c3.json` に個別の項目は無い。
 
 ## フェーズ履歴
 
@@ -32,6 +42,7 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。Q-1
 ## 計画からの変更点
 
 - 比較用スクリプトと record の全文は、PR-1 では commit しない。EH-3 が TASK 未指定のセッションで `.md` 以外の書き込みを止めるため。結果の表だけを残した
+- `phase0-migration.md` は canon 7 本の 1 つで、変更には I4 evidence が要る（同 §7）。計画に無かったため、PR-1 で `evidence/verification/i4-pr1.md` を追加する
 
 ## V 系ステップ進捗
 
