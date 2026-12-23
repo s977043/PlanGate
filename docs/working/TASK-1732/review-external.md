@@ -91,6 +91,18 @@
 
 収束の扱い: R-035 は完全一致への変更で構造的に閉じた（文面を固定したため、言い換えによる回避クラスは成立しない）。ラウンド 5 のレビューは実施していない。代わりに、R4 の全版と自作の逆記述版を TC-01 にかけて全版 FAIL・正例 PASS を確認した。残る保証の限界: 完全一致は「plan の文面が正しいこと」を前提にする。文面の正しさは実測表（TC-02）と V-3 の目視で担保する。
 
+## ラウンド 5: V-3 RR review-team（実装、2026-12-24）
+
+- 対象: `git diff origin/main...HEAD -- docs/ai/ai-loop-v2/preview-try.md`（head 43c2abe4）
+- ロール: bug-hunter（`auto` 選択。差分が文書だけのため 1 ロール）。担当外: security-scanner / test-gap / dependency-reviewer / frontend-reviewer / ci-cd-reviewer
+- 件数: critical 0 / major 0 / minor 1 / info 2。レビュアーは fixture の写し 31 通りを実行し、`repair-convergence.json` の写しを使う前提では追加文への反例なし。`verifier_id` / `kind` の変更は実行していない
+
+| ID | severity | 指摘 | 採否 | 根拠と反映先 |
+|----|----------|------|------|-------------|
+| R-040 | minor | 必須 Verifier を実行できなかったときの書き方が、「実タスクへの手動適用」（試行は INCONCLUSIVE、停止理由は `VERIFIER_UNAVAILABLE` 相当）と追加文（手で `BLOCKED` と報告）でつながっていない。意味は両立する | 見送り | 直すには plan に固定した文面の変更（plan 改訂・再承認）が要る。minor のため V2 候補に残す |
+| R-041 | info | id と行番号は `repair-convergence.json` だけのものだが、箇条書きにファイル名が無い。`no-progress-stop.json` では v2 が必須の `deterministic.tests` で、unavailable にすると `BLOCKED` になる | 見送り | 直前のコード例が `repair-convergence.json` を写している。文面の変更は R-040 と同じ理由で V2 候補 |
+| R-042 | info | 「`fail` は組み直しが要る」は v3 には正しいが、v2 の `fail` は rc=0・`MERGE_READY` のまま | 見送り | 案内しないという結論は変わらない。文面の変更は R-040 と同じ理由で V2 候補 |
+
 ## 監査表
 
 | R-NNN | status | reflected_in(commit) | notes |
@@ -101,3 +113,4 @@
 | R-016〜R-024 | reflected | 配置時の commit で記入 | 再承認の前に反映 |
 | R-025〜R-027, R-029〜R-033, R-035〜R-039 | reflected | 改訂 3 の commit | R-029 は R-035 で置き換え |
 | R-028, R-034 | partially accepted | 改訂 3 の commit | 理由は各行 |
+| R-040〜R-042 | deferred | — | V-3 の minor / info。handoff の V2 候補 |
