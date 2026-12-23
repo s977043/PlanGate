@@ -192,7 +192,7 @@ python3 scripts/ai-loop/arbiter.py --input /path/to/input.json \
 
 ### (5b) exec 差分 rubric チェック（grader 再試行ループ）
 
-`AUTO_APPROVED`（exit code `0`）で exec 完了後・PR 作成前に、maker と独立の
+`AUTO_APPROVED`（exit code `0`）または Human が承認した run で、exec の差分を commit した後・PR 作成前に、maker と独立の
 sonnet サブエージェント（**rubric grader**）へ exec 差分を委託する
 （手順詳細・rubric 5 項目・委託プロンプト定型は
 [`ai-loop-cycle` SKILL.md](../../../.claude/skills/ai-loop-cycle/SKILL.md)
@@ -204,17 +204,18 @@ Step 5.5 を正本とし、本節では再定義しない）。
    `failed_criteria` / `feedback` を 3 行 raw で返す（fail は引用必須）
 3. `verdict: fail` → feedback を添えて maker に再試行を委託する。**上限 2 回**
 4. 上限超過 → `HUMAN_ESCALATED` として扱い、grader の全出力（引用込み）を
-   人間へ提示して停止する
-5. `verdict: pass` を確認してから (6) 強化セルフレビューへ進む
+   人間へ提示して停止する（続ける条件は SKILL.md Step 5.5）
+5. `verdict: pass`（または上記 4 の Human の決定）を確認してから (6) 強化セルフレビューへ進む
 
 ### (6) 強化セルフレビュー（PR 作成前・必須）
 
-`AUTO_APPROVED`（exit code `0`）で exec / L-0 / V 系が完了した後、PR 作成前に
+`AUTO_APPROVED`（exit code `0`）または Human が承認した run で exec / L-0 / V 系が完了した後、PR 作成前に
 **強化セルフレビュー**を実施する（`MERGE_READY` 責務の担保。
 [`00_concept.md`](./00_concept.md) §3.4 参照）:
 
 1. **宣言↔実差分の整合検証**: plan の Files to Touch と
-   `git diff --name-only <base>...HEAD` を突合し、宣言外の変更がゼロであることを確認する
+   `git diff --name-only <base>...HEAD` を突合し、宣言外の変更がゼロであることを確認する。
+   運用記録の扱いは SKILL.md「PR 作成前チェック」に従う
    （宣言外変更あり → exec 差し戻し or C-3' 再裁定）
 2. diff-audit スキル（旧 self-review、Phase 1〜13 全観点）を実行する
 3. [`plan-review-readiness-gate.md`](../../ai/plan-review-readiness-gate.md)
@@ -231,6 +232,7 @@ Step 5.5 を正本とし、本節では再定義しない）。
 ### (7) PR 後の CI / AI レビュー指摘対応ループ（MERGE_READY まで）
 
 PR 作成後、以下を **`MERGE_READY` 到達まで**繰り返す。
+CI の失敗・AI レビューの指摘・conflict のどれを直した場合も、push の前に (5b) と (6) を再実行する。
 
 この手順は [`adaptive-production-loop.md`](./adaptive-production-loop.md) の
 6 層モデルにおける **Schedule** の実行点である。ただし Schedule は「次に何をするか」を
@@ -243,7 +245,7 @@ PR 作成後、以下を **`MERGE_READY` 到達まで**繰り返す。
 | 1      | boundary=touches-HO / policy 変更 / irreversible 変更 | 停止して human escalate                                 | `HUMAN_ESCALATED`     |
 | 2      | 対応ラウンド上限 3 超過                               | 停止して human escalate                                 | `HUMAN_ESCALATED`     |
 | 3      | 同型指摘の再発                                        | `review-feedback-loop.md` へ還元し、Optimize 対象へ送る | recurse               |
-| 4      | CI failed                                             | CI failure を調査・修正し、(6) を再実行して push        | continue              |
+| 4      | CI failed                                             | CI failure を調査・修正し、(5b) と (6) を再実行して push        | continue              |
 | 5      | merge conflict                                        | conflict 解消、三点照合、lease-protected push           | continue              |
 | 6      | critical / major の AI review 指摘あり                | 採用して修正、または理由付き不採用を記録                | continue or escalate  |
 | 7      | minor / info のみ                                     | 採用/不採用理由を記録し、DoD 判定へ進む                 | `MERGE_READY` candidate |
@@ -251,7 +253,7 @@ PR 作成後、以下を **`MERGE_READY` 到達まで**繰り返す。
 
 #### 実行手順
 
-1. CI 実行結果を確認する。FAIL があれば修正し再度 (6) を通してから push する
+1. CI 実行結果を確認する。FAIL があれば修正し再度 (5b) と (6) を通してから push する
 2. **コンフリクトを確認する**（`gh pr view <n> --json mergeable` が `CONFLICTING`）。
    スタック PR の前段 squash マージ起因の場合は、固有コミットのみを
    `git rebase --onto origin/main <旧base> <branch>` で main に載せ替え、

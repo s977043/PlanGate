@@ -73,8 +73,8 @@ Legacy ai-loop に許可する変更:
 | 論点         | 判定 |
 | ------------ | ---- |
 | 対象         | Legacy の `ai-loop-cycle` スキル、`docs/workflows/ai-loop/` の 3 文書（`execution-runbook.md` / `decision-table.md` / `lite-criteria.md`）、`scripts/ai-loop/arbiter.py`、新規 `scripts/ai-loop/pre_pr_check.py` |
-| 許可カテゴリ | **security fix**。根拠の無い自己申告だけで人の確認を飛ばせる穴を塞ぐため |
-| 不許可カテゴリに当たらない理由 | 既存の必須手順の前倒し表示と確認、および `AUTO_APPROVED` を減らす変更だけで、eligibility の拡張・新しい autonomy model・orchestration stage を足さない |
+| 許可カテゴリ | **security fix**。根拠の無い自己申告だけで人の確認を飛ばせる穴を塞ぐため。厳密に当たるのは arbiter の `declarations` で、手順と `pre_pr_check.py` は両解釈があることを Plan に示したうえで Human が承認した |
+| 不許可カテゴリに当たらない理由 | 既存の必須手順の前倒し表示と確認、および `AUTO_APPROVED` を減らす変更だけで、eligibility の拡張・新しい autonomy model・orchestration stage を足さない。`pre_pr_check.py` は V1 の既存手順の実施を確かめるだけで、V2 の verifier ではない |
 | V2 側で実装しない理由 | 実務で使われているのは配布中の V1 で、V2 は plugin に含まれない |
 | 承認         | Human C-3（2026-12-24、[`c3.json`](../../working/TASK-1733/approvals/c3.json)）。範囲は [`plan.md`](../../working/TASK-1733/plan.md)「Freeze 例外の申告」 |
 

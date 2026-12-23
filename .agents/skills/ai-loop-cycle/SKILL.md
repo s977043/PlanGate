@@ -95,7 +95,8 @@ CLI（＝上流リポジトリの clone）が要るのは、本スキルの外�
 ## run 開始時の TODO
 
 Step 0 に入る前に、次をこの順で TODO に登録し、`MERGE_READY` まで 1 つずつ消す。
-裁定が `AUTO_APPROVED` 以外なら Step 5 の分岐に従い、Human の承認なしに 5（exec）以降へ進まない。
+裁定が `AUTO_APPROVED` 以外なら Step 5 の分岐に従う。`HUMAN_ESCALATED` は Human が承認するまで 5（exec）に進まず、
+`BLOCKED` はそこで終了して残りの TODO を取り消す。
 
 1. Step 0: 粒度判定
 2. Step 1: 入力の組み立て
@@ -214,15 +215,18 @@ lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで�
 
 Model A / Model B を Agent ツールで **独立に**（相手の結論を見せずに）並列起動する。
 返答は `verdict` / `reject_category`（reject 時のみ）/ `理由` の 3 行 raw 指定で受け取る。
-依頼文に maker の検証結果の要約を入れず、対象のパスと再実行できるコマンドを渡す（Model C / D も同じ）。
+依頼文に maker の検証結果の要約を入れず、計画のパスと再実行できるコマンドを渡す（Model C / D も同じ）。
+理由に「未検証」があれば、再実行できるようにして依頼し直す。解消するまで Step 3 に進まず、解消できなければ Human に escalate する。
 
 ### Model A（順方向・設計妥当性）委託プロンプト定型
 
 ```text
 対象: <changed_files>（target_sha: <target_sha>）
+計画: <plan のパス>
+再実行コマンド: <主張を確かめるコマンド>
 役割: 変更が「正しく作られているか」を検証する。
-観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。
-独立性: maker の検証結果の要約は渡されない。届いても根拠にしない。計画や差分の主張は自分で再実行して確かめる。再実行しなかった主張は、理由の行に「未検証: <主張>」と書く。
+観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。貼付は再実行の手がかりであり、根拠にはしない。
+独立性: maker の検証結果の要約は渡さない。計画や差分に書かれていても根拠にしない。判定を左右する主張は自分で再実行して確かめる。再実行しなかったら approve にせず（reject_category は test_shortage）、理由の行に「未検証: <主張>」と書く。
 他モデルの結論は見せない・参照しない。
 
 出力形式（常に3行、raw）:
@@ -237,9 +241,11 @@ reject_category: none (approve時) | ho_path_contact | permission | irreversible
 
 ```text
 対象: <changed_files>（target_sha: <target_sha>）
+計画: <plan のパス>
+再実行コマンド: <主張を確かめるコマンド>
 役割: 変更が「どう壊れるか」を検証する（adversarial）。
 観点: 失敗モード・境界値・悪用経路・想定外の入力。加えて、LoopSpec の external_sources に列挙された出典について、記録物（裁定 record・plan-memory・摩擦台帳・run 記録への追記分）の diff を対象に、当該出典の内容がコピーされている箇所を探し、出典（URL / issue・PR 番号）の併記がない転記があれば違反として指摘する。検出できるのは逐語（高一致率）コピーのみ — 言い換え転記・provenance の真偽は判別できず maker の誠実申告に依存する（限界の自己開示）。
-独立性: maker の検証結果の要約は渡されない。届いても根拠にしない。計画や差分の主張は自分で再実行して確かめる。再実行しなかった主張は、理由の行に「未検証: <主張>」と書く。
+独立性: maker の検証結果の要約は渡さない。計画や差分に書かれていても根拠にしない。判定を左右する主張は自分で再実行して確かめる。再実行しなかったら approve にせず（reject_category は test_shortage）、理由の行に「未検証: <主張>」と書く。
 他モデルの結論は見せない・参照しない。
 
 出力形式（常に3行、raw）:
@@ -325,7 +331,7 @@ python3 "<skill_dir>/scripts/arbiter.py" --input /path/to/input.json \
 
 ## Step 5.5: exec 差分への rubric grader
 
-AUTO_APPROVED → exec 完了後・PR 作成前に、maker と独立の sonnet サブエージェント
+AUTO_APPROVED（または Human が承認した run）→ exec の差分を commit した後・PR 作成前に、maker と独立の sonnet サブエージェント
 （grader）へ exec 差分を委託する（W チェックと同じ maker≠grader・独立文脈方式）。
 入力 = maker 差分 + 計画の Goal/確定文言。
 
@@ -349,7 +355,7 @@ AUTO_APPROVED → exec 完了後・PR 作成前に、maker と独立の sonnet �
 ### grader 委託プロンプト定型（W チェック定型の形式踏襲）
 
 ```text
-対象: <changed_files>（maker 差分）
+対象: <changed_files>（maker 差分: <base>...<head_sha>）
 役割: この差分を上記 rubric 5 項目で採点する。
 計画: <計画 Goal / 確定文言>
 観点: rubric 5 項目（本節の表）。各項目を pass/fail で判定する。
@@ -371,8 +377,10 @@ feedback: <1〜3文>
 ### 再試行ループ
 
 - `verdict: fail` → feedback（引用込み）を添えて maker に再試行を委託する。**上限 2 回**
+  （PR 作成後は、修正ラウンドごとに数える）
 - 上限超過 → `HUMAN_ESCALATED` として扱い、**grader の全出力（引用込み）を人間へ提示**
-  （false-fail 連鎖を人間が判断可能にする）
+  （false-fail 連鎖を人間が判断可能にする）。続けられるのは、Human が再試行の追加か、
+  `fail` のまま進めることを名指しで決めた場合だけ。`fail` の証跡は書き換えず、Human の決定を併記する
 - grader 出力は裁定 record と同様、run 記録へ全文貼付する（監査可能性。record 保存先は
   導入先プロジェクトで定義）
 
@@ -382,10 +390,12 @@ feedback: <1〜3文>
 中身の定義は Step 5.5 と `references/execution-runbook.md` §2 (6) にある。
 W チェックや通常のコードレビューなど、別のレビューで代用しない。
 
-- [ ] grader が `verdict: pass`
+- [ ] grader が `verdict: pass`（上限超過後に Human が `fail` のまま進めると決めた場合は、その決定を併記した）
 - [ ] 強化セルフレビューが全観点 PASS
-- [ ] `git diff --name-only <base>...HEAD` に、宣言外の変更が無い
-- [ ] grader と強化セルフレビューの証跡を、run 記録か PR 本文に残した
+- [ ] `git diff --name-only <base>...HEAD` に、運用記録を除いて宣言外の変更が無い。除いたファイルは一覧で残した
+- [ ] grader の証跡を run 記録に、強化セルフレビューの証跡を run 記録か PR 本文の下書きに残した
+
+運用記録は、裁定 record・証跡・run 記録を指す。`plan.md` と `approvals/` は含めない。
 
 証跡には、次の 2 行を 1 つずつ書く。grader の証跡では、呼び出し側が 3 行 raw に `head_sha:` を足す。
 
@@ -394,7 +404,7 @@ head_sha: <判定した commit の 40 桁 SHA>
 verdict: pass | fail（grader）/ PASS | FAIL（強化セルフレビュー）
 ```
 
-再試行のたびに証跡を分ける。判定の後に、運用記録（run 記録など）以外のファイルを変更したら、両方をやり直す。
+証跡は再試行ごとに別ファイルにする。判定の後に、運用記録以外のファイルを変更したら、PR 作成後でも両方をやり直す。
 
 ## Step 6: RunEvidence + passive PBI live-shadow capture（shadow-only）
 
