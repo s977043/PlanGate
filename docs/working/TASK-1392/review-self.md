@@ -321,3 +321,24 @@ Verdict: **PASS with WARN** — ready for Human C-3 (c3.json issuance; plan.md s
 | not measured | WARN — the lock creation race on Linux (R-168); CI of this revision |
 
 Verdict: **PASS with WARN** — not yet ready for Human C-3; the independent re-review comes first (plan.md sha256 `9cc5d366906dc652e25c626fe8eb520d662654ef9b785038ccee2f406e07a1bb`).
+
+## C-1 simple re-run after the A + B revision (2026-12-24)
+
+| item | result |
+|---|---|
+| options A + B reflected (Human decision 2026-12-23); no text still says that option B is not adopted, except as history; 200 ms, 8 MiB and Q-2(b) unchanged | PASS |
+| R-175〜R-185 each have a row, evidence and a place in the plan or the test cases; R and ST references resolve, no duplicate ST row, code fences and table columns consistent (script check) | PASS |
+| reviewer claims checked by a run or in the code before reflection; the one that did not hold (a flat reserve is enough) is recorded as not adopted | PASS |
+| option B: precondition, effect of a caller changing the result, separation of the public Snapshot, tail copy, default and tests are stated | PASS |
+| every Run can end at each of the three bounds; the state does not recur after the evidence event | PASS as a rule (argument and local prototype); the implementation is judged by ST-60〜60d |
+| every new rule has a test: ST-59〜59b, ST-60〜60d, ST-61, ST-62〜62b, ST-63 | PASS |
+| rollback stated for each new implementation item in todo | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): p95 ≤ 200 ms per shape and path; a miss returns to the Human | PASS |
+| scope: #1391-owned changes listed for the Human; the `TypeError` fix goes beyond the approval that names option B | WARN — Human to confirm at C-3 |
+| provisional node bound | WARN — highest local estimate 182 ms of 200; unproven until ST-32b on CI |
+| shapes outside the guarantee | WARN — huge integers and very large single commits (R-181) |
+| CI job time for the ST-32b matrix | WARN — up to about 364 s where about 3 min are left (R-185) |
+| convergence | WARN — 2 new failure classes, and the design lane of the re-review was not carried out |
+| not measured | WARN — CI of this revision; the lock creation race on Linux (R-168) |
+
+Verdict: **PASS with WARN** — not yet ready for Human C-3; an independent re-review with both lanes comes first (plan.md sha256 `699e12272547019ba902d57ab5e492303a3ee60ba1f673e88ea932ebc1f97e06`).

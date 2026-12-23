@@ -715,3 +715,36 @@ Ledger additions (append-only):
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-162〜R-174 | reflected | (pre-C-3 revision commit, 2026-12-23) | 3 new classes, so **not converged**; an independent re-review of this revision is needed before C-3 |
+
+## Re-review before C-3 (2026-12-23 / reviewed head `e1babfdb`)
+
+**Only the counterexample lane is valid. The design lane was not carried out, because of a read restriction.** This is therefore not a two-lane review of the R-162〜R-174 revision, and the design lane is still owed. The organizer reproduced the High finding separately. The Human chose options A + B on 2026-12-23 and approved the plan revision, the push and the `run_event.py` change in the scope of #1672; C-3, implementation, the PR body and merge are not approved. Items marked "revision" were found while reflecting the findings (2026-12-24). Every row was checked against the code or by a local run first; figures: `evidence/node-bound/summary.md` §5〜§7 (local, not CI).
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-175 | counterexample lane, organizer | High | a Run whose last non-terminal slot holds a `continue` Decision without transition can never end: no terminal Decision is valid without a newer ref, and no evidence can be written. The existing event bound has the same defect | reproduced: 4 terminal variants `ValidationRejected`, new evidence `SnapshotCapacityExceeded` | adopted and **widened**. The proposed fix (add one evidence event to the reserve) is not enough: a flat addition is itself reserved, and the other states stay stuck (prototype: refused exits in 5 states). The reserve follows the number of steps to the terminal Decision, for all three bounds; it also closes the R-033 residual → plan "Reserve until termination", ST-60〜60d, #1395 handoff |
+| R-176 | Human decision | — | option B: drop the per-event copy of the verified prefix | precondition checked: the store parses the file in every call and keeps no cache | adopted as the opt-in `adopt_prefix`, default unchanged; replaces "not adopted" of R-162 / 2026-12-22 → plan "prefix adoption", ST-59〜59b |
+| R-177 | revision | Medium | the prefix is copied in **two** places; `StreamState._accept` copies five event types again. Dropping only the `_prepare` copy gives about half of the saving (empty objects 254 → 192 → 132 ms). The organizer's "no copy" figures (143 / 146 ms) switched off every copy, the tail included | code; measured with the tail copy kept | adopted: both places, tail kept → same section, ST-59a |
+| R-178 | counterexample lane | Medium | an array or object in an enum field leaves `commit` as a raw `TypeError` | reproduced: 9 of 9 fields | adopted in #1391 (string check before the membership test); acceptance unchanged; listed for the Human → plan "Write-then-read check", ST-61 |
+| R-179 | counterexample lane | Medium | at the same node count, empty objects and long non-ASCII keys cost more than the shapes of the matrix | reproduced: 254 and 232 ms with today's copy, against 105 for short refs | adopted: 5 shapes added (these two, each also with a dense tail, and nested chains, the heaviest prefix shape found: 329 → 182 ms) → ST-32b matrix, plan "Node bound" |
+| R-180 | revision | High | option B does not help nodes concentrated in the tail, because the tail is still copied: 57,000 empty objects fit below the 256 KiB tail bound and give 213〜291 ms | measured, two runs | adopted: the checkpoint also advances on the tail's node count (provisional 4,096) → plan "tail bound", ST-63 |
+| R-181 | revision | Medium | two heavy shapes remain: 4,200-digit integers (4,748 nodes, 130 ms per load) and one commit that writes about 60,000 values (180〜190 ms CPU). Options A and B help with neither | measured | not fixed: a limit would narrow accepted inputs. Recorded without a verdict and **reported to the Human** → plan "Node bound", ST-32b matrix |
+| R-182 | counterexample lane | Low | `expected_revision = 10**5000` leaves `commit` as a raw `ValueError` | reproduced (formatting of the message) | adopted: numbers are not formatted → plan "Revision conflict", ST-62 |
+| R-183 | counterexample lane | Low | shared list references make the encoding explode (23 levels: 25 MB, 0.74 s) | reproduced | adopted: the walk stops at the node bound. A byte lower bound is added, because a long shared string passes the node count → plan "Write-then-read check", ST-62a / 62b |
+| R-184 | organizer's questions | Low | four points were implicit: what the round-trip check covers, outcomes per limit on write and load, what is counted, total wait with the `ENOENT` retry | plan text | the counting scope was already clear; the other three are now explicit → plan "Write-then-read check", "Locking" |
+| R-185 | revision | Low | the larger matrix needs up to about 364 s; about 3 min are left in the CI job | arithmetic | reported to the Human (workflow = HO path) → ST-32b matrix |
+
+Not adopted: "one evidence event is enough" as the fix of R-175 (above). No change needed: deep or surrogate halt evidence (probed; the outcomes are already closed).
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| unendable-run-at-bound | `continue` in `PR_CONVERGING` on the last non-terminal slot | pre-C-3 re-review | R-175 | earlier rounds checked that the terminal Decision **fits**, not that #1391 still **accepts** one there |
+| amplified-input | a list of two references to one shared list, 23 levels | pre-C-3 re-review | R-183 | the value check was new in the previous revision; it bounded depth, not the expanded size |
+
+R-178 and R-182 repeat the class of R-167 (raw exceptions); R-177, R-179〜R-181 repeat `cost-axis-not-bounded`.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-175〜R-185 | reflected (R-181 / R-185: reported) | (A + B revision commit, 2026-12-24) | 2 new classes and a missing design lane, so **not converged**; an independent re-review with both lanes is needed before C-3 |
