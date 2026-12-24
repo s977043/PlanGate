@@ -1,8 +1,16 @@
 # ai-loop design philosophy — 設計思想正本
 
-> **位置づけ**: ai-loop-workflow の**思想層の正本**。全 ai-loop ドキュメントの最上位に立ち、
+> **種別**: 設計（思想の正本）
+> **効力**: あり（ai-loop V1 の範囲。V1 は plugin で配布中・freeze）
+> **対象読者**: 両方
+> **要約**: ai-loop V1 の「なぜこう設計するのか」と成長の手続き、および §7 文書地図（どの文書が何に答えるか）の正本。
+>
+> **位置づけ**: ai-loop-workflow（V1）の**思想層の正本**。**V1 の範囲で**全 ai-loop ドキュメントの最上位に立ち、
 > 「なぜこう設計するのか」の根拠と、今後の成長（外部知見の取り込み・仕様の版上げ）の
 > 手続きを定義する。個別の機構・手順は本書から参照される各正本が持つ（§7 文書地図）。
+> **V2 との関係**: ai-loop V2 の最上位判断基準は本書ではなく、上流リポジトリの
+> `docs/ai/ai-loop-v2/north-star.md`（plugin には未同梱）である。V2 の Issue / Plan / PR で
+> 本書を V2 文書より優先しない（同じディレクトリの `README.md` にある V1 / V2 表）。
 > **適用ドメイン（Phase 1）**: ①plangate 本体 = docs/ai/ai-loop/ / docs/workflows/ai-loop/ 配下のみ
 > （dogfooding 域・本番フロー WF-00〜WF-07 非適用）。②導入先リポジトリ = ho-paths 確定 +
 > LoopSpec scope.allowed_paths 宣言を前提に適用可。
@@ -306,6 +314,8 @@ ai-loop ドキュメント全体で同じ意味に使う。
 | **契約** | [`arbiter-policy.md`](./arbiter-policy.md)                                                                                                       | 何が Human-owned か。escalate 予算                                 |
 |          | [`ho-paths.md`](./ho-paths.md)                                                                                                                   | touches-HO の機械判定                                              |
 |          | [`hotl-merge-entry-criteria.md`](./hotl-merge-entry-criteria.md)                                                                                 | HOTL merge 解禁の入口基準（C-4 merge 解禁判定は Human-owned 不変） |
+|          | [`c3-prime-contract.md`](../../workflows/ai-loop/c3-prime-contract.md)                                                                           | C-3'（arbiter 裁定）の出力 artifact と Plan Package 束縛のフィールド |
+|          | [`run-evidence-contract.md`](../../workflows/ai-loop/run-evidence-contract.md)                                                                   | run 終端で発行する証跡（RunEvidence）のフィールド                  |
 | **概念** | [`concept.md`](./concept.md)                                                                                                                     | ai-loop とは何か（L0-L5・in/on 対比・Phase 計画）                  |
 |          | [`00_concept.md`](../../workflows/ai-loop/00_concept.md)                                                                                         | PlanGate フローとの接続（C-3'・merge-ready 責務）                  |
 |          | [`adaptive-production-loop.md`](../../workflows/ai-loop/adaptive-production-loop.md)                                                             | 6 ステップサイクルと 1 サイクル contract（closed loop の正本）     |
@@ -314,11 +324,14 @@ ai-loop ドキュメント全体で同じ意味に使う。
 |          | [`lite-criteria.md`](../../workflows/ai-loop/lite-criteria.md)                                                                                   | lite（低リスク・可逆性）判定基準                                   |
 |          | [`loopspec.md`](../../workflows/ai-loop/loopspec.md)                                                                                             | ループ実行境界の宣言構造                                           |
 |          | [`loop-safety-gates.md`](../../workflows/ai-loop/loop-safety-gates.md)                                                                           | 非停止プロンプトの事前拒否・再形成                                 |
+|          | [`delivery-state-machine.md`](../../workflows/ai-loop/delivery-state-machine.md)                                                                 | `PR_CREATED → MERGE_READY` 間の内部サブステートと遷移規則           |
 | **運用** | [`execution-runbook.md`](../../workflows/ai-loop/execution-runbook.md)                                                                           | 1 サイクルの実行手順・Scheduling 判断表                            |
 |          | [`review-feedback-loop.md`](../../workflows/ai-loop/review-feedback-loop.md)                                                                     | L4 学習閉ループ（Remember/Optimize の実体）                        |
 |          | [`unknown-discovery.md`](../../workflows/ai-loop/unknown-discovery.md)                                                                           | unknowns 4 分類と 3 ゲート                                         |
+|          | [`rollout-policy.md`](../../workflows/ai-loop/rollout-policy.md)                                                                                 | どのリポジトリ・どの変更に適用してよいか（適用制限の正本）         |
+|          | [`stop-rollback.md`](../../workflows/ai-loop/stop-rollback.md)                                                                                   | Stop 条件と巻き戻し                                                |
 | **記録** | [`asset-inventory.md`](./asset-inventory.md) / [`related-specs.md`](./related-specs.md) / [`phase3-impact-report.md`](./phase3-impact-report.md) | 資産分類・関連仕様・Phase 判断記録                                 |
-|          | `agentic-six-stage-loop.md`                                                                 | 6段階ループ（Triage/Conductor/Worker/Verifier/Gate/Trust Ledger）対応表 + Trust Ledger 索引（#780） |
+|          | [`agentic-six-stage-loop.md`](../../workflows/ai-loop/agentic-six-stage-loop.md)                                                                 | 6段階ループ（Triage/Conductor/Worker/Verifier/Gate/Trust Ledger）対応表 + Trust Ledger 索引（#780） |
 
 ### 7.1 既知の構造的課題（次期リファクタリング候補）
 

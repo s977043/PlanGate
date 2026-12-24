@@ -1,5 +1,10 @@
 # Phase Contract: handoff
 
+> **種別**: 規範
+> **効力**: 一部（EHS-2 の機械強制は `bin/plangate handoff --verify` 実行時のみ。それ以外は規範）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: WF-05 の出力段の契約。必須 6 要素を含む handoff.md を発行する。
+>
 > [`prompt-assembly.md`](../prompt-assembly.md) の phase_contract / 7 phase の 1 つ
 > WF-05 Verify & Handoff の出力 phase
 
@@ -20,14 +25,14 @@ PBI 完了時に **必須 6 要素** を含む `handoff.md` を発行する。�
 
 ## Stop rules
 
-- 必須 6 要素のいずれかが未記述 → block（[`hook-enforcement.md`](../hook-enforcement.md) EHS-2）
+- 必須 6 要素のいずれかが未記述 → 停止。`bin/plangate handoff --verify` を実行したときだけ EHS-2 が検査し、block するのは `validation_bias=strict` のとき（[`hook-enforcement.md`](../hook-enforcement.md) EHS-2）。CLI が無い環境では手で確認する
 - AC FAIL が open のまま完了扱い → 停止（Iron Law #4: 失敗を隠さない）
 - WARN が evidence なしで完了扱い → 停止
 
 ## Output discipline
 
 - `docs/working/TASK-XXXX/handoff.md`（Markdown 本文）
-- `handoff-summary.json`（段階的に必須化、Issue #158）
+- `handoff-summary.json`（現状は任意で、新規 PBI は併発行を推奨。移行方針は [`structured-outputs.md`](../structured-outputs.md) §8.3）
 - JSON 出力時は [`schemas/handoff-summary.schema.json`](../../../schemas/handoff-summary.schema.json) 準拠、`schema-validate` CI で機械検証
 
 ## 関連
