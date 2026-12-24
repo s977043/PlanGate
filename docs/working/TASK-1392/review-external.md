@@ -784,3 +784,37 @@ R-191 / R-192 repeat `cost-axis-not-bounded`; R-193 / R-194 repeat the raw-excep
 |---|---|---|---|
 | R-186〜R-200 | reflected (R-188 / R-192: put to the Human) | (limits and halt policy revision commit, 2026-12-24) | 1 new class. This revision itself has had no independent review |
 | R-201 | open | — | text of L-4 / L-5 needed |
+
+## Third re-review before C-3 (2026-12-24 / reviewed head `7a3c01d6`)
+
+Two lanes: design (conditional; High 1, Medium 3, Low 5 with the texts of L-4 / L-5) and counterexample (High 2, Medium 1, Low 3). The counterexample lane found no counterexample to the ending and stopping rules or to "what is written can be read". The Human then limited the scope of the 200 ms verdict. C-3 and implementation are not approved. Items marked "revision" were found while reflecting the findings. Findings were checked against the code or by a local run where they make a claim about behaviour; figures: `evidence/node-bound/summary.md` §11〜§13 (local, not CI).
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-202 | Human decision | — | the 200 ms verdict may be limited to histories of the kind actually used ("限定してよい", 2026-12-24) | — | adopted: judged and recorded groups, defined by content. **This narrows the original request "fix the worst case and measure it".** 200 ms, 8 MiB, the integrity checks and the input limits are unchanged. Replaces "every shape keeps a verdict" of R-192 → plan "Which shapes are judged", Exit evidence, next Replan trigger, "fixing the value", ST-32b matrix |
+| R-203 | counterexample High-1 / High-2 | High | inside the new limits there are heavier shapes than those of R-192: loads up to 318 ms, one commit up to 305 ms; at 8,192 values and 1 MiB still 242〜252 ms | the heaviest load and commit re-measured: 301〜314 and 300 ms | adopted: added to the recorded group; stated as residual risk → plan "Node bound", ST-32b matrix |
+| R-204 | design H-2 | High | the options (a)〜(c) of item 2 were misleading: 4,096 values refuse the largest terminal Decision (5,349), (b) helps only the commit, (c) only the load | code and figures | closed by removing the options (R-202) → plan "For the Human at C-3" item 2 |
+| R-205 | design M-4, counterexample Medium-1 | Medium | the `create_run` cases of ST-64 and ST-63 at a node limit cannot be built: a create envelope has at most 33 values | reproduced; the byte limit is reachable through `evidence_ref` | adopted: bytes only on `create_run`, plus an oversized draft refused before #1391 → plan create_run step 6, ST-63, ST-64, ST-64d |
+| R-206 | counterexample Medium-1 | Medium | ST-66a passes with an implementation that judges halt evidence by its length only | reproduced: 1,500,000 control characters, 9,000,002 bytes encoded | adopted: the limit is on the encoded evidence → plan "halt_run arguments", ST-66b |
+| R-207 | design M-5 | Medium | the Human is not told that a Run is ended or stopped by a per-commit limit even with room left | plan text | adopted: not split and resent; #1395 splits before sending → plan item 3, outcome table, #1395 handoff |
+| R-208 | design M-6 | Medium | "Stopping is complete" does not mention the retry with `evidence = null` | plan text | adopted: once, for `ValidationRejected` of the evidence only → plan outcome table, #1395 handoff |
+| R-209 | design L-4 (closes R-201) | Low | the capacity exception does not say what happens on `create_run` | `halt_run` works without a snapshot; a later `create_run` returns `RunHalted` | adopted: `commit` only; `create_run` → `halt_run(CALLER_STOP)` → plan outcome table, #1395 handoff |
+| R-210 | design L-5 (closes R-201) | Low | ST-62a (4) allows two outcomes | plan text | adopted: order of the checks fixed, outcome `ValidationRejected` (depth) → plan "Write-then-read check", ST-62a |
+| R-211 | design L-7 | Low | tuples and non-string keys, accepted today, are not in the list of inputs to be refused | reproduced: they commit and load today | adopted → plan item 3 |
+| R-212 | design L-8 | Low | the table of limits has no row for halt evidence | plan text | adopted. **Correction of R-186**: "Size: `SnapshotCapacityExceeded`" holds for drafts, `binding` and `rebinding`; for halt evidence every limit is `ValidationRejected` → plan "Outcomes when a limit is exceeded" |
+| R-213 | design L-9 | Low | loads of long non-ASCII or control-character keys with escape-heavy text are not in the matrix | figures of §8: 203〜204 ms | adopted: represented by the heavier escape-packed keys, stated in the matrix → ST-32b matrix |
+| R-214 | design (item 4) | Low | "can always end" is stated without its condition | plan text | adopted: only once the ST-60 series and ST-30e / ST-30f / ST-56b pass → plan item 4 |
+| R-215 | counterexample Low-1 | Low | an invalid `runtime_root` leaves `load_run` and `halt_run` as a raw exception | reproduced: 4 values | not changed, now explicit: an argument of the trusted caller, outside the closed outcome set → plan Integration API, #1395 handoff |
+| R-216 | counterexample Low-2 | Low | evidence above `EXIT_STEP` on the exit path is refused and leads straight to a halt | reproduced; the minimal evidence is then accepted, also after a stale conflict | adopted: one retry with the minimal form, then halt. The refusal changes nothing, so the reserve calculation stays → plan outcome table, "Reserve until termination", ST-60g, #1395 handoff |
+| R-217 | counterexample Low-3 | Low | ST-65 does not combine a stale token with an invalid `transition`; an implementation that checks after the conflict passes | reproduced: today a conflict is recorded | adopted → ST-65a |
+| R-218 | revision | Medium | the judged shapes had no figures under the new limits, and "dense tail" built from `worker_completed` stops at about 37,000 values; ordinary values can also fill events, values and bytes together, which no shape did | 20 samples each: load at most 147 ms, commit at most 102 ms | adopted: "dense tail" uses small verifications; three judged history shapes and two judged commit shapes added → plan "Which shapes are judged", ST-32b matrix |
+| R-219 | revision | Low | with 20 history and 7 commit shapes the matrix needs up to about 659 s, more than the 10-minute job limit | arithmetic: judged 324 s, recorded 335 s | reported to the Human (workflow = HO path); nothing was cut → plan item 7, ST-32b matrix |
+
+No new failure class: R-203 / R-218 repeat `cost-axis-not-bounded`, R-215 / R-217 the raw-exception class of R-167 and R-193, R-206 `amplified-input`. R-205 is a test that cannot be built.
+
+Not verified: Linux and CI, the real time of two concurrent loads, stopping in `REPAIRING` / `REPLANNING` on the implementation, the projection to `partial`.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-201 | closed by R-209 / R-210 | (verdict scope revision commit, 2026-12-24) | the texts of L-4 / L-5 arrived |
+| R-202〜R-219 | reflected (R-215: documented only; R-219: reported to the Human) | (verdict scope revision commit, 2026-12-24) | this revision itself has had no independent review |

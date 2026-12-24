@@ -83,7 +83,7 @@
 | ST-31a | directory flush fails after replace (step 14) | `DurabilityUnknown`; the result is in the stop class, not re-derived (R-067) |
 | ST-32 | commit latency at the size bound on the CI runner. Fixture: state `PLAN_VERIFYING`, revision 0, `steps = 0`; events up to seq 2,027 in advance, then 20 timed commits up to **2,047** events, the non-terminal bound of that state (R-190) | within the threshold fixed by the fixture; a miss is a Replan trigger |
 | ST-32a | `load_run` latency at the size bound, alone and with two concurrent readers, on the file ST-32 leaves (`PLAN_VERIFYING`, revision 0, `steps = 0`, 2,047 events) | within the fixture threshold; a miss is a Replan trigger (R-068) |
-| ST-32b | ST-32 / 32a with the verified-prefix checkpoint (Replan B), each measured separately and repeated from a restored fixture (R-115): load and concurrent load at the largest non-advancing tail **for each advance axis** (envelopes, events, bytes, nodes — R-136 / R-180); a non-advancing commit whose **post-write** tail is one below the advance point, with axes that necessarily fire together (envelopes and events at equal bounds) treated as one case (R-119 / R-138); `create_run` with an oversized `plan_contract_bound` asserts `tx_count = 1` and an empty tail, then load is timed (R-130 / R-139); an advancing commit and an advancing conflict recording from a restored fixture whose stored tail is the largest realizable below each axis (one case per axis, coinciding axes as one) and which the new write is the first to reach (R-159) (each sample asserts the checkpoint before / after; R-150); all with the final shape checks of R-141 in place (R-149); a tail where events and bytes are concentrated in multi-event envelopes up to the tail bounds (R-120); a multi-draft commit over a reference-heavy history (R-121); event count and bytes at the bound; no copy of the stream outside what is measured (R-123). **History shapes and samples: see "ST-32b measurement matrix" below** (R-162 / R-165 / R-174 / R-179 / R-190 / R-191) | each p95 ≤ 200 ms on the CI runner, for every shape and path (threshold unchanged); a miss is the next Replan trigger (plan "Size and cost bound") |
+| ST-32b | ST-32 / 32a with the verified-prefix checkpoint (Replan B), each measured separately and repeated from a restored fixture (R-115): load and concurrent load at the largest non-advancing tail **for each advance axis** (envelopes, events, bytes, nodes — R-136 / R-180); a non-advancing commit whose **post-write** tail is one below the advance point, with axes that necessarily fire together (envelopes and events at equal bounds) treated as one case (R-119 / R-138); `create_run` with an oversized `plan_contract_bound` asserts `tx_count = 1` and an empty tail, then load is timed (R-130 / R-139); an advancing commit and an advancing conflict recording from a restored fixture whose stored tail is the largest realizable below each axis (one case per axis, coinciding axes as one) and which the new write is the first to reach (R-159) (each sample asserts the checkpoint before / after; R-150); all with the final shape checks of R-141 in place (R-149); a tail where events and bytes are concentrated in multi-event envelopes up to the tail bounds (R-120); a multi-draft commit over a reference-heavy history (R-121); event count and bytes at the bound; no copy of the stream outside what is measured (R-123). **History shapes, their group and samples: see "ST-32b measurement matrix" below** (R-162 / R-165 / R-174 / R-179 / R-190 / R-191 / R-202) | **judged** shapes: each p95 ≤ 200 ms on the CI runner, for every such shape and path (threshold unchanged); a miss is the next Replan trigger (plan "Size and cost bound"). **Recorded** shapes: measured in the same run and reported, no time limit; the test fails if one was not measured |
 | ST-52 | equivalence for rules of the stream and the fold: every stored-stream fixture of ST-28 series / 33〜38 / 43a / 44a / 45 / 51 loaded with the checkpoint at 0, at the middle and at the end (`tx_count` = all envelopes) | the same outcome in all three: `SnapshotInvalid`, or for valid fixtures the same logical Snapshot (`snapshot_ref` compared per file, not across files) (R-112) |
 | ST-52g | digest-only event_ref mismatch with intact shape and no dependent refs | `SnapshotInvalid(per_event)` when the event is in the tail or `validator_ref` mismatches (an in-grammar ref, R-160); inside a current-validator prefix with hashes recomputed: the accepted residual (R-112) |
 | ST-52a | checkpoint tampered: `prefix_sha256` stale after a prefix byte change (`snapshot_ref` recomputed); `tx_count` / `prefix_len` negative / bool / out of range; `tx_count = 0` with non-zero `prefix_len` or a non-empty hash; separator not `,` (middle) or `]` (all); `checkpoint` not an object / keys missing / extra; `prefix_sha256` / `validator_ref` wrong type or format (`validator_ref` outside the grammar: 7 digits, a `sha256:` value, a trailing LF `…/1\n`, a non-ASCII digit `…/١`, a leading zero `…/01`); non-canonical header; non-canonical tail (R-116 / R-144 / R-156) | `SnapshotInvalid(checkpoint)` (or `encoding` for the header / tail cases), no Snapshot returned |
@@ -163,21 +163,25 @@
 | ST-60a | from each accepted case of ST-60 in a Decision state: with `steps = 1`, one evidence event of maximum `EXIT_STEP` size first; then the terminal Decision (`HUMAN_ESCALATED`, `[BUDGET_EXHAUSTED]`) with the most bytes (and, for nodes, the most nodes) citing the newest ref | every commit succeeds; includes the reproduced case (`continue` without transition in the last slot of `PR_CONVERGING`), which must FAIL with the reserve of today and with a flat extra reserve |
 | ST-60e | from each accepted case of ST-60 in `PLAN_VERIFYING`, `EXECUTING`, `REPAIRING`, `REPLANNING`, and after a refused write there: `halt_run(CALLER_STOP)` | the marker is written; `load_run` returns `RunHalted`; the snapshot bytes are unchanged; the stream projects to `partial` with no outcome (R-187) |
 | ST-60f | an `event_ref` computed in advance is stored as an evidence ref: (1) of the transition `EXECUTING -> VERIFYING`, (2) of one exact terminal Decision in `VERIFYING` | (1) the transition is `ValidationRejected`, `halt_run` succeeds; (2) that Decision is `ValidationRejected`, the same Decision citing another ref commits (R-189) |
+| ST-60g | `steps = 1` with exactly `TERMINAL_RESERVE + EXIT_STEP` left, for each bound: (1) an evidence commit larger than `EXIT_STEP`; (2) then the minimal evidence (one event, one ref, ids of `MAX_REF_CHARS`); (3) then the terminal Decision; repeated with a stale conflict sent between (1) and (2) | (1) `SnapshotCapacityExceeded`, snapshot bytes unchanged; (2) and (3) commit; the conflict is `suppressed` (R-216). Halting after a second refusal is #1395's part |
 | ST-60b | after the evidence event of ST-60a, another `continue` | `SnapshotCapacityExceeded`; the terminal Decision still commits, so the state does not recur |
 | ST-60c | stale conflicts sent at every point of ST-60a (last envelope a `conflict`, right after the `continue`) | recorded or `suppressed`; `steps` is unchanged and ending the Run still succeeds |
 | ST-60d | seeded random histories with small bounds; after every operation, on a copy: end the Run (Decision states) or halt it (the others) | it always succeeds; mutation control: `steps` fixed to 0 must FAIL **for each of the three bounds** (40 histories were too few for the event bound in the prototype, 300 were enough) |
 | ST-61 | an array and an object in each of: Decision `action`, `outcome`, `decided_in_state`, a `stop_reasons` item, a `verdicts` value; verification `kind`, `status`; policy `verdict`; each convergence domain; `event_type`. On #1391 `finalize_event` / `validate_event` / `append_event` and on #1392 `commit` | `EventContractError`; `ValidationRejected`, zero mutation; never `TypeError`. The same fields with a valid value, an unknown string and `null` keep the outcome recorded before the change. Reject vectors added at /2 (R-178) |
 | ST-62 | `expected_revision` / `expected_position` = `10**5000` | `InvalidExpectedRevision`, zero mutation, never `ValueError` (R-182) |
-| ST-62a | a draft with (1) at each level a list of eight references to one shared list, down to nesting 12; (2) one long string shared by many items, few nodes but above `MAX_COMMIT_BYTES` when encoded; (3) the same split over two drafts of one commit; (4) a list containing itself | (1)〜(3) `SnapshotCapacityExceeded`, (4) `ValidationRejected` (depth) or `SnapshotCapacityExceeded`; zero mutation; a spy asserts that `canonical_bytes` and #1391 were not called and that the walk visited at most `MAX_COMMIT_NODES + 1` values (R-183 / R-186) |
+| ST-62a | a draft with (1) at each level a list of eight references to one shared list, down to nesting 12; (2) one long string shared by many items, few nodes but above `MAX_COMMIT_BYTES` when encoded; (3) the same split over two drafts of one commit; (4) a list that contains only itself | (1)〜(3) `SnapshotCapacityExceeded`, (4) `ValidationRejected` (depth), because the nesting limit is checked on entering a container, before it is counted (R-210); zero mutation; a spy asserts that `canonical_bytes` and #1391 were not called and that the walk visited at most `MAX_COMMIT_NODES + 1` values (R-183 / R-186) |
 | ST-62b | positive control: a small object shared twice within the limits | commits; both occurrences are stored |
-| ST-63 | a write after which the tail holds `CHECKPOINT_TAIL_MAX_NODES − 1` / exactly that many nodes, below every other axis; on commit, conflict recording and `create_run` | not advanced / advanced with an empty tail; the loaded Snapshot is the same as with full validation (R-180) |
-| ST-64 | per-commit limits, each alone: a new envelope of exactly `MAX_COMMIT_NODES` / one more, and of exactly `MAX_COMMIT_BYTES` / one more; in one event and spread over many; on `create_run` and `commit` | commits and loads / `SnapshotCapacityExceeded` before the temp file, zero mutation (R-186) |
+| ST-63 | a write after which the tail holds `CHECKPOINT_TAIL_MAX_NODES − 1` / exactly that many nodes, below every other axis; on commit and conflict recording. On `create_run` the node axis cannot be reached (at most 33 values): there, a create envelope one byte below / exactly at `CHECKPOINT_TAIL_MAX_BYTES` | not advanced / advanced with an empty tail; the loaded Snapshot is the same as with full validation (R-180 / R-205) |
+| ST-64 | per-commit limits, each alone, on `commit`: a new envelope of exactly `MAX_COMMIT_NODES` / one more, and of exactly `MAX_COMMIT_BYTES` / one more; in one event and spread over many | commits and loads / `SnapshotCapacityExceeded` before the temp file, zero mutation (R-186) |
+| ST-64d | per-commit limits on `create_run`: (1) an envelope of exactly `MAX_COMMIT_BYTES` / one more, through a long `evidence_ref`; (2) a draft whose `required_verifiers` holds more than `MAX_COMMIT_NODES` strings | (1) creates and loads / `SnapshotCapacityExceeded`; (2) `SnapshotCapacityExceeded`, and a spy asserts that #1391 was not called; no snapshot in the refused cases. No case for exactly `MAX_COMMIT_NODES`: #1391 accepts at most 16 verifiers (R-205) |
 | ST-64a | integers −2^63, 2^63 − 1 / one beyond each, in a free-form field and in a #1391 integer field; `true` in a free-form field | commits / `ValidationRejected`, zero mutation; `true` commits |
 | ST-64b | the terminal Decisions of ST-56b (most nodes, most bytes), the golden vectors, and every event the existing suites write | within the per-commit limits, nesting 12 and the integer range; recomputed from `limits.py`, so a larger Decision bound fails this test |
 | ST-64c | stored snapshot with hashes recomputed whose envelope is above the per-commit limits but within the snapshot bounds | loads (write-side limits, plan "Per-commit limits") |
 | ST-65 | `transition` = a list, an object, an integer, a lone surrogate, an unknown name; `binding` / `rebinding` with `source_sha` = `10**5000`, 2^63, a list, a lone surrogate | `ValidationRejected`, zero mutation, never a raw `TypeError` / `UnicodeEncodeError` / `ValueError`; positive control: each valid value keeps its outcome (R-193) |
+| ST-65a | a **stale** token together with each invalid `transition` of ST-65 | `ValidationRejected`, no conflict event, generation and snapshot bytes unchanged: the check runs before the token comparison. Today an unknown name and a lone surrogate record a conflict here, so an implementation that checks after the conflict must FAIL (R-217) |
 | ST-66 | `halt_run` with `reason` = a list, an object, an unknown string | `ValidationRejected`, no marker (R-193) |
 | ST-66a | `halt_run` evidence: nesting 12 / 13; `NaN`; a lone surrogate; an integer out of range; a set; shared references that expand above `MAX_COMMIT_NODES`; a string above `MAX_COMMIT_BYTES` | the first writes the marker and `RunHalted` reports the given reason / the others `ValidationRejected`, no marker; then `halt_run` with the same reason and `evidence = null` succeeds (R-194) |
+| ST-66b | `halt_run` evidence judged after encoding: a string whose `canonical_bytes` are exactly `MAX_COMMIT_BYTES` / one more; 1,500,000 control characters (below the limit by length, 9,000,002 bytes encoded) | the first writes the marker / the others `ValidationRejected`, no marker; an implementation that uses only the length bound must FAIL (R-206) |
 | ST-43a | re-binding outside `REPLANNING` / a second re-binding in the same visit / `harness_manifest_ref` change / `rebinding` without a leading `plan_contract_bound` draft or the reverse | reject (commit and load) |
 | ST-43b | one transaction `[plan_contract_bound(new), other event]` + `REPLANNING -> PLAN_VERIFYING` | re-binding event and every later event (incl. the trailing `state_transitioned`) carry the new binding; #1391 `validate_append` and projection accept it (dependency R-043) |
 | ST-44 | caller draft of type `state_transitioned` or `state_conflict` (create and commit) | reject, zero mutation (R-039) |
@@ -186,7 +190,9 @@
 | ST-46 | stale writer's `state_conflict` recorded between building a Decision input and committing it | Decision rejected by input freshness with zero mutation (R-042 residual; rebuilding the input is #1395's) |
 | ST-29 | full repository test | PASS |
 
-## ST-32b measurement matrix (R-162 / R-165 / R-174 / R-179 / R-190 / R-191)
+## ST-32b measurement matrix (R-162 / R-165 / R-174 / R-179 / R-190 / R-191 / R-202 / R-218)
+
+**Two groups** (Human decision 2026-12-24, R-202; definition in plan "Which shapes are judged"): **judged** shapes hold values that a contract event normally carries and must meet p95 ≤ 200 ms; **recorded** shapes do not occur in normal events and are measured and reported without a verdict. The group follows from the content, never from a measured time. This is narrower than the original request to fix the worst case and measure it.
 
 Every shape is filled until the next event of that shape would exceed a non-terminal bound (events, bytes or nodes), leaving room only for the measured write. The fixture asserts which bound it reached, and its event, byte and node counts.
 
@@ -195,12 +201,16 @@ Every shape is filled until the next event of that shape would exceed a non-term
 | shapes | state / revision | `steps` before and after the measured write | events before the measured write |
 |---|---|---|---|
 | long string | `PLAN_VERIFYING` / 0 | 0 / 0 | 2,046 (2,047 after it) |
-| Decision 256 | `PR_CONVERGING` / 3, last envelope a verification | 0 / 0 | about 400 from the rounds, plus light events up to the node bound |
-| dense tail | `PR_CONVERGING` / 3, last envelope a verification | 0 / 0 | set by the light events that reach the node bound with the tail |
-| all other history shapes | `PR_CONVERGING` / 3, last envelope a `worker_completed` | 0 / 0 | about 146: 6 to reach the state, 100 that hold the nodes, 40 that hold the text |
-| commit shapes | as the row above | 0 / 0 | about 146, leaving 8,192 nodes and 2 MiB free |
+| Decision 256 (both) | `PR_CONVERGING` / 3, last envelope a verification | 0 / 0 | about 400 from the rounds, plus light events up to the node bound |
+| dense tail; events, nodes and bytes (both) | `PR_CONVERGING` / 3, last envelope a verification | 0 / 0 | 2,045〜2,046 |
+| all other history shapes | `PR_CONVERGING` / 3, last envelope a `worker_completed` or a verification | 0 / 0 | about 106〜147: 6 to reach the state, 100 that hold the nodes, 40 that hold the text where bytes are filled, 1 for a dense tail |
+| commit shape "largest terminal Decision" | `PR_CONVERGING` / 3, last envelope a verification | 0 / the Run ends | 2,046, at the non-terminal bounds |
+| commit shape "8,192 values in refs" | as the row above | 0 / 0 | 2,046, leaving 8,192 nodes free |
+| recorded commit shapes | `PR_CONVERGING` / 3, last envelope a `worker_completed` or a verification | 0 / 0 | about 146, leaving 8,192 nodes and 2 MiB free |
 
 The measured write is a `worker_completed` (or the stated large commit), never a `continue` Decision, so no shape needs the exit step.
+
+**Judged history shapes** (11):
 
 | shape | content | bound reached |
 |---|---|---|
@@ -209,9 +219,17 @@ The measured write is a `worker_completed` (or the stated large commit), never a
 | short refs | the same with refs of about 10 characters | nodes |
 | small objects | `repair_attempted` with `evidence_delta` of small objects | nodes |
 | Decision 256 | verifications and `decision_made` with 256 `inputs`, the rest light events | nodes |
+| Decision 256, nodes and bytes | "Decision 256" with long strings in light events up to the byte bound (local estimate 113 ms) | nodes **and** bytes |
 | mixed | sha256 refs, short refs and `changed_paths` in turn | nodes |
 | nodes and bytes | short refs, padded with long strings to the byte bound as well | nodes **and** bytes |
-| dense tail | light events; the prefix is filled first, the tail holds one event with as many short refs as stay below every tail axis | nodes |
+| dense tail | small verifications with a few sha256 refs each; the prefix is filled first, the tail holds one event with as many short refs as stay below every tail axis (`worker_completed` events alone reach only about 37,000 nodes, R-218) | nodes and events |
+| events, nodes and bytes | small verifications (sha256 refs and text) and `continue` Decisions with 2 `inputs` in turn (local estimate 147 ms, the heaviest judged shape) | events, nodes **and** bytes |
+| events, nodes and bytes, dense tail | the same with the tail of "dense tail" (143 ms) | events, nodes **and** bytes |
+
+**Recorded history shapes** (9; no verdict):
+
+| shape | content | bound reached |
+|---|---|---|
 | empty objects | `verification_recorded` whose `evidence_refs` is a list of `{}`, padded with long strings to the byte bound | nodes **and** bytes |
 | long non-ASCII keys | the same with objects of one key of about 30 non-ASCII characters | nodes **and** bytes |
 | nested chains | the same with chains of single-key objects down to nesting 12, padded with escape-heavy text (local estimate 203 ms) | nodes **and** bytes |
@@ -219,8 +237,17 @@ The measured write is a `worker_completed` (or the stated large commit), never a
 | deep keys, escape-heavy text | the same, padded with text full of quotes, backslashes and newlines (206〜212 ms) | nodes **and** bytes |
 | empty objects, dense tail | "empty objects" with the tail filled by them to just below every tail axis | nodes **and** bytes |
 | long non-ASCII keys, dense tail | "long non-ASCII keys" with the tail filled in the same way | nodes **and** bytes |
+| escape-packed non-ASCII keys | "deep keys" whose keys repeat `İ"` up to the byte bound (293〜302 ms, the heaviest prefix found; it also stands for long non-ASCII or control-character keys combined with escape-heavy text, 203〜204 ms, R-213) | nodes **and** bytes |
+| escape-packed non-ASCII keys, dense tail | the same with the tail filled in the same way (301〜318 ms) | nodes **and** bytes |
 
-Commit shapes, on a "deep keys" history (path: the commit only; R-191). The fixture asserts the node and byte count of the new envelope:
+**Judged commit shapes** (2), on the history "events, nodes and bytes" with a dense tail (path: the commit only). For the second one the history uses verifications only, because it must leave 8,192 nodes free. The fixture asserts the node and byte count of the new envelope, for these and for the recorded ones:
+
+| shape | content of the one commit | limit reached |
+|---|---|---|
+| largest terminal Decision | the ST-56b Decision with the most nodes, which also fills `MAX_DECISION_EVENT_BYTES` (101 ms) | the Decision bound |
+| 8,192 values in refs | one verification whose `evidence_refs` are sha256 refs (102 ms) | 8,192 nodes |
+
+**Recorded commit shapes** (5; no verdict), on a "deep keys" history unless stated (path: the commit only; R-191):
 
 | shape | content of the one commit | limit reached |
 |---|---|---|
@@ -228,14 +255,15 @@ Commit shapes, on a "deep keys" history (path: the commit only; R-191). The fixt
 | bytes | one long non-ASCII string (141 ms) | 2 MiB |
 | both, text | keys at nesting 12 plus one escape-heavy string (203 ms) | both |
 | both, keys | long non-ASCII keys at nesting 12 (234〜246 ms) | both |
+| both, keys, heavy history | long `İ` keys at nesting 12, on a "deep keys, escape-heavy text" history with a dense tail (300〜305 ms) | both |
 
 - every sample runs the final code: prefix adoption (option B), node count and depth walk on load, value walk and round-trip check on commit
-- **every shape has a verdict** (R-192). The two shapes recorded without one until now cannot be written any more (R-186): integers with thousands of digits, and a commit of about 60,000 values. The shapes with an estimate above 200 ms may fail on CI; that is a miss and goes to the Human, not a reason to drop the shape
-- a conflict recording writes one small event, so it has no shape of its own at the per-commit limits; it is measured on every history shape (local estimate 56〜116 ms)
+- **only the judged shapes have a verdict** (Human decision 2026-12-24, R-202, replacing "every shape has a verdict" of R-192). A judged shape that misses 200 ms on CI goes to the Human; it is not dropped, reduced or moved to the recorded group. The recorded shapes run in the same job, and their raw durations, p95 and maximum are always in the report; leaving one out fails the test. Integers with thousands of digits and a commit of about 60,000 values cannot be written any more (R-186)
+- a conflict recording writes one small event, so it has no shape of its own at the per-commit limits; it is measured on every history shape (local estimate 23〜87 ms on judged and up to 162 ms on recorded shapes)
 - paths per shape: `load_run`, concurrent `load_run` (two threads), a non-advancing commit, a conflict recording. The advancing and per-axis cases of the ST-32b row run on "long string" and on "nodes and bytes"
 - samples: at least 40 per shape and path, each from a restored fixture; for concurrent load, 40 durations in total. p95 is the ceiling rank (38th of 40). Every raw duration and the maximum are recorded, so an outlier above p95 is visible
 - judged only in the sequential CI run (`RUN_STORE_PERF_GATE=1`). The measure-only run may take fewer samples, because nothing is judged there
-- job time: the CLI test job has a 10-minute limit, and its `main` shard already took 6 min 53 s (run 48598825956, head `4350e420`), leaving about 3 min. The matrix alone needs up to about 452 s if every load and commit takes 200 ms (15 history shapes × (40 + 20 + 40 + 40) waits, plus 4 commit shapes × 40), before building and restoring fixtures, so **it is likely not to fit** in the worst case (R-185). Record the added time; if it does not fit, stop and report. Do not cut samples or shapes to fit. The workflow file is an HO path, so a longer limit or a separate job is a Human change
+- job time: the CLI test job has a 10-minute limit, and its `main` shard already took 6 min 53 s (run 48598825956, head `4350e420`), leaving about 3 min. The matrix alone needs up to about 659 s, before building and restoring fixtures (R-219): judged 324 s (11 history shapes × (40 + 20 + 40 + 40) waits and 2 commit shapes × 40, each 200 ms), recorded 335 s (9 history shapes × (40 + 40 + 40) waits of 200 ms and 20 concurrent rounds of 320 ms, and 5 commit shapes × 40 waits of 305 ms). That is **more than the whole 10-minute limit**, so in the worst case it does not fit without a separate job or a longer limit (R-185). Record the added time; if it does not fit, stop and report. Do not cut samples or shapes to fit. The workflow file is an HO path, so a longer limit or a separate job is a Human change
 - a repeated CI run is reported in full, including the runs that missed
 
 ## Fault matrix invariant
