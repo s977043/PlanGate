@@ -1,0 +1,4 @@
+{% if page.url == '/' and site.plangate_ga4_id %}
+<script defer src="{{ '/assets/plangate-measurement.js' | relative_url }}"
+        data-measurement-id="{{ site.plangate_ga4_id | escape }}"></script>
+{% endif %}

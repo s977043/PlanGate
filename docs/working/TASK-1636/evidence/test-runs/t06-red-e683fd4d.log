@@ -1,0 +1,489 @@
+FFF....F.FFFFFF..FF..F..F.FF..FFFF.FF.FFFFFFFF.
+======================================================================
+FAIL: test_ascii_stdout_does_not_fail_after_writing (__main__.InstallerTests.test_ascii_stdout_does_not_fail_after_writing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 546, in test_ascii_stdout_does_not_fail_after_writing
+    self.assertIn('summary:', result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'summary:' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-9km150t_/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-9km150t_/target (v1.0.0)\n[plangate] copy: agents/existing.md\n[plangate] copy: agents/new.md\n[plangate] copy: skills/example/SKILL.md\n[plangate] copy: skills/example/sub/data.txt\n'
+
+======================================================================
+FAIL: test_broken_or_dangling_legacy_manifest_is_not_read (__main__.InstallerTests.test_broken_or_dangling_legacy_manifest_is_not_read) (kind='broken')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 579, in test_broken_or_dangling_legacy_manifest_is_not_read
+    self.install('--force', rc=1, expect=(E1,), absent=('Traceback',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-r8fka6xc/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-r8fka6xc/target (v1.0.0)
+[plangate] legacy manifest retained; do not use an older installer to uninstall
+[plangate] copy: agents/existing.md
+[plangate] copy: agents/new.md
+[plangate] copy: skills/example/SKILL.md
+[plangate] copy: skills/example/sub/data.txt
+
+
+======================================================================
+FAIL: test_broken_or_dangling_legacy_manifest_is_not_read (__main__.InstallerTests.test_broken_or_dangling_legacy_manifest_is_not_read) (kind='dangling')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 579, in test_broken_or_dangling_legacy_manifest_is_not_read
+    self.install('--force', rc=1, expect=(E1,), absent=('Traceback',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-r8fka6xc/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-r8fka6xc/target (v1.0.0)
+[plangate] legacy manifest retained; do not use an older installer to uninstall
+[plangate] copy: agents/existing.md
+[plangate] copy: agents/new.md
+[plangate] copy: skills/example/SKILL.md
+[plangate] copy: skills/example/sub/data.txt
+
+
+======================================================================
+FAIL: test_hint_commands_run_from_another_directory (__main__.InstallerTests.test_hint_commands_run_from_another_directory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 479, in test_hint_commands_run_from_another_directory
+    result = self.install(target=target, cwd=self.root, env=unset, repo=clone, expect=(DONE, 'summary:'))
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-2hai8y8v/my repo's/plugin/plangate → lnk x/proj (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_legacy_and_v2_coexisting (__main__.InstallerTests.test_legacy_and_v2_coexisting)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 600, in test_legacy_and_v2_coexisting
+    self.install('--force', expect=(RETAINED_LEGACY, DOC_REF))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 73, in run_installer
+    self.assertIn(text, result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'docs/plangate-plugin-migration.md' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-9zdp9ahl/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-9zdp9ahl/target (v1.0.0)\n[plangate] legacy manifest retained; do not use an older installer to uninstall\n[plangate] update: agents/existing.md\n[plangate] update: agents/new.md\n[plangate] update: skills/example/SKILL.md\n[plangate] update: skills/example/sub/data.txt\n'
+
+======================================================================
+FAIL: test_legacy_manifest_followed_by_install_and_uninstall (__main__.InstallerTests.test_legacy_manifest_followed_by_install_and_uninstall)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 150, in test_legacy_manifest_followed_by_install_and_uninstall
+    self.install(expect=(WARN_LEGACY, DOC_REF, 'protected existing: agents/existing.md'))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 73, in run_installer
+    self.assertIn(text, result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'WARNING: legacy manifest found' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-ni359zic/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-ni359zic/target (v1.0.0)\n[plangate] legacy manifest retained; do not use an older installer to uninstall\n[plangate] protected existing: agents/existing.md\n[plangate] copy: agents/new.md\n[plangate] copy: skills/example/SKILL.md\n[plangate] copy: skills/example/sub/data.txt\n'
+
+======================================================================
+FAIL: test_legacy_manifest_never_authorizes_deletion (__main__.InstallerTests.test_legacy_manifest_never_authorizes_deletion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 141, in test_legacy_manifest_never_authorizes_deletion
+    self.uninstall(rc=1, expect=(NOTHING_REMOVED, 'Migrating from a v1 manifest', DOC_REF))
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 82, in uninstall
+    return self.run_installer('--uninstall', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : [plangate] legacy manifest retained; do not use an older installer to uninstall
+[plangate] no verified ownership manifest; all files retained
+
+
+======================================================================
+FAIL: test_legacy_only_dry_run_writes_nothing (__main__.InstallerTests.test_legacy_only_dry_run_writes_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 419, in test_legacy_only_dry_run_writes_nothing
+    self.install('--force', '--dry-run', rc=1, expect=(E1, DOC_REF))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-fizts94x/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-fizts94x/target (v1.0.0)
+[plangate] legacy manifest retained; do not use an older installer to uninstall
+[dry-run] WOULD COPY: agents/existing.md
+[plangate] protected existing: agents/new.md
+[dry-run] WOULD COPY: skills/example/SKILL.md
+[dry-run] WOULD COPY: skills/example/sub/data.txt
+
+
+======================================================================
+FAIL: test_legacy_only_force_stops_before_writing (__main__.InstallerTests.test_legacy_only_force_stops_before_writing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 401, in test_legacy_only_force_stops_before_writing
+    self.install('--force', rc=1, expect=('legacy manifest found', E1, DOC_REF, 'Migrating from a v1 manifest'))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-kjchuczx/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-kjchuczx/target (v1.0.0)
+[plangate] legacy manifest retained; do not use an older installer to uninstall
+[plangate] copy: agents/existing.md
+[plangate] protected existing: agents/new.md
+[plangate] copy: skills/example/SKILL.md
+[plangate] copy: skills/example/sub/data.txt
+
+
+======================================================================
+FAIL: test_legacy_only_without_force_warns_and_proceeds (__main__.InstallerTests.test_legacy_only_without_force_warns_and_proceeds)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 407, in test_legacy_only_without_force_warns_and_proceeds
+    self.install(expect=(WARN_LEGACY, DOC_REF, 'protected existing: agents/new.md'))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 73, in run_installer
+    self.assertIn(text, result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'WARNING: legacy manifest found' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-9g1i3hom/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-9g1i3hom/target (v1.0.0)\n[plangate] legacy manifest retained; do not use an older installer to uninstall\n[plangate] copy: agents/existing.md\n[plangate] protected existing: agents/new.md\n[plangate] copy: skills/example/SKILL.md\n[plangate] copy: skills/example/sub/data.txt\n'
+
+======================================================================
+FAIL: test_migration_keeping_every_file (__main__.InstallerTests.test_migration_keeping_every_file)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 527, in test_migration_keeping_every_file
+    self.install('--force', env={'PLANGATE_SETUP_HINT': None}, expect=('copied=0 updated=0',), absent=(DONE,))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 73, in run_installer
+    self.assertIn(text, result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'copied=0 updated=0' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-3s5hntiy/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-3s5hntiy/target (v1.0.0)\n[plangate] protected existing: agents/existing.md\n[plangate] protected existing: agents/new.md\n[plangate] protected existing: skills/example/SKILL.md\n[plangate] protected existing: skills/example/sub/data.txt\n'
+
+======================================================================
+FAIL: test_migration_procedure_from_document (__main__.InstallerTests.test_migration_procedure_from_document)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 427, in test_migration_procedure_from_document
+    self.assertIn('Migrating from a v1 manifest', doc)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'Migrating from a v1 manifest' not found in '# PlanGate Claude Code Plugin 移行ガイド\n\n> 最終更新: 2026-06-04\n> 対象バージョン: `plugin/plangate/.claude-plugin/plugin.json` の `version`（正はこのファイル。本文に転記しない）\n> 対象ツール: Claude Code / Codex（両対応）\n\n## 背景・目的\n\nPlanGate は当初、`.claude/` ディレクトリを含むリポジトリ配布前提の構成でした。この構成は単一リポジトリ内では十分機能しますが、他プロジェクトへの横展開に課題があります:\n\n- 複数リポジトリに `.claude/` 設定を個別配布する手間\n- アップデート時の整合性確保\n- PlanGate 本体のカスタマイズと利用先プロジェクトの設定の混在\n\nこれらを解決するため、PlanGate の Claude Code 側機能を **plugin 形式**で配布可能にしました（`plugin/plangate/`）。本ドキュメントは、既存利用者と新規利用者双方に向けた移行・導入ガイドです。\n\n## デュアル運用の前提\n\n本 plugin は、既存の `.claude/` 構成と **併存可能**に設計されています:\n\n- `.claude/` 側は削除せず温存\n- plugin 側を追加導入することで、両方を並列利用可能\n- 呼び出し時の優先順位は Claude Code の内部仕様に従う\n- 明示的に plugin 側を呼ぶ場合: `plangate:<skill/agent>` prefix を使用\n\nこのため、**既存利用者は急いで移行する必要はありません**。plugin の安定性を確認してから段階的に移行できます。\n\n## インストール方法\n\n### Marketplace から 1 コマンド（推奨）\n\n```bash\n# Claude Code セッション内\n/plugin marketplace add s977043/PlanGate\n/plugin install plangate\n\n# CLI から\nclaude plugin marketplace add s977043/PlanGate && claude plugin install plangate\ncodex plugin marketplace add s977043/PlanGate && codex plugin add plangate@plangate\n```\n\n> **Codex は 2 段階**: `marketplace add`（marketplace 登録）だけでは plugin はロードされません。`codex plugin add plangate@plangate` まで実行してください。`codex plugin list` が `installed, enabled` になれば完了です。`.codex/skills/` へ直接展開したい場合は clone 後に `sh install.sh --codex`（別経路。`codex plugin add` は実行されません）。\n\n### install.sh を使う\n\n```bash\ngit clone https://github.com/s977043/plangate.git ~/plangate\ncd path/to/your-project\nsh ~/plangate/install.sh   # .claude/ と .codex/ を自動検出\n```\n\n## 同梱範囲\n\n> **版と件数の正**: 同梱物の version は `plugin/plangate/.claude-plugin/plugin.json` の\n> `version` が正です（本文に版番号を転記しません）。各カテゴリの **全一覧の正は\n> [`plugin/plangate/README.md`](../plugin/plangate/README.md) の `### Agents` /\n> `### Skills` / `### Commands` / `### Rules`** にある再現コマンドの出力です。\n> 本ページの表は**役割の説明を目的とした抜粋**であり、**件数は契約値として\n> 扱わないでください**。\n\n### Skills\n\n全一覧は [`plugin/plangate/README.md`](../plugin/plangate/README.md) の `### Skills` を参照。以下は役割説明のための**抜粋**:\n\n| Skill | 役割 |\n|-------|------|\n| `brainstorming` | アイデア → 設計書（PBI INPUT PACKAGE）への昇華 |\n| `diff-audit` | 変更内容の体系的セルフレビュー（C-1 チェック項目一式 / 旧 self-review。項目定義の正本: [`docs/working/templates/review-self.md`](working/templates/review-self.md)） |\n| `subagent-driven-development` | サブエージェント駆動の2段階レビュー開発 |\n| `systematic-debugging` | エビデンスベースの体系的デバッグ |\n| `codex-multi-agent` | Codex マルチエージェント連携 |\n| `subagent-team-design` | タスク規模・モードに応じたマルチエージェントチーム設計（旧 setup-team、#800 で改名） |\n| `intent-classifier` | User Request を 8 分類（feature/bug/refactor/exploratory 等） |\n| `skill-policy-router` | Intent + Mode → GatePolicy（requiredSkills 等）決定 |\n| `evidence-ledger` | 証拠記録・Completion Gate 連携 |\n| `design-gate` | high-risk 以上での設計 Artifact 8 項目必須チェック |\n| `review-gate` | 6 観点レビュー・critical finding → Completion Gate ブロック |\n| `context-packager` | Allowed Context 6 要素の構造化出力 |\n| `subagent-dispatch` | 依存関係グラフ生成・並列実行可能タスク特定・dispatch |\n| `pr-decision` | Evidence Ledger + Review Gate から APPROVE/BLOCK/CONDITIONAL 判定 |\n\n### Commands\n\n全一覧は [`plugin/plangate/README.md`](../plugin/plangate/README.md) の `### Commands` を参照。\n\n| Command | 役割 |\n|---------|------|\n| `/working-context` | チケット単位の作業コンテキスト管理 |\n| `/ai-dev-workflow` | PlanGate ワークフロー起動（plan → exec 等） |\n| `/ai-loop-workflow` | ai-loop-workflow（human-on-the-loop 裁定ループ）の明示起動 |\n| `/codex-mvp-split` | Codex 向け MVP / バックログ分割 |\n| `/plangate-setup` | PlanGate セットアップ（setup-coordinator へ委譲） |\n\n### Agents\n\n責務別エージェント定義を同梱（全一覧は [`plugin/plangate/README.md` の `### Agents`](../plugin/plangate/README.md) を参照）。主要なもの:\n\n| Agent | 役割 |\n|-------|------|\n| `workflow-conductor` | PlanGate 全フェーズの制御 |\n| `spec-writer` | PBI → plan/todo/test-cases 生成 |\n| `implementer` | TDD 実装 |\n| `linter-fixer` | L-0 リンター自動修正 |\n| `acceptance-tester` | V-1 受入検査 |\n| `code-optimizer` | V-2 コード最適化 |\n| `orchestrator` | 親 PBI 分解・統合の最終統括 |\n| `qa-reviewer` | handoff 中核作成・要件適合確認 |\n\n上表以外にも同梱エージェントがあります。**同梱されている全エージェント名の正**は\n[`plugin/plangate/README.md`](../plugin/plangate/README.md) の `### Agents` に置いた再現コマンドの出力です\n（このページに名前を再掲すると、追加・削除のたびに片側だけ腐るため再掲しません）。\n\n### Rules\n\n全一覧は [`plugin/plangate/README.md`](../plugin/plangate/README.md) の `### Rules` を参照。\n\n| Rule | 内容 |\n|------|------|\n| `hybrid-architecture.md` | v7 ハイブリッドアーキテクチャ Rule 1〜5（配置責務） |\n| `mode-classification.md` | 5 段階モード分類基準（ultra-light/light/standard/high-risk/critical） |\n| `orchestrator-mode.md` | Orchestrator Mode の Gate 条件・AI 自己完結禁止条項 |\n| `responsibility-classes.md` | 責務 4 分類（AI/Human/CI/Workflow-owned） |\n| `review-principles.md` | CI/ローカル共通のレビュー判定フレーム |\n| `working-context.md` | `docs/working/` 配下の作業コンテキスト管理ルール |\n\n> 注: `design-gate` / `review-gate` / `evidence-ledger` 等は **rules ではなく skills** として `plugin/plangate/skills/` に同梱されています。\n\n## 対象外の理由\n\n### プロジェクト固有 agents (plugin 未同梱)\n\n以下は特定プロジェクトのインフラ/フレームワーク前提を持つため、汎用配布には不適合です:\n\n| Agent | 固有前提 |\n|-------|---------|\n| `backend-specialist` | Laravel 11、クリーンアーキテクチャ |\n| `frontend-specialist` | TypeScript、特定フレームワーク |\n| `database-architect` | PostgreSQL 16、Eloquent ORM |\n| `devops-engineer` | AWS ECS + CodeBuild + CodeDeploy + Terraform |\n\n**入手方法**: 必要に応じ、plangate リポジトリから個別にコピー:\n\n```bash\ngit clone https://github.com/s977043/plangate.git\ncp plangate/.claude/agents/backend-specialist.md your-project/.claude/agents/\n```\n\n### 専門用途 agents (plugin 未同梱)\n\n以下は opt-in 想定のため、本 plugin には含めません。必要時に手動追加、または将来的に別 plugin として提供予定:\n\n- `security-auditor`, `penetration-tester`, `performance-optimizer`\n\n### 補助 agents (plugin 未同梱)\n\n運用熟成後に追加検討:\n\n- `migration-agent`, `research-analyst`, `explorer-agent`, `project-planner`, `retrospective-analyst`, `scrum-master`, `agile-coach`, `documentation-writer`, `debugger`, `prompt-engineer`, `orchestrator`, `claude-code-reviewer`, `skill-designer`, `test-engineer`, `release-manager`\n\n※ `test-engineer` と `release-manager` は現時点で `.claude/agents/` に存在しません（implementer が兼務、release-manager は critical モード時のみ必要）。\n\n### Codex CLI 対応\n\n本 plugin は **Claude Code と Codex の両方に対応**しています。\n\n- **Claude Code**: `plugin/plangate/` 配下の agents / skills / commands / rules を使用\n- **Codex**: `codex plugin marketplace add s977043/PlanGate` **＋** `codex plugin add plangate@plangate`（2 段階。marketplace 登録だけでは plugin はロードされない）。または `install.sh --codex` で `.codex/skills/` へ直接展開\n\n詳細は [plugin/plangate/README.md の Codex インストール手順](../plugin/plangate/README.md) を参照してください。\n\n## Plugin 内 Rules 参照規則\n\nplugin 内 agents から rules を参照する場合、plugin ルート相対パスを使用:\n\n```markdown\n> 判定基準の正本: `plugin/plangate/rules/mode-classification.md`\n```\n\n従来の `.claude/rules/` 参照は legacy 側で有効、plugin 側では書き換え済み。\n\n## Plugin 内 Agent/Skill 呼び出し規則\n\n### Skills\n\n```\n# 基盤系（5）\nplangate:brainstorming\nplangate:diff-audit\nplangate:subagent-driven-development\nplangate:systematic-debugging\nplangate:codex-multi-agent\n\n# Control OS / 統制系（plugin 同梱の統制スキル群）\nplangate:subagent-team-design\nplangate:intent-classifier\nplangate:skill-policy-router\nplangate:evidence-ledger\nplangate:design-gate\nplangate:review-gate\nplangate:context-packager\nplangate:subagent-dispatch\nplangate:pr-decision\n```\n\n### Agents\n\n```python\nTask(subagent_type="plangate:workflow-conductor", ...)\nTask(subagent_type="plangate:spec-writer", ...)\n# ...他も同様\n```\n\n### Commands\n\nCommands は `/command-name` 形式でそのまま呼び出し可能。解決順（plugin vs legacy）は Claude Code 内部仕様に従う。\n\n## 手動コピー版からの移行（#224）\n\n`.claude/commands/` 等を手動コピー / 派生して運用している消費側\n（ai-agent-template / growth-lab 等）向けの **手動コピー起点の移行手順**・\n**Plugin 安定性宣言**・**バージョン同期メカニズム（release archive 方式）**・\n**カスタマイズ API（overlay precedence）** の正本は\n[`docs/ai/plugin-stability-and-sync.md`](ai/plugin-stability-and-sync.md)。\n本ドキュメント（段階移行・FAQ）と併用する。\n\n## 既存利用者向け段階的移行手順\n\n### Phase 1: 評価（推奨: 1 週間程度）\n\n```bash\n# 1. plugin/plangate/ の存在を確認\nls plugin/plangate/\n\n# 2. 既存の .claude/ と並行稼働させ、違和感なく使えるかテスト\n# plugin 経由と legacy 経由の両方を使ってみる\n```\n\n### Phase 2: 部分移行\n\n特定プロジェクトで plugin 側に切り替えたい場合、Claude Code の plugin 有効化設定を変更:\n\n- 対象プロジェクトの `.claude/settings.json` で plugin を有効化\n- プロジェクト固有の拡張（backend-specialist 等）は `.claude/agents/` に残す\n\n### Phase 3: 完全移行（将来、オプション）\n\nplugin の安定性を十分確認後、以下を段階的に実施:\n\n- プロジェクトローカルの `.claude/{skills,commands,agents,rules}/` のうち、plugin で代替可能なものを削除\n- プロジェクト固有のカスタマイズは `.claude/` に残す\n- plugin は読み取り専用の base layer、`.claude/` は project-specific override として使い分け\n\n**注意**: 完全移行は必須ではありません。デュアル運用のままでも問題ありません。\n\n## 将来計画\n\n### 完了済み（〜2026-04）\n\n- [x] Plugin の runtime 検証（統合）完了\n- [x] Plugin バージョン 0.5.0（Gate 基盤・エージェント統制スキル追加）\n- [x] plugin 利用例の collection（`examples/` に追加）\n- [x] 多言語化（`README.md` 日本語化、英語版を `README_en.md` として分離）\n- [x] CLI テストスイート（`tests/run-tests.sh`）と CI workflow\n- [x] Workflow DSL (YAML) を `bin/plangate validate --mode` から参照（v8.0.0 / v8.1.0）\n- [x] Provider CLI 統合: Gemini review (`bin/plangate review`) / OpenCode exec (`bin/plangate exec`)（v8.1.0）\n\n### 短期（〜3 ヶ月）\n\n- [ ] Hooks の実装本体（deterministic hooks: lint 自動実行、C-1 トリガー等）\n- [ ] Workflow DSL を実行層に接続（現在は CLI 検証のみ。ランタイム実行ループ未統合）\n\n### 長期（6 ヶ月〜）\n\n- [ ] Marketplace 公開の検討（Claude Code 公式 marketplace）\n- [ ] Codex CLI との統合 plugin（別 package として）\n\n※ 上記は現時点の構想であり、確約ではありません。\n\n## FAQ\n\n### Q. plugin を入れると既存の `.claude/` は動かなくなりますか？\n\n**A.** いいえ。デュアル運用により、既存の `.claude/` はそのまま動作します。\n\n### Q. plugin 版と `.claude/` 版で挙動に違いはありますか？\n\n**A.** 同梱されている skills / commands / agents / rules の **内容は原本と完全一致**（rules 参照パスのみ plugin 内パスに書き換え）です。挙動の差はありません。\n\n### Q. 自分のプロジェクト固有 agents を plugin に追加したい\n\n**A.** 本 plugin 自体の改変は推奨しません。代わりに、利用先プロジェクトの `.claude/agents/` に配置してください。Claude Code は plugin 側と project 側を統合して認識します。\n\n### Q. Codex CLI でも使える？\n\n**A.** はい。`codex plugin marketplace add s977043/PlanGate` **に続けて** `codex plugin add plangate@plangate` を実行してください（marketplace 登録だけでは plugin はロードされません）。`.codex/skills/` へ直接展開する場合は `sh install.sh --codex` を使います。Claude Code と Codex 両対応の `.claude-plugin/marketplace.json` と、Codex 用の `plugin/plangate/.codex-plugin/plugin.json` が含まれています。\n\n### Q. 既存の `ai-dev-workflow` command がどう動くか分からない\n\n**A.** plugin 導入前: `.claude/commands/ai-dev-workflow.md` が呼ばれる。plugin 導入後: Claude Code の解決順に依存（plugin 優先 or 同名の後勝ち）。明示的に plugin 側を呼ぶ場合は `plangate:ai-dev-workflow` 形式を試してください（runtime 検証推奨）。\n\n## 参考リンク\n\n- 親 Issue: [#16](https://github.com/s977043/plangate/issues/16)\n- 子 Issues:\n  - [#17 skeleton](https://github.com/s977043/plangate/issues/17)\n  - [#18 skills + commands](https://github.com/s977043/plangate/issues/18)\n  - [#19 agents + rules](https://github.com/s977043/plangate/issues/19)\n  - [#20 README + migration note (this doc)](https://github.com/s977043/plangate/issues/20)\n- Plugin manifest: [plugin/plangate/.claude-plugin/plugin.json](../plugin/plangate/.claude-plugin/plugin.json)\n- Plugin README: [plugin/plangate/README.md](../plugin/plangate/README.md)\n'
+
+======================================================================
+FAIL: test_no_completion_hint_without_changes (__main__.InstallerTests.test_no_completion_hint_without_changes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 552, in test_no_completion_hint_without_changes
+    self.install(env=unset, expect=('copied=0 updated=0 protected=4',), absent=(DONE,))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 73, in run_installer
+    self.assertIn(text, result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'copied=0 updated=0 protected=4' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-161yb7xu/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-161yb7xu/target (v1.0.0)\n[plangate] protected existing: agents/existing.md\n[plangate] protected existing: agents/new.md\n[plangate] protected existing: skills/example/SKILL.md\n[plangate] protected existing: skills/example/sub/data.txt\n'
+
+======================================================================
+FAIL: test_real_macos_tmp_target (__main__.InstallerTests.test_real_macos_tmp_target)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 565, in test_real_macos_tmp_target
+    self.install(target=Path(base) / 'proj')
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-8newlz58/repo/plugin/plangate → /tmp/plangate-1636-ciark_d1/proj (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_root_repointed_to_copy_is_not_deleted (__main__.InstallerTests.test_root_repointed_to_copy_is_not_deleted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 364, in test_root_repointed_to_copy_is_not_deleted
+    self.install(target=link)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-oci8bjg8/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-oci8bjg8/l (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_root_spellings_share_one_record (__main__.InstallerTests.test_root_spellings_share_one_record)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 344, in test_root_spellings_share_one_record
+    self.install(target=self.root / 'l')
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-sx8blf0h/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-sx8blf0h/l (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_symlink_root_file_replaced_with_symlink_is_not_deleted (__main__.InstallerTests.test_symlink_root_file_replaced_with_symlink_is_not_deleted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 321, in test_symlink_root_file_replaced_with_symlink_is_not_deleted
+    self.install(target=link)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-u46e0oad/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-u46e0oad/l (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_symlink_root_parent_replaced_after_install_is_not_traversed (__main__.InstallerTests.test_symlink_root_parent_replaced_after_install_is_not_traversed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 307, in test_symlink_root_parent_replaced_after_install_is_not_traversed
+    self.install(target=link)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-u_qxpou3/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-u_qxpou3/l (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_symlink_root_with_symlinked_parent_inside_is_not_written (__main__.InstallerTests.test_symlink_root_with_symlinked_parent_inside_is_not_written)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 298, in test_symlink_root_with_symlinked_parent_inside_is_not_written
+    self.install(target=link, expect=('protected symlink: agents/new.md',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-_dppflq7/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-_dppflq7/l (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_symlinked_ancestor_target_installs_and_uninstalls (__main__.InstallerTests.test_symlinked_ancestor_target_installs_and_uninstalls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 274, in test_symlinked_ancestor_target_installs_and_uninstalls
+    self.install(target=target, absent=('symlink in target path',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-f2_j11ms/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-f2_j11ms/link/proj (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_target_itself_symlink_dotfiles (__main__.InstallerTests.test_target_itself_symlink_dotfiles)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 285, in test_target_itself_symlink_dotfiles
+    self.install(target=dot)
+    ~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-1t0jdnvl/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-1t0jdnvl/dot (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_target_resolving_to_distribution_source (__main__.InstallerTests.test_target_resolving_to_distribution_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 589, in test_target_resolving_to_distribution_source
+    self.install(target=link, expect=('protected existing',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-az3xx7dw/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-az3xx7dw/l (v1.0.0)
+[plangate] ERROR: symlink in target path
+
+
+======================================================================
+FAIL: test_uninstall_without_any_manifest_fails (__main__.InstallerTests.test_uninstall_without_any_manifest_fails) (args=())
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 539, in test_uninstall_without_any_manifest_fails
+    self.uninstall(*args, rc=1, expect=(NOTHING_REMOVED,), absent=('Migrating from a v1 manifest',))
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 82, in uninstall
+    return self.run_installer('--uninstall', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : [plangate] no verified ownership manifest; all files retained
+
+
+======================================================================
+FAIL: test_uninstall_without_any_manifest_fails (__main__.InstallerTests.test_uninstall_without_any_manifest_fails) (args=('--dry-run',))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 539, in test_uninstall_without_any_manifest_fails
+    self.uninstall(*args, rc=1, expect=(NOTHING_REMOVED,), absent=('Migrating from a v1 manifest',))
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 82, in uninstall
+    return self.run_installer('--uninstall', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : [plangate] no verified ownership manifest; all files retained
+
+
+======================================================================
+FAIL: test_unresolved_symlink_rejected_for_dry_run_and_uninstall (__main__.InstallerTests.test_unresolved_symlink_rejected_for_dry_run_and_uninstall)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 387, in test_unresolved_symlink_rejected_for_dry_run_and_uninstall
+    self.install('--dry-run', target=self.root / 'dang', rc=1, expect=('unresolved symlink in target path',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 73, in run_installer
+    self.assertIn(text, result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'unresolved symlink in target path' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-1n24whgp/repo/plugin/plangate → /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-1n24whgp/dang (v1.0.0)\n[plangate] ERROR: symlink in target path\n'
+
+======================================================================
+FAIL: test_unresolved_symlink_targets_are_rejected (__main__.InstallerTests.test_unresolved_symlink_targets_are_rejected) (target='dang')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 380, in test_unresolved_symlink_targets_are_rejected
+    self.install(target=target, cwd=self.root, rc=1, expect=('unresolved symlink in target path',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 73, in run_installer
+    self.assertIn(text, result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'unresolved symlink in target path' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-gqn09jgf/repo/plugin/plangate → dang (v1.0.0)\n[plangate] ERROR: symlink in target path\n'
+
+======================================================================
+FAIL: test_unresolved_symlink_targets_are_rejected (__main__.InstallerTests.test_unresolved_symlink_targets_are_rejected) (target='d/x')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 380, in test_unresolved_symlink_targets_are_rejected
+    self.install(target=target, cwd=self.root, rc=1, expect=('unresolved symlink in target path',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 73, in run_installer
+    self.assertIn(text, result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'unresolved symlink in target path' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-gqn09jgf/repo/plugin/plangate → d/x (v1.0.0)\n[plangate] ERROR: symlink in target path\n'
+
+======================================================================
+FAIL: test_unresolved_symlink_targets_are_rejected (__main__.InstallerTests.test_unresolved_symlink_targets_are_rejected) (target='d/../y')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 380, in test_unresolved_symlink_targets_are_rejected
+    self.install(target=target, cwd=self.root, rc=1, expect=('unresolved symlink in target path',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 71, in run_installer
+    self.assertEqual(result.returncode, rc, result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : [1;32m[plangate][0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-gqn09jgf/repo/plugin/plangate → d/../y (v1.0.0)
+[plangate] copy: agents/existing.md
+[plangate] copy: agents/new.md
+[plangate] copy: skills/example/SKILL.md
+[plangate] copy: skills/example/sub/data.txt
+
+
+======================================================================
+FAIL: test_unresolved_symlink_targets_are_rejected (__main__.InstallerTests.test_unresolved_symlink_targets_are_rejected) (target='loop-a')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 380, in test_unresolved_symlink_targets_are_rejected
+    self.install(target=target, cwd=self.root, rc=1, expect=('unresolved symlink in target path',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 79, in install
+    return self.run_installer('--claude', *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 73, in run_installer
+    self.assertIn(text, result.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'unresolved symlink in target path' not found in '\x1b[1;32m[plangate]\x1b[0m Claude Code: /private/tmp/claude-502/s/404435225184/scratchpad/tmp/plangate-1636-gqn09jgf/repo/plugin/plangate → loop-a (v1.0.0)\n[plangate] ERROR: symlink in target path\n'
+
+======================================================================
+FAIL: test_unresolved_symlink_targets_are_rejected (__main__.InstallerTests.test_unresolved_symlink_targets_are_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1636/tests/test_installer_ownership.py", line 382, in test_unresolved_symlink_targets_are_rejected
+    self.assertFalse(os.path.lexists(self.root / name), name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : y
+
+----------------------------------------------------------------------
+Ran 41 tests in 8.005s
+
+FAILED (failures=30)

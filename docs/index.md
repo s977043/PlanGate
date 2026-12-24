@@ -1,16 +1,18 @@
 # PlanGate
 
-[English quickstart](./pages/guides/first-plan-en.md)
+**AI駆動開発の品質を、計画からつくる。**
 
-PlanGate は、AI コーディングエージェントをプロダクション開発で扱うためのゲート型ワークフローです。
+PlanGate は、担当者と AI が実装前に「何を変えるか」「何を変えないか」「どう確かめるか」を決め、実装後にその条件を満たしたかを検証するための OSS です。計画や進捗、判断の根拠をファイルに残すので、作業を中断しても Claude Code と Codex の間で引き継げます。
 
-PlanGate は **「計画の精度が実装品質を方向づける」** という前提に立ち、まず高精度な計画を作り、それを承認ゲート（C-3 / C-4）と検証で守りながら実装まで漏らさず運びます。「計画を承認しないと AI は 1 行もコードを書けない」という関所モデルは、その計画品質を実装へ確実に着地させるための仕組みです。PBI から計画、承認、実装、検証、handoff までを構造化します（因果の正本: [PlanGate ガイド「品質の発生源は計画側にある」](./plangate.md#実装段階のwチェック)）。
+承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。Marketplace 版には承認を強制する Hook は同梱されません。
+
+[導入手順を見る](./pages/guides/getting-started.md) · [導入済みの方は最初の計画を作る](./pages/guides/first-plan.md) · [English quickstart](./pages/guides/first-plan-en.md)
 
 ![Harness Engineering と PlanGate の関係](assets/harness-plangate-readme-dark-v2.png)
 
 ## 新規利用者: 最初に読む
 
-導入済みの方は [Claude Code・Codex で初めての計画を作る](./pages/guides/first-plan.md) から始められます。
+たとえば「同じ通知が 2 回届く」という相談なら、同じ ID の通知をどの範囲で 1 回にまとめるか、実装前に決めます。[計画と検証の考え方](./plangate.md#実装段階のwチェック)も参照してください。
 
 PlanGate を初めて知った方は、まず **[Why PlanGate][why-plangate]**（約 3 分）で「自分に必要か」を判断してください。その後、以下の順に **15-30 分** で読むことを推奨します。
 

@@ -1,0 +1,46 @@
+test_ascii_stdout_does_not_fail_after_writing (__main__.InstallerTests.test_ascii_stdout_does_not_fail_after_writing) ... ok
+test_broken_or_dangling_legacy_manifest_is_not_read (__main__.InstallerTests.test_broken_or_dangling_legacy_manifest_is_not_read) ... ok
+test_ctime_only_change_is_retained (__main__.InstallerTests.test_ctime_only_change_is_retained) ... ok
+test_existing_symlinked_parent_is_not_written (__main__.InstallerTests.test_existing_symlinked_parent_is_not_written) ... ok
+test_force_protects_unowned_and_edited_files (__main__.InstallerTests.test_force_protects_unowned_and_edited_files) ... ok
+test_force_updates_owned_unchanged_file (__main__.InstallerTests.test_force_updates_owned_unchanged_file) ... ok
+test_hint_commands_run_from_another_directory (__main__.InstallerTests.test_hint_commands_run_from_another_directory) ... ok
+test_install_dry_run_does_not_write (__main__.InstallerTests.test_install_dry_run_does_not_write) ... ok
+test_legacy_and_v2_coexisting (__main__.InstallerTests.test_legacy_and_v2_coexisting) ... ok
+test_legacy_manifest_followed_by_install_and_uninstall (__main__.InstallerTests.test_legacy_manifest_followed_by_install_and_uninstall) ... ok
+test_legacy_manifest_never_authorizes_deletion (__main__.InstallerTests.test_legacy_manifest_never_authorizes_deletion) ... ok
+test_legacy_only_dry_run_writes_nothing (__main__.InstallerTests.test_legacy_only_dry_run_writes_nothing) ... ok
+test_legacy_only_force_stops_before_writing (__main__.InstallerTests.test_legacy_only_force_stops_before_writing) ... ok
+test_legacy_only_without_force_warns_and_proceeds (__main__.InstallerTests.test_legacy_only_without_force_warns_and_proceeds) ... ok
+test_malformed_v2_manifest_fails_closed (__main__.InstallerTests.test_malformed_v2_manifest_fails_closed) ... ok
+test_metadata_edit_is_protected (__main__.InstallerTests.test_metadata_edit_is_protected) ... ok
+test_migration_keeping_every_file (__main__.InstallerTests.test_migration_keeping_every_file) ... ok
+test_migration_procedure_from_document (__main__.InstallerTests.test_migration_procedure_from_document) ... ok
+test_missing_receipt_expires_on_uninstall (__main__.InstallerTests.test_missing_receipt_expires_on_uninstall) ... ok
+test_modified_file_survives_uninstall_after_reinstall (__main__.InstallerTests.test_modified_file_survives_uninstall_after_reinstall) ... ok
+test_no_completion_hint_without_changes (__main__.InstallerTests.test_no_completion_hint_without_changes) ... ok
+test_parent_replaced_with_symlink_is_not_traversed (__main__.InstallerTests.test_parent_replaced_with_symlink_is_not_traversed) ... ok
+test_preexisting_and_new_file_lifecycle (__main__.InstallerTests.test_preexisting_and_new_file_lifecycle) ... ok
+test_real_macos_tmp_target (__main__.InstallerTests.test_real_macos_tmp_target) ... ok
+test_reinstall_preserves_owned_file (__main__.InstallerTests.test_reinstall_preserves_owned_file) ... ok
+test_root_repointed_to_copy_is_not_deleted (__main__.InstallerTests.test_root_repointed_to_copy_is_not_deleted) ... ok
+test_root_spellings_share_one_record (__main__.InstallerTests.test_root_spellings_share_one_record) ... ok
+test_same_content_replacement_is_protected (__main__.InstallerTests.test_same_content_replacement_is_protected) ... ok
+test_symlink_replacement_does_not_delete_target (__main__.InstallerTests.test_symlink_replacement_does_not_delete_target) ... ok
+test_symlink_root_file_replaced_with_symlink_is_not_deleted (__main__.InstallerTests.test_symlink_root_file_replaced_with_symlink_is_not_deleted) ... ok
+test_symlink_root_parent_replaced_after_install_is_not_traversed (__main__.InstallerTests.test_symlink_root_parent_replaced_after_install_is_not_traversed) ... ok
+test_symlink_root_with_symlinked_parent_inside_is_not_written (__main__.InstallerTests.test_symlink_root_with_symlinked_parent_inside_is_not_written) ... ok
+test_symlinked_ancestor_target_installs_and_uninstalls (__main__.InstallerTests.test_symlinked_ancestor_target_installs_and_uninstalls) ... ok
+test_symlinked_manifest_is_rejected (__main__.InstallerTests.test_symlinked_manifest_is_rejected) ... ok
+test_target_itself_symlink_dotfiles (__main__.InstallerTests.test_target_itself_symlink_dotfiles) ... ok
+test_target_resolving_to_distribution_source (__main__.InstallerTests.test_target_resolving_to_distribution_source) ... ok
+test_uninstall_dry_run_does_not_write_and_matches_candidates (__main__.InstallerTests.test_uninstall_dry_run_does_not_write_and_matches_candidates) ... ok
+test_uninstall_without_any_manifest_fails (__main__.InstallerTests.test_uninstall_without_any_manifest_fails) ... ok
+test_unresolved_symlink_rejected_for_dry_run_and_uninstall (__main__.InstallerTests.test_unresolved_symlink_rejected_for_dry_run_and_uninstall) ... ok
+test_unresolved_symlink_targets_are_rejected (__main__.InstallerTests.test_unresolved_symlink_targets_are_rejected) ... ok
+test_user_added_file_inside_owned_directory_survives (__main__.InstallerTests.test_user_added_file_inside_owned_directory_survives) ... ok
+
+----------------------------------------------------------------------
+Ran 41 tests in 16.079s
+
+OK

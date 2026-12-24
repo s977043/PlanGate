@@ -32,14 +32,20 @@ v7 で文書化されたハイブリッド設計の基本は、統制を保ち�
 
 ```text
 Intent / PBI
-    ↓
-統制層：GATE / STATUS / APPROVAL / ARTIFACT
-    │ 進行可否・承認・正本・状態
-    ↓
-実行層：Workflow ─ Skill ─ Agent
-    │   工程       手順    担当責務
-    ↓
-成果物・検証証拠・handoff → 次の判断
+  ↓
+統制層
+  進行可否・承認・正本・状態
+  GATE / STATUS
+  APPROVAL / ARTIFACT
+  ↓
+実行層
+  Workflow（工程）
+  Skill（手順）
+  Agent（担当責務）
+  ↓
+成果物・検証証拠・handoff
+  ↓
+次の判断
 ```
 
 | 層 | 決めること | 決めないこと |
@@ -58,11 +64,15 @@ Intent / PBI
 Prompt Assembly の設計では、プロンプト内の構造を base contract、phase contract、risk mode contract、model adapter の 4 層に分けます。各実行環境での組み立て方は実装側で扱います。Hook、Tool Policy、CLI validate はプロンプトとは別の責務です。
 
 ```text
-base contract      不変の実行契約
-+ phase contract   工程ごとの成功条件
-+ risk mode        リスクに応じた検証深度
-+ model adapter    モデル特性に合わせた補正
-= プロンプトの構成（設計）
+プロンプトの構成（設計）
+  base contract
+    不変の実行契約
++ phase contract
+    工程ごとの成功条件
++ risk mode
+    リスク別の検証深度
++ model adapter
+    モデル特性に合わせた補正
 ```
 
 Context Lifecycle は、長い会話をそのまま引き継ぐのでなく、計画・状態・判断・証拠を checkpoint にして必要な情報を読み直す方針です。standard 以上の規定された切り替えでは fresh context を使用します。セッションの変更は承認状態や RunState のリセットではありません。
@@ -74,13 +84,16 @@ Context Lifecycle は、長い会話をそのまま引き継ぐのでなく、�
 標準的な計画フローでは、人間が目的とスコープを定義し、AI が確認質問・事前メトリクス検証・代替案比較を経て計画を構造化します。
 
 ```text
-PBI → 確認質問・事前検証 → アプローチ比較
-              ↓
-    plan / todo / test-cases
-              ↓
-    C-1 → C-2（適用時）→ C-3（着手判断）
-              ↓
-    実装・検証 → PR → 人間の C-4
+PBI
+  ↓ 確認質問・事前検証
+  ↓ アプローチ比較
+plan / todo / test-cases
+  ↓ C-1
+  ↓ C-2（適用時）
+  ↓ C-3（着手判断）
+実装・検証
+  ↓ PR
+人間の C-4
 ```
 
 | 成果物 | 役割 |
@@ -131,10 +144,15 @@ Task Mode はタスクのリスク・複雑さ、Level は導入する能力の�
 ```text
 導入 Level（Task Mode とは別）
 1 計画承認
-  → 2 handoff
-    → 3 hooks / validate
-      → 4 metrics / outcome review
-        → 5 eval / timeline（一部 experimental）
+  ↓
+2 handoff
+  ↓
+3 hooks / validate
+  ↓
+4 metrics / outcome review
+  ↓
+5 eval / timeline
+  （一部 experimental）
 ```
 
 出典: [Mode 分類](https://github.com/s977043/PlanGate/blob/e8d977fd5a496134af6a79d20ec76544f791c8fd/plugin/plangate/rules/mode-classification.md)、[段階的導入ガイド](https://github.com/s977043/PlanGate/blob/e8d977fd5a496134af6a79d20ec76544f791c8fd/docs/staged-adoption-guide.md)、[README](https://github.com/s977043/PlanGate/blob/e8d977fd5a496134af6a79d20ec76544f791c8fd/README.md)。
@@ -162,9 +180,13 @@ Core Contract は承認前の production code 変更禁止、スコープ規律�
 Markdown の規範、Hook の実装、runtime への配線、実際の発火確認は区別します。プラグインをインストールしただけでは Hook 強制は有効になりません。
 
 ```text
-実装の存在 → 設定・配線・登録 → 発火実測
-                                  ├─ 禁止操作を止める
-                                  └─ 許可操作を通す
+実装の存在
+  ↓
+設定・配線・登録
+  ↓
+発火実測
+  ├─ 禁止操作を止める
+  └─ 許可操作を通す
 ```
 
 ### 失敗から得た知見

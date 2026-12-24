@@ -1,0 +1,58 @@
+# S-5 / HEAD=b9ffcbf5e26d821b0b72441ad83023050ca4cc02 / 2026-12-18 07:24
+## python3 scripts/ai-loop/test_arbiter.py
+rc=0
+OK
+## sh tests/run-tests.sh (full, same as S-0)
+rc=2 elapsed_sec=26
+[FAIL] doctor-fix TC-7: json scope behavior or privacy wrong
+  [FAIL] unit: Codex probe candidate suite failed (rc=1 ran=17)
+## PG_EXTRAS_EXCLUDE=ta-100 (Human decision 2026-12-17: ta-100 halts the runner on this machine)
+rc=2 elapsed_sec=26
+[FAIL] doctor-fix TC-7: json scope behavior or privacy wrong
+  [FAIL] unit: JSONL correlation suite failed (rc=1 ran=23)
+
+## supplement: TMPDIR=/private/var/folders/_h/ffwb9tkx52vgq63h7vgtdgq80000gp/T (physical path of the default TMPDIR)
+# reason: ta-100 and ta-101 both stop with 'output parent path must not traverse symlinks'; default TMPDIR /var/... is a symlink to /private/var/...
+### worktree HEAD b9ffcbf5: rc=2 elapsed_sec=48
+[FAIL] doctor-fix TC-7: json scope behavior or privacy wrong
+# result: physical TMPDIR did not help (ta-100 still halts) -> TMPDIR hypothesis rejected, cause unconfirmed
+
+## supplement 2: PG_EXTRAS_EXCLUDE=ta-100 ta-101 (same halting class)
+rc=1 elapsed_sec=1149
+[FAIL] doctor-fix TC-7: json scope behavior or privacy wrong
+  [FAIL] unit: GitHub attestation receipt suite failed (rc=1 ran=20)
+  [FAIL] unit: managed capture manifest suite failed (rc=1 ran=23)
+  [FAIL] unit: independent verifier suite failed (rc=1 ran=7)
+  [FAIL] unit: external verifier receipt suite failed (rc=1 ran=16)
+  [FAIL] unit: external admin admission suite failed (rc=1 ran=28)
+  [FAIL] cwd git root resolution
+  [FAIL] doctor --json target contract (rc=1 json_ok=0)
+[FAIL] TA-33 TC-03: tier 不一致: toml総数=32(expect 17)
+[FAIL] TA-33 TC-04: drift md=17 toml=32 — scripts/gen-codex-agents.sh を実行してください
+  [FAIL] TC-12: ta-100-runtime-evidence-codex-probe-candidate stage-1 classification failed — rc=1 is neither 0 nor 3 (fail-closed)
+  [FAIL] TC-12: ta-101-runtime-evidence-codex-jsonl-correlation stage-1 classification failed — rc=1 is neither 0 nor 3 (fail-closed)
+  [FAIL] TC-12: ta-103-runtime-evidence-github-attestation-receipt stage-1 classification failed — rc=1 is neither 0 nor 3 (fail-closed)
+  [FAIL] TC-12: ta-104-runtime-evidence-codex-managed-capture-manifest stage-1 classification failed — rc=1 is neither 0 nor 3 (fail-closed)
+  [FAIL] TC-12: ta-105-runtime-evidence-independent-attestation-verifier stage-1 classification failed — rc=1 is neither 0 nor 3 (fail-closed)
+  [FAIL] TC-12: ta-106-runtime-evidence-external-verifier-receipt stage-1 classification failed — rc=1 is neither 0 nor 3 (fail-closed)
+  [FAIL] TC-12: ta-107-runtime-evidence-external-admin-admission stage-1 classification failed — rc=1 is neither 0 nor 3 (fail-closed)
+  [FAIL] TC-12: ta-112-cli-project-root stage-1 classification failed — rc=1 is neither 0 nor 3 (fail-closed)
+  [FAIL] TC-12: ta-68-skill-spec-presence stage-1 classification failed — rc=1 is neither 0 nor 3 (fail-closed)
+  [FAIL] TC-02 既定 target で violation (rc=1): [spec-check] .codex/skills: SKILL.md dirs=42 openai.yaml dirs=42 field-checked=42 missing-yaml=0 orphan-yaml=0 ignored=0;[spec-check] plugin/plangate/skills: SKILL.md dirs=49 openai.yaml dirs=42 field-checked=42 missing-yaml=7 orphan-yaml=0 ignored=1;[spec-check]   ignored: README.md — reason: not a directory;[spec-check] Checked 91 skills across 2 target(s);[spec-check] VIOLATIONS (7):;  - plugin/plangate/skills/hypothesis-logger: agents/openai.yaml missing (SKILL.md exists);  - plugin/plangate/skills/plan-quality-check: agents/openai.yaml missing (SKILL.md exists);  - plugin/plangate/skills/plan-quality-reviewer: agents/openai.yaml missing (SKILL.md exists);  - plugin/plangate/skills/plangate-working-discipline: agents/openai.yaml missing (SKILL.md exists);  - plugin/plangate/skills/pr-watch: agents/openai.yaml missing (SKILL.md exists);  - plugin/plangate/skills/source-command-codex-mvp-split: agents/openai.yaml missing (SKILL.md exists);  - plugin/plangate/skills/source-command-plangate-setup: agents/openai.yaml missing (SKILL.md exists)
+  [FAIL] TC-12 配布物 root で集合が不一致: hypothesis-logger,plan-quality-check,plan-quality-reviewer,plangate-working-discipline,pr-watch,source-command-codex-mvp-split,source-command-plangate-setup
+Results: 1827 passed, 21 failed
+  [PASS] P: TC-08 (block)
+  [PASS] R: TC-08 (block)
+  [PASS] TC-08 TTL expired block
+TA-125: ho-paths.md / EH-3 parity (#1722)
+  [PASS] TC-01: AC-4 parity test ran once, not skipped, passed（ta-125: new failures 0）
+  [PASS] TC-08 展開先 arbiter テスト自立 PASS（ta-30: new failures 0）
+
+## 21 FAIL の帰属（本 PBI の変更ファイルを対象とするものは 0 件）
+# (A) S-0 と同型の環境依存（"output parent path must not traverse symlinks" 系 / cwd git root / doctor --json）:
+#     ta-10 TC-7、ta-103〜107 の unit suite 5 件、cwd git root resolution、doctor --json target contract、
+#     ta-61 TC-12 の 9 件（ta-100/101/103〜107/112/68 の standalone 分類）。S-0 では runner が ta-100 で中断し未到達だった
+# (B) worktree の未追跡ファイル（exec 開始前から存在）由来: ta-33 TC-03/TC-04（未追跡 .codex/agents/*.toml 15 件で toml=32）
+# (C) 未追跡の .agents/skills/ 7 件を sync が plugin/plangate/skills/ に写したもの（未追跡・コミットしない）由来:
+#     check-codex-skill-spec TC-02、TC-12 配布物集合の不一致
+# いずれも CI の clean checkout には存在しない条件。最終判定は CI（Human 決定 2026-12-17）
