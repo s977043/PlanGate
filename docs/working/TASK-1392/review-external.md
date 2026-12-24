@@ -818,3 +818,24 @@ Not verified: Linux and CI, the real time of two concurrent loads, stopping in `
 |---|---|---|---|
 | R-201 | closed by R-209 / R-210 | (verdict scope revision commit, 2026-12-24) | the texts of L-4 / L-5 arrived |
 | R-202〜R-219 | reflected (R-215: documented only; R-219: reported to the Human) | (verdict scope revision commit, 2026-12-24) | this revision itself has had no independent review |
+
+## Independent review of `77cfa65f` (2026-12-24)
+
+High 1, Medium 3, Low 2. The author received the organizer's list of the six findings, not the full report. On 2026-12-24 the Human approved correcting these six in the documents and pushing them; C-3, implementation, PR comments and merge are not approved. Nothing was measured again: the figures are those of `evidence/node-bound/summary.md` §8 and §11, converted or added up here.
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-220 | High-1 | High | "every other large commit" puts commits of ordinary values into the recorded group, against the rule that the group follows from the content | the 2 MiB string and "refs and a long string at both limits" hold only ordinary values | adopted: recorded commits are limited to those built from the unusual forms. The 2 MiB string moves to the judged commits and "both limits, refs and string" is added: judged 4 (was 2), recorded 4 (was 5) → plan "Which shapes are judged", item 2, ST-32b matrix, todo |
+| R-221 | Medium-1 | Medium | item 2 gives 147 ms without saying that it is converted from the minimum of 20 runs, while the verdict uses the p95; 320 / 305 ms read like upper bounds | §11: load p95 83.2 / 78.6 / 88.8 ms on a busy machine, × 2 × 1.7 = about 283 / 267 / 302 ms; commit p95 at both limits 144.9 ms × 1.7 = about 246 ms | adopted: stated that a judged shape may miss on CI, and that 320 / 305 ms are the largest found → plan item 2, "Which shapes are judged", todo handoff |
+| R-222 | Medium-2 | Medium | a stale conflict recorded between the minimal evidence and the terminal Decision makes the prepared Decision `ValidationRejected`, which the outcome table stops, against R-042 (rebuild the input) | plan text; the freshness rule allows no event in between | adopted: in this case only, #1395 loads again and rebuilds the input, at most `MAX_CONFLICTS_PER_POSITION` times at one position; not a stop. The condition is written for every prepared Decision, because R-042 already asks for the rebuild there → plan outcome table and its two exceptions, "Reserve until termination", R-042, ST-60g, #1395 handoff |
+| R-223 | Medium-3 | Medium | the remaining measurements of the ST-32b row have no group and are missing from the job time | ST-32b row against the matrix | adopted: all judged. 1,300 waits of 200 ms = 260 s. ST-32b in total up to about 922 s: judged 340 + 260 = 600 s, recorded 322 s. Replaces the 659 s of R-219 → test-cases "Further judged measurements", job time, plan item 7, Exit evidence |
+| R-224 | Low-1 | Low | "Node bound" and ST-56 say that `create_run` meets the per-commit node limit first, but it reaches neither (at most 33 values); the Replan candidate "smaller per-commit limits" names no floor | R-205; largest terminal Decision 5,349 values | adopted: wording, reference to ST-64d, floor of 5,376 values → plan "Node bound", next Replan trigger, ST-56 |
+| R-225 | Low-2 | Low | four Human decisions are missing from `decision-log.jsonl` | the log ended at 2026-12-10 | adopted: 2026-12-22 (option A), 2026-12-23 (A + B), 2026-12-24 (input limits and halt policy), 2026-12-24 (scope of the 200 ms verdict) appended; `ts` is the time of recording, the decision date is in the text → `decision-log.jsonl` |
+
+No new failure class: R-222 is an incomplete reflection of R-042 / R-216, and R-220 / R-223 of R-202.
+
+Not verified: the ST-60g outcome for the node bound after a conflict (arithmetic only), the 2 MiB string on a judged history (the 141 ms were measured on a "deep keys" history), and the durations of the further judged measurements, for which there is no estimate with these limits.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-220〜R-225 | reflected | (independent review revision commit, 2026-12-24) | this revision itself has had no independent review |

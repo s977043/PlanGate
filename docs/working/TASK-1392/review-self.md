@@ -385,3 +385,24 @@ Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WA
 | not measured | WARN — CI of this revision; the lock creation race on Linux (R-168) |
 
 Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WARN items above visible (plan.md sha256 `1e0a776b1f81172ce42cbc07b483ef3dbff05fc7852b9e3e30902557922516e1`).
+
+## C-1 simple re-run after the independent review of `77cfa65f` (2026-12-24)
+
+| item | result |
+|---|---|
+| the six findings are reflected as R-220〜R-225, one row each; design, limits and 200 ms unchanged | PASS |
+| the groups follow from the content also for commits; plan, matrix, todo and shape counts agree (judged 11 + 4, recorded 9 + 4) | PASS |
+| every measurement of the ST-32b row has a group; the job time adds up (340 + 260 + 322 = 922 s) | PASS |
+| outcome table, its two exceptions, R-042, ST-60g and the #1395 handoff agree on a Decision made outdated by a stale conflict; the rebuild is bounded | PASS as a rule (argument only); the implementation is judged by ST-60g and by #1395's tests |
+| `create_run` and the node bounds: plan "Node bound", ST-56 and ST-64d agree | PASS |
+| `review-external.md` and `decision-log.jsonl` only appended; R and ST references resolve, no duplicate ST row, fences and table columns consistent, no local path (script check) | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): p95 ≤ 200 ms per judged shape, path and further measurement; a miss returns to the Human | PASS |
+| judged shapes | WARN — may miss on CI: 147 ms is converted from the minimum; the local p95 converts to about 267〜302 ms for the three heaviest loads and 246 ms for the commit at both limits (R-221) |
+| further judged measurements | WARN — no local estimate with the present limits (R-223) |
+| recorded shapes | WARN — residual risk: load about 320 ms, commit about 305 ms, the largest found and not an upper bound (R-203 / R-221) |
+| CI job time for ST-32b | WARN — up to about 922 s against a 10-minute job limit (R-223); Human to choose |
+| stop reason for ending at a storage bound; scope of the `TypeError` fix in #1391 | WARN — Human to confirm at C-3 (R-188 / R-178) |
+| convergence | WARN — no new failure class, but this revision has had no independent review |
+| not measured | WARN — CI of this revision; the lock creation race on Linux (R-168); ST-60g for the node bound (arithmetic only) |
+
+Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WARN items above visible (plan.md sha256 `b785f5ff44fed6bc514ad86c5b871af278879af2a0fe1cc8d437f856aef329d6`).
