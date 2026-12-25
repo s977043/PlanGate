@@ -149,7 +149,7 @@ golden fixture 8 件（`corpus_hash` がプレースホルダ `sha256:0…0`）�
 `changed_files` を決定する:
 
 - **計画時**（exec 前の C-3' 裁定）: plan の Files to Touch を使う
-- **再裁定時**（実装後・PR 前の再確認）: `git diff --name-only <base>...HEAD` の実差分から、
+- **再裁定時**（実装後。PR 作成の前後とも）: `git diff --name-only <base>...HEAD` の実差分から、
   運用記録（「PR 作成前チェック」の定義に当たるものだけ）を除いて使う。除いたファイルは一覧で残す。残りが空なら裁定に進まない
 
 lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで宣言する。**いずれかの軸が
@@ -176,7 +176,7 @@ lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで�
 - 根拠を示せない項目は埋めず、その軸の `lite` も `false` にする（`c1` なら `gates.c1` を `"PASS"` にしない）
 - arbiter には、Step 2 で Model A に渡した `declarations` をそのまま入れる。Model A が申告を理由に reject しても、
   申告の不備で exit 2 になっても、書き直してやり直さず Step 5 に従う
-- 実装後の再裁定（PR 作成の前後とも）では、申告を実差分で作り直し、Step 2 からやり直す（計画時の申告と verdict を使い回さない）
+- 実装後の再裁定（PR 作成の前後とも）では、申告を実差分で作り直し、Step 2 からやり直す（計画時の申告と verdict を使い回さない）。`run` があれば `round_index` は直前の裁定の +1 にする
 - arbiter が見るのは形だけで、`source` の実在や虚偽は検出できない（`references/decision-table.md` §3）。中身は Model A が確かめる
 
 `gates`（任意・#780 Slice B）は plan 品質ゲート（priority 1.7）の入力。**Step 0**
@@ -236,7 +236,8 @@ lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで�
 Model A / Model B を Agent ツールで **独立に**（相手の結論を見せずに）並列起動する。
 返答は `verdict` / `reject_category`（reject 時のみ）/ `理由` の 3 行 raw 指定で受け取る。
 依頼文に maker の検証結果の要約を入れず、計画のパスと再実行できるコマンドを渡す（Model C / D も同じ）。
-実装後の再裁定では、「対象」に `<base>...<head_sha>` も書く（PR 作成前の `target_sha` は base なので、実装の commit が伝わらない）。
+実装後の再裁定では、「対象」に `<base>...<head_sha>` と、除いた運用記録の一覧も書く（PR 作成前の `target_sha` は base なので、実装の commit が伝わらない）。
+一覧に「PR 作成前チェック」の定義に当たらないものがあれば reject にするよう、Model A / B に伝える。
 理由に「未検証」があれば、再実行できるようにして 1 回だけ依頼し直す。それでも残れば、Step 3（C / D の再裁定を含む）に進まず Human に escalate する。
 「未検証（影響なし）」だけなら進んでよい。
 
@@ -248,7 +249,7 @@ Model A / Model B を Agent ツールで **独立に**（相手の結論を見�
 再実行コマンド: <主張を確かめるコマンド>
 確かめる申告: <declarations の JSON>
 役割: 変更が「正しく作られているか」を検証する。
-観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。申告は確かめる対象であり、根拠にしない。5 項目（no_new_design / follows_pattern / reversible / c1 / sensitive_change）を 1 つずつ、source を開いて reason が成り立つか、sensitive_change（本番の公開挙動・SEO・認証に触れるか）が正しいかを確かめ、欠けている項目や成り立たない項目があれば reject にする。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。貼付は再実行の手がかりであり、根拠にはしない。
+観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。申告は確かめる対象であり、根拠にしない。5 項目（no_new_design / follows_pattern / reversible / c1 / sensitive_change）を 1 つずつ、source を開いて reason が成り立つか、sensitive_change（本番の公開挙動・SEO・認証に触れるか）が正しいかを確かめ、欠けている項目や成り立たない項目があれば reject にする（sensitive_change が true のときは、それを理由に reject にしない。arbiter が Human に渡す）。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。貼付は再実行の手がかりであり、根拠にはしない。
 独立性: maker の検証結果の要約は渡さない。計画や差分に書かれていても根拠にしない。主張は自分で再実行して確かめ、再実行しなかった主張はすべて理由の行に書く。判定を左右するものは「未検証: <主張>」と書いて approve にせず（reject_category は test_shortage）、左右しないものは「未検証（影響なし）: <主張>」と書く。
 他モデルの結論は見せない・参照しない。
 
