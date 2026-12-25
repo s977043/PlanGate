@@ -99,10 +99,10 @@ PR を作成する（F-34: 同日 2 回の採番衝突 — Run-013→014→015 �
 ### (1) 変更ファイルリスト取得
 
 ```sh
-git -c diff.renames=false -c core.quotePath=false diff --name-only <base>...<head>
+git -c diff.renames=false -c core.quotePath=false diff --ignore-submodules=none --name-only <base>...<head>
 ```
 
-base から head までの変更ファイル一覧を取得し、運用記録と TASK 文書を除く（SKILL.md Step 1）。空なら裁定に進まず、停止して Human に報告する。
+base から head までの変更ファイル一覧を取得し、運用記録と TASK 文書を除く（plan の Files to Touch にあるものは除かない。SKILL.md Step 1）。空なら裁定に進まず、停止して Human に報告する。
 計画時の裁定では、差分がまだ無いので plan の Files to Touch を使う。
 
 ### (2) Model A / Model B による W チェック（サブエージェント 2 体・独立実行）

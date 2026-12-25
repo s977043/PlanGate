@@ -150,8 +150,8 @@ golden fixture 8 件（`corpus_hash` がプレースホルダ `sha256:0…0`）�
 
 - **計画時**（exec 前の C-3' 裁定）: plan の Files to Touch を使う
 - **再裁定時**（実装後。PR 作成の前後とも）:
-  `git -c diff.renames=false -c core.quotePath=false diff --name-only <base>...HEAD` の実差分（rename は新旧両方の名前が出る）から、
-  運用記録と TASK 文書（どちらも「PR 作成前チェック」の定義に当たるものだけ）を除いて使う。除いたファイルは別々の一覧で残す。残りが空なら裁定に進まず、停止して Human に報告する
+  `git -c diff.renames=false -c core.quotePath=false diff --ignore-submodules=none --name-only <base>...HEAD` の実差分（rename は新旧両方の名前が出る）から、
+  運用記録と TASK 文書（どちらも「PR 作成前チェック」の定義に当たるものだけ。plan の Files to Touch にあるものは除かない）を除いて使う。除いたファイルは別々の一覧で残す。残りが空なら裁定に進まず、停止して Human に報告する
 
 lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで宣言する。**いずれかの軸が
 判定不能なら false**（AC-8 安全側、虚偽宣言禁止）。
@@ -426,7 +426,7 @@ W チェックや通常のコードレビューなど、別のレビューで代
 
 運用記録は、run の保存先に置いた、この run の裁定 record・証跡・run 記録と、摩擦台帳への追記に限る。
 `plan.md`・`approvals/`・コード・テスト・設定は含めない。
-例外として、同じ PR に入れた TASK 文書（run の保存先にある `plan.md`・`pbi-input.md`・`todo.md`・`test-cases.md`）は、宣言外の変更に数えず、運用記録とは別の一覧で残す。
+例外として、同じ PR に入れた TASK 文書（`docs/working/TASK-*/` など、下のコマンドが保存先とみなす場所にある `plan.md`・`pbi-input.md`・`todo.md`・`test-cases.md`）は、宣言外の変更に数えず、運用記録とは別の一覧で残す。
 
 証跡は再試行ごとに別ファイルにし、次の 2 行を 1 つずつ書く。grader の証跡では、呼び出し側が 3 行 raw に `head_sha:` を足す。
 

@@ -125,6 +125,7 @@ EOF
 
 mkdir -p "$_t126_repo/$_T126_RUNS" "$_t126_repo/docs/working/TASK-0001" "$_t126_repo/src"
 _t126_env git init -q -b work "$_t126_repo"
+_t126_git commit -q --allow-empty -m old
 printf 'plan\n' >"$_t126_repo/docs/working/TASK-0001/plan.md"
 printf 'one\ntwo\nthree\n' >"$_t126_repo/src/keep.txt"
 printf 'before\n' >"$_t126_repo/src/設計 メモ.md"
@@ -214,11 +215,10 @@ _t126_check "未 push の commit があるローカルの base" 2 "origin/main �
 _t126_git update-ref refs/heads/main "$_t126_good"
 
 # fork からの PR: origin（fork）が古くても、PR 先の upstream を渡せば通る
-_t126_origin=$(_t126_git rev-parse refs/remotes/origin/main)
-_t126_git update-ref refs/remotes/upstream/main "$_t126_origin"
-_t126_git update-ref -d refs/remotes/origin/main
+_t126_git update-ref refs/remotes/upstream/main "$_t126_base"
+_t126_git update-ref refs/remotes/origin/main "$_t126_base^"
 _t126_check "PR 先が origin ではない" 0 "OK" --base upstream/main
-_t126_git update-ref refs/remotes/origin/main "$_t126_origin"
+_t126_git update-ref refs/remotes/origin/main "$_t126_base"
 
 printf 'again\n' >"$_t126_repo/src/設計 メモ.md"
 _t126_check "未 commit の変更" 2 "未 commit"

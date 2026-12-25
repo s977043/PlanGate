@@ -240,6 +240,23 @@ R-078・R-079 の是正は、別エージェントの再レビューをしてい
 
 R-088 は「除外も宣言もできないファイル」、R-090 は「全体の設定が個別の設定に負ける」、R-091・R-092 は「文書と実装の定義のずれ」、R-093 は「文字コードの環境依存」の同型。
 
+## V-3: PR-3 の差分レビュー ラウンド 3（2026-12-25、対象 `1fc346e8`）
+
+- 実装にもラウンド 1・2 にも関与していないサブエージェント。件数: critical 0 / major 1 / minor 2 / info 2
+- **新しい失敗クラスは 0**。5 件とも既存クラスの同型なので、敵対レビューはここで打ち切る（指摘が無くなったという意味ではない）
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-094 | major | R-088 の是正で、計画で宣言した TASK 文書まで再裁定の `changed_files` から落ちる。TASK 文書だけが作業対象の run は、一覧が空になって止まる（実測） | 採用 | SKILL.md 2 部の Step 1 と runbook §2 (1) に「plan の Files to Touch にあるものは除かない」を追加 |
+| R-095 | minor | Step 1 の差分コマンドに、`ignore = all` の submodule の更新が出ない | 採用 | 同じ 3 か所に `--ignore-submodules=none` を追加 |
+| R-096 | minor | TASK 文書の場所を「run の保存先」と書いたため、record だけ `ai-loop-runs/` に置く run で読み方が割れる | 採用 | SKILL.md 2 部の定義に `docs/working/TASK-*/` を明記 |
+| R-097 | info | `decision-table.md` §5 の説明が「運用記録を除く」のまま | 保留 | 計画の手編集 7 ファイルの外。SKILL.md Step 1 への参照があり、実害は小さい。Human に報告する |
+| R-098 | info | ta-126 の fork のテストが、`origin` が古い状態を作っていない | 採用 | `origin/main` を base より前の commit に向ける |
+
+R-094〜R-097 は「文書と実装の定義のずれ」または「全体の設定が個別の設定に負ける」（R-095）、R-098 は「remote の構成の仮定」の同型。
+
+残る限界: `.gitmodules` の 1 行に節を 2 つ書いた形は読めず、`ignore = all` が残る（git が書く形ではない）。
+
 ## 監査表
 
 | R-NNN | status | reflected_in(commit) | notes |
