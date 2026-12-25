@@ -14,7 +14,7 @@ exit 2
 # Guaranteed: a Decision follows from its DecisionInput, and every rule that can be checked
 # on the DecisionInput alone holds. The byte limit of I-11 covers the whole event only while
 # run_id, event_seq and revision stay within what ENVELOPE_OVERHEAD was measured with (a run_id
-# of 68 characters that need no JSON escape, a seq and a revision of 4 digits).
+# of 68 ASCII characters that need no JSON escape, a seq and a revision of 4 digits).
 # Not guaranteed: that the DecisionInput reflects the event stream. A result, FailureRecord
 # or DENIED verdict that the caller leaves out, or copies wrongly, is not detected here; that
 # is #1422 B-1 to B-13 and the #1395 audit. Loops are bounded by the #1395 budget, not here.

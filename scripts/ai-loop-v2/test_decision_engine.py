@@ -490,10 +490,12 @@ class DecisionInputTest(EngineCase):
                 progress=assessed, policy_verdicts=[policy("AUTO_APPROVED", 1090)],
                 input_last_event_seq=last_seq)
 
-        def verifying_all(last_seq):
-            results = [result("unavailable", 1001 + i, required[i % 16]) for i in range(256)]
-            return verifying(results, required_verifiers=required, contract_bound_seq=10,
-                             input_last_event_seq=last_seq)
+        def verifying_with(contract_seq):
+            results = [result("unavailable", contract_seq + 1 + i, required[i % 16])
+                       for i in range(256)]
+            return lambda last_seq: verifying(
+                results, required_verifiers=required, contract_bound_seq=contract_seq,
+                input_last_event_seq=last_seq)
 
         cases = {f"characters from U+{first:04X}":
                  converging_with(characters_from(first), "unavailable")
@@ -501,15 +503,17 @@ class DecisionInputTest(EngineCase):
         cases["pass"] = converging_with(required, "pass")
         cases["one fingerprint"] = diagnosing_with(1)
         cases["16 fingerprints"] = diagnosing_with(16)
-        cases["VERIFYING, contract seq of 2 digits"] = verifying_all
+        cases["VERIFYING, contract seq of 2 digits"] = verifying_with(10)
+        cases["VERIFYING, contract seq of 5 digits"] = verifying_with(10000)
         for name, build in cases.items():
             with self.subTest(name):
-                decision = decide(build(9999))
+                digits = 5 if "5 digits" in name else 4
+                decision = decide(build(10 ** digits - 1))
                 self.assertEqual(
                     len(decision.input_refs) + len(decision.failure_fingerprints), 256)
-                spare = 27042 - event_size_bound(decision)
-                build(10 ** (4 + spare) - 1)
-                self.rejects("I-11: .*MAX_DECISION_EVENT_BYTES", build, 10 ** (4 + spare))
+                digits += 27042 - event_size_bound(decision)
+                build(10 ** digits - 1)
+                self.rejects("I-11: .*MAX_DECISION_EVENT_BYTES", build, 10 ** digits)
 
     def test_DI_45_seq_too_long_to_encode(self):
         for changes in (
