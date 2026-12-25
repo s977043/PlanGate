@@ -30,12 +30,12 @@ PlanGate は当初、`.claude/` ディレクトリを含むリポジトリ配布
 ### Marketplace から 1 コマンド（推奨）
 
 ```bash
-# Claude Code セッション内
+# Claude Code セッション内（インストール画面では local scope を選択）
 /plugin marketplace add s977043/PlanGate
-/plugin install plangate
+/plugin install plangate@plangate
 
 # CLI から
-claude plugin marketplace add s977043/PlanGate && claude plugin install plangate
+claude plugin marketplace add s977043/PlanGate && claude plugin install plangate@plangate --scope local
 codex plugin marketplace add s977043/PlanGate && codex plugin add plangate@plangate
 ```
 

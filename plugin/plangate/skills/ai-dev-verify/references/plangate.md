@@ -205,9 +205,11 @@ execコマンド実行後、PR作成までに複数の自動検証ステップ�
 
 C-1/C-2の結果を参考にしながら、plan.md / todo.md / test-cases.mdを確認し、三値で判断します。
 
-- **APPROVE** → Step 4へ(指摘なし or 軽微な改善提案のみ)
-- **CONDITIONAL** → 指摘をplan.mdに反映+簡易C-1再実行 → Step 4へ(計画の骨格は有効だが修正が必要)
+- **APPROVE** → 承認記録を発行してStep 4へ(指摘なし or 軽微な改善提案のみ)
+- **CONDITIONAL** → 指摘をplan.mdに反映+簡易C-1再実行 → 確定後のplan.mdに対する`APPROVED`の承認記録を発行してStep 4へ(計画の骨格は有効だが修正が必要)
 - **REJECT** → Step 2に戻る(根本的な問題あり)
+
+承認記録は`docs/working/TASK-XXXX/approvals/`に置かれます。人間が対話TTYで`bin/plangate approve TASK-XXXX`を実行して発行します。`bin/plangate exec`は、承認記録が無い場合や`APPROVED`でない場合に実行を拒否します(`bin/plangate`はPlanGate本体のCLIで、Pluginには含まれません)。手順は C-3 承認コマンド（`c3-approval-command.md`） と [C-3 Approval Mode 設定](./settings-wiring-contract.md#c-3-approval-mode-設定eh-3-conversation-経路-task-0144) を参照。
 
 > レビュー時間の目標: 15分以内/PBI(C-1/C-2で事前フィルター済みのため)
 
