@@ -4,7 +4,7 @@ artifact_type: handoff
 schema_version: 1
 status: final
 issued_at: 2026-12-25
-issued_at_commit: b831d111a27ec57999f7b85ae642ddf2e61b458d
+issued_at_commit: 94dc308ca3fc5c739258a07ff5e6a1df65562343
 author: qa-reviewer
 v1_release: ""
 ---
@@ -18,7 +18,7 @@ task: TASK-1733
 related_issue: https://github.com/s977043/PlanGate/issues/1733
 author: qa-reviewer
 issued_at: 2026-12-25
-issued_at_commit: b831d111a27ec57999f7b85ae642ddf2e61b458d
+issued_at_commit: 94dc308ca3fc5c739258a07ff5e6a1df65562343
 v1_release: 未定（PR-3 の merge 待ち）
 ```
 
@@ -50,7 +50,8 @@ v1_release: 未定（PR-3 の merge 待ち）
 | record と証跡は maker も書けるので、偽造は検出しない。中身の正しさも見ない | major | accepted | No |
 | 渡された record が最後の裁定かは分からない | minor | accepted | Yes |
 | 裁定の後、証跡より前に TASK 文書を書き換えても、一覧に出すだけで止めない | minor | accepted | No |
-| `--base` のローカルの枝の取り違えは、`origin/` に同じ名前の枝があるときだけ見つける | minor | accepted | No |
+| `--base` が PR 先かは確かめない。40 桁の SHA で渡すと、ローカルの枝の SHA でも通る | minor | accepted | No |
+| 枝の名前に `+` `#` `@` や日本語があると `--base` に渡せない。追跡枝の SHA を渡す（runbook §2 (6)） | minor | accepted | No |
 | `.gitmodules` が作業ツリーに無い、または 1 行に節が 2 つあると、`ignore = all` の submodule の更新が見えない | minor | accepted | No |
 | `decision-table.md` §5 の再裁定の説明に、TASK 文書を除くことが無い（R-097） | minor | open | Yes |
 | `c3-prime-contract.md` などに `@v4` の例示や、`declarations` の無い説明が残る（R-055） | minor | open | Yes |
@@ -99,9 +100,9 @@ ai-loop（V1）で、必須手順の飛ばし・根拠の無い申告・maker �
 
 | レイヤー | 件数 | PASS | FAIL / SKIP | カバレッジ |
 |---------|------|------|-----------|----------|
-| Unit（`test_pre_pr_check.py`） | 51 | 51 | 0 | 測定なし（変異 72 種はすべて検出） |
+| Unit（`test_pre_pr_check.py`） | 52 | 52 | 0 | 測定なし（変異 76 種はすべて検出） |
 | Unit（`test_arbiter.py`） | 288 | 288 | 0 | 測定なし |
-| Integration（TA-126、実際の git） | 26 | 26 | 0 | 測定なし |
+| Integration（TA-126、実際の git） | 30 | 30 | 0 | 測定なし |
 | E2E（実際の ai-loop の run） | 0 | 0 | 未実施 | — |
 
 **FAIL / SKIP の詳細**: plugin 側の `test_arbiter.py` は skip 1。`tests/run-tests.sh` の全体は CI で確かめる。そのほかの未検証は `evidence/verification/pr3.md`。
