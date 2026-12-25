@@ -234,7 +234,7 @@ Step 5.5 を正本とし、本節では再定義しない）。
 全観点 PASS を確認し、[`ai-loop-cycle` SKILL.md](../SKILL.md)
 「PR 作成前チェック」を済ませてから PR を作成する。FAIL がある場合は exec へ差し戻す。
 
-`AUTO_APPROVED` の run では、その最後に `scripts/ai-loop/pre_pr_check.py` を実行する
+`AUTO_APPROVED` の run では、その最後に `pre_pr_check.py` を実行する
 （コマンドは SKILL.md、条件は同ファイルの docstring が正本）。`python3` と git 2.31 以上だけで動く。
 使うのは PR 作成前だけ。(7) で (6) を再実行するときは実行せず、SKILL.md のチェックリストで確かめる
 （PR 作成後の再裁定では `target_sha` が実装の commit になり、条件に合わない）。

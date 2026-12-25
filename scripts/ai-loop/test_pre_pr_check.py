@@ -40,7 +40,7 @@ BASE = "b" * 40
 HEAD = "a" * 40
 OLD = "c" * 40
 LOCAL = "d" * 40  # 未 push の commit があるローカルの main
-LOCAL_REFS = ("main", "heads/main", "refs/heads/main")
+LOCAL_REFS = ("main", "heads/main", "refs/heads/main", LOCAL[:10])
 
 
 def quoted(names):

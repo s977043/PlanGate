@@ -113,7 +113,8 @@ def pin_git_config() -> None:
         count = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
     except ValueError as exc:
         raise CheckError(f"GIT_CONFIG_COUNT が不正: {exc}") from exc
-    # `git -c` の alias などから起動すると設定され、GIT_CONFIG_COUNT より優先される
+    # `git -c` の alias などから起動すると設定され、GIT_CONFIG_COUNT より優先される。
+    # safe.directory なども引き継がないので、要るときは global の設定か GIT_CONFIG_COUNT で渡す
     os.environ.pop("GIT_CONFIG_PARAMETERS", None)
     config = [*GIT_CONFIG, *submodule_config()]
     for index, (key, value) in enumerate(config, start=count):
