@@ -54,6 +54,11 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。項
 - PR-2 で、`arbiter.py` の stdin / stdout を UTF-8 に固定した。申告の文章が record に入り、端末の文字コードによって失敗や文字化けが起きるため（R-058・R-066）
 - PR-2 で、裁定の `changed_files` から運用記録を除く決まりを手順に足した（R-067）。PR-3 の `pre_pr_check.py` の除外の定義とそろえる（R-073）
 - `flow-detect.md`・`rollout-policy.md`・`agentic-six-stage-loop.md`・`arbiter-policy.md`・`stop-rollback.md` には `declarations` の条件が無いまま。計画の変更対象に無いので触らない（R-055）
+- PR-3 で、TASK 文書 4 つ（`plan.md`・`pbi-input.md`・`todo.md`・`test-cases.md`）の扱いを決めた（R-080）。SKILL.md の定義（`plan.md` を運用記録に含めない）と、計画の条件 3・R-013（TASK 文書を除く）が両立せず、実装を止めて報告した
+  - 決定は案 A: 宣言外でも止めず、別の一覧に出す。証跡の後に変わったら exit 2。不採用の案 B は、今までどおり止めて、4 文書を先に base へ merge しておくもの（計画の再承認が要る）
+  - 経緯: 別の Claude セッションが、2 案を代償つきの表で Human に示し、この項目を含む 17 項目に「すべて推奨案」との返信を得たと、2026-12-25 に中継した。このセッションで Human の返答を直接受け取ってはいない。範囲はこの扱いだけで、計画全体や PR の承認ではない。C-4 で確認を求める
+- PR-3 で、`core.quotePath` を計画の `false` ではなく `true` にし、引用された名前を自分で戻す。`false` では、UTF-8 以外の端末で日本語名が一致しないため（R-085）
+- PR-3 で、計画に無い条件を 1 つ足した。`--base` にローカルの枝を渡したとき、`origin/` の同じ名前の枝と分岐元が違えば exit 2（R-081）
 
 ## V 系ステップ進捗
 

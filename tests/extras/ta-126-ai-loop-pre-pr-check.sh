@@ -168,7 +168,8 @@ _t126_evidence "$_t126_base"
 _t126_check "差分が空" 2 "差分が空"
 
 printf 'after\n' >"$_t126_repo/src/設計 メモ.md"
-_t126_git add -- src
+printf 'todo\n' >"$_t126_repo/docs/working/TASK-0001/todo.md"
+_t126_git add -- src docs/working/TASK-0001/todo.md
 _t126_git commit -q -m impl
 _t126_impl=$(_t126_git rev-parse HEAD)
 _t126_evidence "$_t126_impl"
@@ -179,7 +180,14 @@ _t126_commit records
 _t126_good=$(_t126_git rev-parse HEAD)
 _t126_check "運用記録を commit した後" 0 "docs/working/TASK-0001/status.md"
 
+_t126_check "同じ PR に入れた TASK 文書" 0 "宣言外の TASK 文書: 1 件"
+
 # 3. 条件を 1 つずつ外す
+printf 'changed\n' >"$_t126_repo/docs/working/TASK-0001/plan.md"
+_t126_commit plan
+_t126_check "証跡の後に TASK 文書を変更" 2 "docs/working/TASK-0001/plan.md"
+_t126_reset
+
 _t126_git mv src/keep.txt src/moved.txt
 _t126_commit rename
 _t126_evidence "$(_t126_git rev-parse HEAD)"

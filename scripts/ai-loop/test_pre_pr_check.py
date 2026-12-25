@@ -183,6 +183,18 @@ class HappyPathTests(PrePrCheckTestCase):
             self.assertIn(path, out)
         self.assertNotIn("src/a.py", out)
 
+    def test_undeclared_task_documents_are_listed_separately(self):
+        documents = [f"docs/working/TASK-0001/{name}"
+                     for name in ("plan.md", "Pbi-Input.md", "todo.md", "test-cases.md")]
+        self.git.changed += [*documents, "docs/working/TASK-0001/status.md"]
+        records, _, listed = self.assert_ok().partition("宣言外の TASK 文書: 4 件")
+        self.assertIn("status.md", records)
+        for path in documents:
+            self.assertIn(path, listed)
+            self.assertNotIn(path, records)
+        self.git.changed = ["src/a.py", "work/plan.md"]
+        self.assertIn("宣言外の TASK 文書: 1 件", self.assert_ok("--records", "work"))
+
     def test_evidence_followed_by_record_only_commit(self):
         self.grader = self.grader.replace(HEAD, OLD)
         self.review = self.review.replace(HEAD, OLD)
@@ -220,8 +232,9 @@ class HappyPathTests(PrePrCheckTestCase):
         self.assert_ok()
 
     def test_record_only_diff_is_reported(self):
-        self.git.changed = ["docs/working/ai-loop-runs/grader.md"]
-        self.assertIn("運用記録だけ", self.assert_ok())
+        self.assertNotIn("注意", self.assert_ok())
+        self.git.changed = ["docs/working/ai-loop-runs/grader.md", "docs/working/TASK-0001/plan.md"]
+        self.assertIn("実装の commit 漏れ", self.assert_ok())
 
     def test_git_config_is_pinned_and_appended(self):
         os.environ["GIT_CONFIG_COUNT"] = "1"
@@ -318,11 +331,8 @@ class DiffTests(PrePrCheckTestCase):
 
     def test_files_that_are_not_records(self):
         for path in (
-            "docs/working/TASK-0001/plan.md",
-            "docs/working/TASK-0001/Plan.md",
-            "docs/working/TASK-0001/pbi-input.md",
-            "docs/working/TASK-0001/todo.md",
-            "docs/working/TASK-0001/test-cases.md",
+            "docs/plan.md",
+            "docs/working/TASK-0001/approvals/plan.md",
             "docs/working/TASK-0001/approvals/c3.json",
             "docs/working/TASK-0001/evidence/approvals/c3.json",
             "docs/working/TASK-0001/evidence/check.py",
@@ -338,7 +348,7 @@ class DiffTests(PrePrCheckTestCase):
                 self.assert_unmet(path)
 
     def test_same_limits_apply_to_additional_records(self):
-        for path in ("work/plan.md", "work/approvals/c3.json", "work/a.py"):
+        for path in ("work/approvals/c3.json", "work/a.py"):
             with self.subTest(path=path):
                 self.git.changed = ["src/a.py", path]
                 self.assert_unmet(path, extra=("--records", "work"))
@@ -385,9 +395,11 @@ class EvidenceTests(PrePrCheckTestCase):
         self.git.since[OLD] = ["docs/working/ai-loop-runs/a.md", "src/a.py"]
         self.assert_both_unmet(lambda t: t.replace(HEAD, OLD), "src/a.py")
 
-    def test_plan_changed_after_evidence(self):
-        self.git.since[OLD] = ["docs/working/TASK-0001/plan.md"]
-        self.assert_both_unmet(lambda t: t.replace(HEAD, OLD), "plan.md")
+    def test_task_document_changed_after_evidence(self):
+        for name in ("plan.md", "pbi-input.md", "todo.md", "test-cases.md"):
+            with self.subTest(name=name):
+                self.git.since[OLD] = [f"docs/working/TASK-0001/{name}"]
+                self.assert_both_unmet(lambda t: t.replace(HEAD, OLD), name)
 
     def test_declared_file_is_not_a_record(self):
         target = "docs/working/ai-loop-runs/target.md"

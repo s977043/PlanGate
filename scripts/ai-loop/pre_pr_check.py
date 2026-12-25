@@ -34,8 +34,10 @@ exit 2 = 条件を満たさない（理由をすべて stderr に出す）/ exit
 
 運用記録の定義は ai-loop-cycle スキルの「PR 作成前チェック」。ここでは、保存先
 （既定は `docs/working/TASK-*/` と `docs/working/ai-loop-runs/`。`--records` で追加）に
-ある文書・データ形式のファイルとし、Plan Package の入力（`plan.md` など）と `approvals/` は
-除かない。`changed_files` に宣言されたファイルは作業対象なので、運用記録として扱わない。
+ある文書・データ形式のファイルとし、`approvals/` は除かない。保存先にある TASK 文書
+（`plan.md`・`pbi-input.md`・`todo.md`・`test-cases.md`）は運用記録ではないが、実装と同じ PR に
+入れる run があるので、宣言外でも止めずに別の一覧に出す。証跡の後に変わったときは、証跡を古いと
+みなす。`changed_files` に宣言されたファイルは作業対象なので、どちらにも数えない。
 
 守れないこと（多層防御の 1 層にすぎず、最後は C-4 の Human レビューで見る）:
   - 実行しなければ止まらない。`gh pr create` は塞がない
@@ -43,6 +45,7 @@ exit 2 = 条件を満たさない（理由をすべて stderr に出す）/ exit
   - 根拠・証跡の中身の正しさは見ない
   - 渡された record が最後の裁定かは分からない（後の裁定が `BLOCKED` でも、前の record なら通る）
   - 運用記録がこの run のものかは見分けない。保存先の中の宣言外の変更は、一覧に出すだけで止めない
+  - 裁定の後に TASK 文書を書き換えても、証跡より前なら一覧に出すだけで止めない
   - 未追跡のファイル（`git add` の忘れ）は見ない
 """
 
@@ -171,16 +174,16 @@ def normalize_records_path(path: str) -> str:
     return norm
 
 
-def is_record(path: str, extra: list[str]) -> bool:
-    if not (DEFAULT_RECORDS_RE.match(path)
-            or any(path == root or path.startswith(root + "/") for root in extra)):
-        return False
+def classify(path: str, extra: list[str]) -> str:
+    """`record`（運用記録）/ `plan`（TASK 文書）/ `work`（作業対象）に分ける。"""
     parts = path.lower().split("/")
-    return (
-        "approvals" not in parts[:-1]
-        and parts[-1] not in PLAN_INPUTS
-        and posixpath.splitext(parts[-1])[1] in RECORD_SUFFIXES
-    )
+    if "approvals" in parts[:-1] or not (
+            DEFAULT_RECORDS_RE.match(path)
+            or any(path == root or path.startswith(root + "/") for root in extra)):
+        return "work"
+    if parts[-1] in PLAN_INPUTS:
+        return "plan"
+    return "record" if posixpath.splitext(parts[-1])[1] in RECORD_SUFFIXES else "work"
 
 
 def source_exists(source: object) -> bool:
@@ -225,7 +228,7 @@ def _field(text: str, name: str) -> list[str]:
     return [m.strip() for m in re.findall(rf"(?im)^[ \t]*{name}[ \t]*:(.*)$", text)]
 
 
-def evidence_problems(label: str, path: str, expected: str, head: str, is_work) -> list[str]:
+def evidence_problems(label: str, path: str, expected: str, head: str, makes_stale) -> list[str]:
     try:
         text = pathlib.Path(path).read_text(encoding="utf-8-sig")
     except (OSError, ValueError) as exc:
@@ -239,7 +242,7 @@ def evidence_problems(label: str, path: str, expected: str, head: str, is_work) 
         problems.append(f"{label}の証跡に `head_sha: <40 桁>` が 1 行だけある形ではない: {shas}")
     elif shas[0] != head:
         try:
-            stale = [name for name in diff_names(shas[0], head) if is_work(name)]
+            stale = [name for name in diff_names(shas[0], head) if makes_stale(name)]
         except CheckError as exc:
             problems.append(f"{label}の証跡の head_sha と HEAD を比べられない: {shas[0]}: {exc}")
         else:
@@ -262,8 +265,11 @@ def run(args: argparse.Namespace) -> int:
 
     declared = declared_files(record)
 
-    def is_work(path: str) -> bool:
-        return path in declared or not is_record(path, extra)
+    def kind(path: str) -> str:
+        return "work" if path in declared else classify(path, extra)
+
+    def makes_evidence_stale(path: str) -> bool:
+        return kind(path) != "record"
 
     problems = base_problems(args.base, merge_base, head) + record_problems(record, merge_base)
     if not declared:
@@ -272,19 +278,20 @@ def run(args: argparse.Namespace) -> int:
         problems.append(f"追跡ファイルに未 commit の変更がある: {', '.join(dirty)}")
     if not changed:
         problems.append("base からの差分が空")
-    undeclared = [path for path in changed if is_work(path) and path not in declared]
+    undeclared = [path for path in changed if kind(path) == "work" and path not in declared]
     if undeclared:
         problems.append(f"record の changed_files に無い変更がある: {', '.join(undeclared)}")
-    problems += evidence_problems("grader ", args.grader, "pass", head, is_work)
-    problems += evidence_problems("セルフレビュー", args.self_review, "PASS", head, is_work)
+    problems += evidence_problems("grader ", args.grader, "pass", head, makes_evidence_stale)
+    problems += evidence_problems("セルフレビュー", args.self_review, "PASS", head, makes_evidence_stale)
 
-    excluded = [path for path in changed if not is_work(path)]
     print(f"[pre_pr_check] HEAD={head} merge-base={merge_base}")
-    print(f"[pre_pr_check] 運用記録として除いたファイル: {len(excluded)} 件")
-    for path in excluded:
-        print(f"  {path}")
-    if excluded and len(excluded) == len(changed):
-        print("[pre_pr_check] 注意: 差分は運用記録だけ。実装の commit 漏れでないか確かめる")
+    for label, name in (("運用記録として除いたファイル", "record"), ("宣言外の TASK 文書", "plan")):
+        paths = [path for path in changed if kind(path) == name]
+        print(f"[pre_pr_check] {label}: {len(paths)} 件")
+        for path in paths:
+            print(f"  {path}")
+    if changed and all(kind(path) != "work" for path in changed):
+        print("[pre_pr_check] 注意: 差分は運用記録と TASK 文書だけ。実装の commit 漏れでないか確かめる")
     if problems:
         for problem in problems:
             print(f"[pre_pr_check] NG: {problem}", file=sys.stderr)
