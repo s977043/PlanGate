@@ -212,7 +212,6 @@ if [ "$_t126_saved_lc" = unset ]; then unset LC_ALL; else LC_ALL=$_t126_saved_lc
 
 _t126_git update-ref refs/heads/main "$_t126_impl"
 _t126_check "未 push の commit があるローカルの base" 2 "origin/main と分岐元が違う" --base main
-_t126_git update-ref refs/heads/main "$_t126_good"
 
 # fork からの PR: origin（fork）が古くても、PR 先の upstream を渡せば通る
 _t126_git update-ref refs/remotes/upstream/main "$_t126_base"

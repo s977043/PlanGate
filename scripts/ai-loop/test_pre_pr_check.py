@@ -32,6 +32,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import arbiter  # noqa: E402
 import gh_exec  # noqa: E402
 import pre_pr_check  # noqa: E402
 
@@ -176,6 +177,8 @@ class HappyPathTests(PrePrCheckTestCase):
             "docs/working/TASK-0001/evidence/grader-1.md",
             "docs/working/TASK-0001/evidence/記録.md",
             "docs/working/ai-loop-runs/20260101T000000Z-aaaaaaa.json",
+            *(f"docs/working/TASK-0001/evidence/log.{suffix}"
+              for suffix in ("jsonl", "txt", "log", "csv", "patch", "diff", "png", "jpg")),
         ]
         self.git.changed += records
         out = self.assert_ok()
@@ -262,6 +265,10 @@ class HappyPathTests(PrePrCheckTestCase):
 
 
 class RecordTests(PrePrCheckTestCase):
+    def test_constants_match_arbiter(self):
+        self.assertEqual(pre_pr_check.POLICY_REF, arbiter.POLICY_REF)
+        self.assertEqual(pre_pr_check.DECLARATION_KEYS, arbiter.DECLARATION_ITEMS)
+
     def test_decision(self):
         for decision in ("HUMAN_ESCALATED", "BLOCKED", None):
             with self.subTest(decision=decision):

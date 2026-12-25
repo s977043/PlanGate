@@ -16,7 +16,7 @@ __doc__ = """pre_pr_check.py — ai-loop の PR 作成前チェック（TASK-173
 目的は、手順の飛ばし忘れと、古い証跡・別の裁定の取り違えを見つけること。
 
 使い方（リポジトリの直下で実行。git 2.31 以上）:
-  python3 pre_pr_check.py --record <record.json> --grader <証跡> \\
+  python3 <このファイルのパス> --record <record.json> --grader <証跡> \\
     --self-review <証跡> [--base origin/main] [--records <パス>]...
 
 exit 0 の条件（すべて）:
@@ -29,8 +29,8 @@ exit 0 の条件（すべて）:
      値が `pass` / `PASS`。`head_sha` は HEAD か、HEAD との差分が運用記録だけの commit
   5. `declarations` の `source` がリポジトリ内のファイルとして実在する
 
-exit 2 = 条件を満たさない（理由をすべて stderr に出す）/ exit 1 = 入力が読めない、
-使い方の誤り、git の失敗。
+exit 2 = 条件を満たさない（理由をすべて stderr に出す。証跡が読めない、証跡の `head_sha` を
+HEAD と比べられない場合を含む）/ exit 1 = record が読めない、使い方の誤り、git の失敗。
 
 運用記録の定義は ai-loop-cycle スキルの「PR 作成前チェック」。ここでは、保存先
 （既定は `docs/working/TASK-*/` と `docs/working/ai-loop-runs/`。`--records` で追加）に

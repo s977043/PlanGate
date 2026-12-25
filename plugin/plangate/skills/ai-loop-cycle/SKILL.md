@@ -438,7 +438,7 @@ verdict: pass | fail（grader）/ PASS | FAIL（強化セルフレビュー）
 判定の後に、運用記録以外のファイルを変更したら、PR 作成後でも両方をやり直す。
 
 `AUTO_APPROVED` の run では、最後にリポジトリの直下で次を実行し、exit 0 になるまで PR を作らない。
-Human が escalate を承認して進めた run と、grader が `fail` のまま進めると Human が決めた run は対象外で、上のチェックだけを行う。
+Human が escalate を承認して進めた run と、grader が `fail` のまま進めると Human が決めた run は対象外で、上のチェックだけを行う。PR 作成後にやり直すときも同じ。
 
 ```sh
 python3 "<skill_dir>/scripts/pre_pr_check.py" --record <最後の裁定 record> \
@@ -446,7 +446,7 @@ python3 "<skill_dir>/scripts/pre_pr_check.py" --record <最後の裁定 record> 
 ```
 
 - `--base` には PR 先の remote の追跡枝を渡す（fork からの PR では `upstream/<base ブランチ>` など）
-- run の保存先が `docs/working/TASK-*/` と `docs/working/ai-loop-runs/` 以外なら、`--records <保存先>` を足す
+- run の保存先か摩擦台帳が `docs/working/TASK-*/` と `docs/working/ai-loop-runs/` 以外にあれば、`--records <リポジトリ直下からの相対パス>` を足す（複数回指定できる）
 - 運用記録として除くのは、拡張子が `.md` `.json` `.jsonl` `.txt` `.log` `.csv` `.patch` `.diff` `.png` `.jpg` のファイルだけ
 - exit 2 は条件の不足。出た理由をすべて直す。裁定の `changed_files` に無い変更は、変更を外すか Step 1 から裁定をやり直す
 - rename は新旧両方の名前を裁定の `changed_files` に入れる（一覧の取り方は Step 1）
