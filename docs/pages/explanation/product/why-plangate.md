@@ -31,9 +31,9 @@ AI 開発で次のいずれかに心当たりがあれば、PlanGate が効き�
 
 | 価値 | 何が起きるか | 主に効く人 |
 | --- | --- | --- |
-| **間違ったものを速く作るリスクを止める** | AI は C-3 承認前に本番コードを書けない。何を作るか・Done は何かを実装前に成果物として固定し、AI の先回りをワークフローで抑える | PM / PO / EM |
+| **間違ったものを速く作るリスクを止める** | 承認付きの標準フローでは、C-3 承認を得てから本番コードの実装に進む。何を作るか・Done は何かを実装前に成果物として固定し、AI の先回りをワークフローで抑える（技術的に止まる範囲は[導入経路](../../reference/hook-coverage.md)と Hook の設定で異なる） | PM / PO / EM |
 | **承認境界を 2 ゲートに集約** | 人間判断を C-3（実装前の計画承認）と C-4（PR 最終レビュー）の 2 点に集約。APPROVE / CONDITIONAL / REJECT の三値で残す。過剰監視でもフル自律でもない中間設計 | EM / CTO / Tech Lead |
-| **会話ログでなく成果物で監査できる** | plan / review / verification / handoff を `docs/working/` に残す。承認後の plan 改変は plan_hash、scope 外編集は forbidden_files を hook（12/12 実装済）で機械検知 | CTO / 監査・規制対応チーム |
+| **会話ログでなく成果物で監査できる** | plan / review / verification / handoff を `docs/working/` に残す。Hook を配線して対象 TASK を指定すると、承認後の plan 改変（plan_hash）を検知できる（既定は警告。[Hook ごとの既定挙動](../../../ai/hook-enforcement.md)） | CTO / 監査・規制対応チーム |
 
 さらに、
 
@@ -59,7 +59,7 @@ PlanGate は「AI をどれだけ自由に走らせるか」ではなく、**「
 
 ## 3 ステップで始める
 
-導入は実質 3 コマンドです。
+手順は次の 3 ステップです。
 
 ### 1. Marketplace から導入
 
@@ -67,7 +67,7 @@ PlanGate は「AI をどれだけ自由に走らせるか」ではなく、**「
 
 ```text
 /plugin marketplace add s977043/PlanGate
-/plugin install plangate
+/plugin install plangate@plangate
 ```
 
 **CLI から（Claude Code / Codex 両対応, v8.11.0〜）:**
@@ -75,25 +75,27 @@ PlanGate は「AI をどれだけ自由に走らせるか」ではなく、**「
 ```bash
 # Claude Code
 claude plugin marketplace add s977043/PlanGate
-claude plugin install plangate
+claude plugin install plangate@plangate --scope local
 
-# Codex（marketplace 登録 → スキル展開）
+# Codex（marketplace 登録 → プラグイン追加）
 codex plugin marketplace add s977043/PlanGate
-sh install.sh --codex
+codex plugin add plangate@plangate
 ```
 
-> **次のステップ 2・3 を実行するには、PlanGate リポジトリの clone が必要です。** Marketplace 導入はスキル / コマンドを配布しますが、ゲートを機械強制する `bin/plangate` と hook 本体は PlanGate リポジトリに含まれます。clone してそのルートで作業してください。
+> **次のステップ 2・3 を実行するには、PlanGate リポジトリの clone が必要です。** Marketplace 導入はスキル / コマンドを配布しますが、承認を強制する Hook は同梱されません。`bin/plangate` と Hook スクリプトは PlanGate リポジトリに含まれます。clone してそのルートで作業してください。
 >
 > ```bash
 > git clone https://github.com/s977043/PlanGate.git
 > cd PlanGate   # 以降のコマンドはこのルートで実行
 > ```
 >
-> **前提**: `python3`（hook / doctor が使用）。`python3 --version` で確認できます。
+> **前提**: `python3`（hook / doctor が使用）。`python3 --version` で確認できます。Hook を配線する場合は `jq` と `sed` も必要です。
 
-### 2. hook 強制を配線（必須）
+### 2. Hook を配線する（承認の強制を試す場合）
 
-承認境界の保護（plan_hash / forbidden_files）は hook で機械強制されます。**これを配線しないと保護が無効** です。PlanGate リポジトリのルートで実行します。
+Phase 0 の体験だけなら不要です。`bin/plangate doctor --fix` は PlanGate 本体リポジトリの Claude Code 向け設定（`.claude/settings.json`）に Hook を追加します。別の導入先プロジェクトや Codex の Hook は配線しません。
+
+配線しても、すべての操作が止まるわけではありません。plan.md がない・C-3 未承認の編集は既定では警告だけで通り（`PLANGATE_HOOK_STRICT=1` で block）、Hook の対象外の経路もあります。子 PBI の forbidden_files の検査は、対象 TASK と対象ファイルを環境変数で渡したときだけ動き、配線しただけでは動きません。何が止まるかは [Hook ごとの既定挙動](../../../ai/hook-enforcement.md)（§0.1・§0.2）で確認してください。PlanGate リポジトリのルートで実行します。
 
 ```bash
 bin/plangate doctor --fix
@@ -113,7 +115,7 @@ bin/plangate init <TASK-番号>   # 例: bin/plangate init TASK-0001
 bin/plangate doctor             # ハーネスの健全性を確認
 ```
 
-ultra-light モードでは計画フェーズを省略し、**1 タスクを最後まで通す体験** に集中できます。
+ultra-light モードでは計画フェーズを省略し、**1 タスクを最後まで通す体験** に集中できます。ステップ 2 を省いた場合、`bin/plangate doctor` は Hook 未配線の項目を FAIL と表示します。Phase 0 では想定どおりの結果です。ステップ 2 の Hook を配線したあとに Claude Code で編集すると、対象 TASK の指定（`PLANGATE_HOOK_TASK`）がない編集は、doc-light などの例外を除いて止められます。
 
 ---
 
@@ -123,14 +125,15 @@ ultra-light モードでは計画フェーズを省略し、**1 タスクを最�
 
 | Phase | やること | ゲート強度 |
 | --- | --- | --- |
-| **Phase 0** | ultra-light で 1 タスクを最後まで完了。ツールに慣れる | hook 配線のみ |
-| **Phase 1** | 計画を書く習慣をつける。`PBI INPUT → plan.md → C-3 承認 → exec → PR → C-4` を light モードで運用 | C-3 / C-4（warning） |
-| **Phase 2-3** | EH-1〜EH-7 を warning→block へ昇格 + EH-9、standard 以上で V-3 外部レビュー必須化 | フル運用（block） |
+| **Phase 0** | ultra-light で 1 タスクを最後まで完了。ツールに慣れる | なし（Hook 未配線でも可） |
+| **Phase 1** | 計画を書く習慣をつける。`PBI INPUT → plan.md` を light モードで運用 | C-1 簡易（EH-1 は warning） |
+| **Phase 2** | standard モードで、C-3 承認を得てから exec する運用を確立する | C-1 + C-3（EH-1〜EH-3 は warning） |
+| **Phase 3** | Hook を strict へ昇格し、外部レビューとメトリクスを回す | C-1〜C-4 + V-3（strict。[止まらない経路もある](../../../ai/hook-enforcement.md)） |
 
 ### 成功イメージ
 
-- **導入 1 週間後**: AI が承認前にコードを書かなくなり、「何を作るか」が plan.md として毎回残る。レビューが会話ログ追跡から成果物確認に変わる。
-- **導入 1 ヶ月後**: C-3 / C-4 の 2 ゲートがチームの標準リズムになり、承認後の改ざん・scope 外編集が hook で自動検知される。AI 作業の成功・失敗を後から説明できる状態が定着する。
+- **導入 1 週間後**: 「何を作るか」が plan.md として残る。レビューが会話ログ追跡から成果物確認に変わる。
+- **導入 1 ヶ月後**: C-3 / C-4 の 2 ゲートがチームの標準リズムになり、Hook を配線していれば承認後の計画の改変に気づける。AI 作業の成功・失敗を後から説明できる状態が定着する。
 
 > Phase の詳細・各コンポーネントの昇格手順は [段階的導入ガイド][staged-adoption] を参照してください。
 
@@ -138,7 +141,7 @@ ultra-light モードでは計画フェーズを省略し、**1 タスクを最�
 
 ## まず試す
 
-迷ったら **Phase 0 を 1 タスクだけ** 試してください。チーム全体の合意も、フル運用の決断もまだ要りません。`git clone` → `bin/plangate doctor --fix` → `bin/plangate init TASK-0001` の 3 コマンドで、AI が承認前にコードを書かない体験を 5 分で確認できます。合わなければ捨てるだけ、コストはほぼゼロです。
+迷ったら **Phase 0 を 1 タスクだけ** 試してください。チーム全体の合意も、フル運用の決断もまだ要りません。`git clone` → `bin/plangate init TASK-0001` → 編集してコミット → `bin/plangate doctor` で、基本の流れを体験できます。合わなければ捨てるだけ、コストはほぼゼロです。
 
 ---
 
@@ -158,7 +161,7 @@ PlanGate には製品自身を育てる改善ループが組み込まれてい�
 - **効いたものだけ残す**: 良ければ採用、悪ければ巻き戻す
 - **学びを次へ回す**: AI の成果物が本当にチームに残ったか（Keep Rate）まで指標として追う
 
-これまでに計画された改善フェーズは、設計・ガバナンス・品質チェックまで含めて**全工程を完走済み**です。「将来の約束」ではなく、すでに走り切った実績がこの改善文化を裏づけます。
+改善ロードマップの Phase 0〜6 と、ガバナンス・計画品質チェックの項目は完了しています。一方で、Codex CLI の Hook 強制のように、完了扱いを取り消して「未達成」に訂正した項目もあります。こうした訂正もロードマップに残します。
 
 ### 進化しても、承認境界は動かさない
 
