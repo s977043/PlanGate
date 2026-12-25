@@ -1,13 +1,17 @@
 # TASK-1393 作業ステータス
 
-> 最終更新: 2026-11-05 01:58
-> 現在フェーズ: exec
+> 最終更新: 2026-12-25 15:04
+> 現在フェーズ: C-3 待ち
 > モード: high-risk
-> 発行時点 SHA (issued_at_commit): 該当なし（完了資産ではない。現行 plan は Revision 2.10・plan_hash `sha256:ed637f48…`（C-3 APPROVED 2026-10-29）。旧 Revision 2.6 の反映コミットは `03bae6aa`）
+> 発行時点 SHA (issued_at_commit): 該当なし（完了資産ではない。現行 plan は Revision 2.11 で C-3 未発行。Revision 2.10・plan_hash `sha256:ed637f48…` の C-3 は改訂後の plan に効かない）
 >
 > 現在フェーズの値域は `INDEX.md` と共通（正本: `.claude/rules/working-context.md`）。
 
-## 現在の要点（2026-11-03）
+## 現在の要点（2026-12-25）
+
+plan Revision 2.11 に Human の選択 11 件を反映し、C-1 と C-2（3 ラウンド、収束）を終えた。C-3 は未発行で、exec は進めない。詳細は [current-state.md](current-state.md)。
+
+## 履歴：当時の要点（2026-11-03）
 
 `INDEX.md`（#1626反映済み）と現行`plan.md`へ同期した。Planの最新改訂はRevision 2.10で、C-3は2026-10-29T10:09:18Z・plan_hash `sha256:ed637f48…`と記録されている。
 #1622で件数・文字数3定数、#1624でTA-118のCI配線がmainに入っている。**execは定数部分のみで、core本体は依存待ち。**
@@ -33,10 +37,19 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 | 2026-10-22 10:03 | C-3 待ち | Human 決定 PF-5（R-085〜R-088）を Revision 2.7 として確定反映、簡易 C-1 PASS（Unknowns WARN）。**既存 c3.json の `plan_hash`（`ec2a0db8…`）は改訂後 plan（`404c432a60157932cda967b4c3d90c77979c6d00df874a295828bfd8b0af35b3`）と一致しない＝Human の再発行待ち** |
 | 2026-10-29 19:09 | C-3 | C-3 Gate: APPROVED（Human、`bin/plangate approve`、2026-10-29T10:09:18Z、Revision 2.10、plan_hash `sha256:ed637f48…`。出典 INDEX.md） |
 | 2026-10-30 01:19 | exec | exec 開始（第 1 歩 = #1622 `46685615` merge、commit 日時から実測）。後続タスクは依存待ち |
+| 2026-12-25 14:29 | plan | Human が 11 件の選択（1393-1〜8、X-DELIVERY / X-SPECPLAN / X-FIXTURE-ID）をすべて A に決定。**C-3 の承認ではない**。plan Revision 2.11 に反映。Revision 2.10 の C-3 は改訂後の plan に効かない |
+| 2026-12-25 14:35 | C-1 | Revision 2.11 の全項目: PASS（WARN 2 / FAIL 0、review-self.md。時刻は概算） |
+| 2026-12-25 14:44 | C-2 | R1: major 5 / minor 8 / info 1（R-126〜R-139）。R2: major 6 / minor 4（R-140〜R-149）、新しいクラス 4。R3: major 2 / minor 6（R-150〜R-157）、新しいクラス 0 で収束。すべて反映し、R-145 だけは塞がず `READ-5` に開示（時刻は開始の概算） |
+| 2026-12-25 15:04 | C-3 待ち | 簡易 C-1: PASS（WARN 2 / FAIL 0）。plan.md の sha256 は `fb598e8bc9943efdb4cae5b324dc95f9cd0d5c82849c9f334876c60e89f9e038`。Human の c3.json 発行と 14 件の確認を待つ |
 
-## C-3 Gate: APPROVED
+## C-3 Gate: PENDING
 
-> Rev2.6 時点の記録。現行承認は Rev2.10（plan_hash `sha256:ed637f48…`、2026-10-29。現行 plan.md の sha256 `ed637f48bdf91d7c…` と一致を実測）。見出しは `scripts/ai-dev-common.sh` の exec ゲート判定（`^## C-3 Gate: APPROVED$`）が参照するため変更しない。
+> Revision 2.11 は Human の c3.json 再発行待ち。Revision 2.10 の承認（plan_hash `sha256:ed637f48…`、2026-10-29）は改訂後の plan.md と一致しない。
+> `scripts/ai-dev-common.sh` の exec ゲート判定は承認済みの見出しの完全一致だけを見る。古い承認で通らないように、下の Revision 2.6 の見出しを履歴の形に変えた（2026-12-25）。Human が再発行したら、この節の見出しを承認済みに直す。
+
+## 履歴: C-3 Gate（Revision 2.6、APPROVED）
+
+> Revision 2.6 時点の記録。その後 Revision 2.10 が 2026-10-29 に承認された。どちらも Revision 2.11 には効かない。
 
 - 承認: Human（`approvals/c3.json`、`approved_at` 2026-10-21T09:15:23Z = JST 18:15、`source` cli）
 - 対象: plan Revision 2.6、`plan_hash` `sha256:ec2a0db8358c53f089f652f4671e36c5366dbffa4df5dbf9d6a15129d237ec60`
@@ -54,15 +67,19 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 
 - [x] Human が Revision 2.6 の c3.json を再発行（2026-10-21 18:15 JST、APPROVED）
 - [ ] **BLOCKED** exec 前依存 — blocker: #1391 / #1392 / #1422 の owner 実装、PF-2〜PF-8 未解消 / owner: 各 issue の owner（担当割り当ては Human） / unblock_condition: owner 実装の完了と PF-2〜PF-8 の解消
-- [ ] PF-1〜PF-8（PF-1 は ratchet.py / TA-92 を含む）
-- [ ] exec 時要件 R-083: ratchet.py で `pr_convergence.scope` を `changed_paths` × `allowed_scope` から導出し、`test_negative_control_failing_on_baseline_is_inconclusive` を RT-04 の名指し回帰にする
-- [ ] exec 時要件 R-084: RT-03 の注入方法（fixture フィールド）と `DecisionInputError` → `ERROR` の明示 assert
+  - この BLOCKED は続いている。Human が Revision 2.11 の C-3 で 1393-5 を名指しで確認すると、plan の "Preflight before the slice named in the table" のスライスごとの条件に替わる
+- [ ] 👤 Revision 2.11 の C-3（c3.json の再発行。名指しで確認するものは todo.md）
+- [ ] #1393 S1〜S4（Revision 2.11 の C-3 の後。delivery 側の移行は #1395 S4）
+- [ ] PF-1〜PF-8（PF-1 の #1393 側は ratchet.py / TA-92）
+- [ ] R-083 / R-084（Revision 2.11 で plan の PF-1 と RT-03 / RT-04 に取り込んだ。実装は S4）
 - [ ] #1422 B-8 / B-13 の語彙・適用時点・runtime実装の照合 — owner: #1391 / #1395。#1391のC-3承認記録だけでbinding invariantをPASSにしない。
 
 ## 計画からの変更点
 
 - Revision 2.6: PF-1 の移行対象に `scripts/ai-loop-v2/ratchet.py` と TA-92 を追加（R-081）。#1422 B 表に凍結列、B-7 retired、B-4/B-5 の INCONCLUSIVE、B-13 の空集合は PASS でない（R-082）。判定規則は不変
 - Revision 2.7（PF-5 Human 決定 2026-10-22）: `MAX_DECISION_EVENT_BYTES` を event 全体に一本化し I-11 に `ENVELOPE_OVERHEAD` を追加（R-085）、定数は新設 `scripts/ai-loop-v2/limits.py`（R-086、exec で作成）、仮値 256/16/256・バイト上限は算出切上げ（R-087）、キー名は #1391 の `artifact_ref` / `verdicts` / `failure_fingerprints`（R-088）。PF-5 は合意済み（残: #1395 budget 確定時の `MAX_INPUT_REFS` 検証）
+
+- Revision 2.11（2026-12-25、R-093〜R-125）: 記録は既存の #1391 の key で表す、I-11 の件数は event に載る全件、TA-92 の期待値 1 件の変更、#1623-b を範囲に含める、着手条件をスライスごとに分ける、delivery 側の移行は #1395 S4。判定の手順 1〜8 は不変。選択と代償は decision-log.jsonl
 
 ## V 系ステップ進捗
 
@@ -76,4 +93,4 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 
 ## 次の作業（Claude Code プロンプト）
 
-`docs/working/TASK-1393/INDEX.md` と本ファイルを読み、exec 前依存（BLOCKED 行）の解消を確認してから、R-083 / R-084 を含めて`dependency-reconciliation.md` の owner/残差に沿って PF-1〜PF-8 を進める。c3.json は作成・編集しない。
+`docs/working/TASK-1393/INDEX.md` と `current-state.md` を読む。Human が Revision 2.11 の C-3 を発行し、★ 8 件と読み方 6 件の確認が `decision-log.jsonl` に `plan_hash` つきでそろったことを確かめるまで、exec は始めない。そろったら、plan "Preflight before the slice named in the table" の S1 の条件を exec の base SHA で再確認し、S1 から始める。c3.json は作成・編集しない。

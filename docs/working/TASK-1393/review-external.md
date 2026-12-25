@@ -242,6 +242,127 @@ PF-5（`decision_made` のキー対応と I-11 上限の #1391 / #1392 との合
 | R-087 | Human 決定 PF-5-3 | 仮値を fixture 固定: `MAX_INPUT_REFS=256`, `MAX_REQUIRED_VERIFIERS=16`, `MAX_REF_CHARS=256`, `MAX_DECISION_EVENT_BYTES` は算出して切上げ（例 64KiB）。#1395 budget 確定時に `MAX_INPUT_REFS >= budget 最大件数` を検証 | Revision 2.7 で plan / test-cases に反映 |
 | R-088 | Human 決定 PF-5-4 | キー名は #1391 の `artifact_ref` / `failure_fingerprints` / `verdicts` を採用。#1393 に対応表（`current_artifact_ref`→`artifact_ref`, `artifact_verdicts`→`verdicts`, fingerprint set→`failure_fingerprints`） | Revision 2.7 で plan に対応表を追加 |
 
+## Revision 2.11 の指摘（2026-12-25 / origin/main `4dfecc67`）— C-2 の前の照合とレビュー
+
+出典: main の実装（`run_event.py`、`ratchet.py`、`limits.py`、TA-92 / TA-102 / TA-123）と plan Revision 2.10 の照合、および改訂の下書きへの AI レビュー。**どれも C-2 ではない**。リポジトリのテストは実行していない（一部を試作 core と写しで計測しただけ）。
+
+下書きのレビュー経緯（指摘はすべて反映、退けたもの 0 件）: 下書きレビュー 19 件（major 7 / minor 9 / info 3）→ TASK-1395 の計画案との照合 9 件 → 両案のレビュー第 1 ラウンド 15 件 → 第 2 ラウンド 14 件 → 第 3 ラウンド 16 件 → 修正の確認 4 件。第 3 ラウンドの後の確認でも major が 1 件（R-124）出ている。
+
+`1393-n` と `X-*` は、Human が 2026-12-25 にすべて A を選んだ（`decision-log.jsonl`）。C-3 の承認ではない。
+
+| ID | severity | 指摘 | 是正 |
+|---|---|---|---|
+| R-093 | major | plan "APIs" と DC-06 が求める項目の多くは、main の `decision_made` の key 集合（必須 9 + 任意 `artifact_ref`）に無く、書くと拒否される | key は増やさず、`inputs` の `event_ref` と stream からの再計算で表す。Decision 型・APIs・key 対応表・DI-47・DC-06・DC-14〜DC-16・DC-18（1393-1 = A） |
+| R-094 | major | I-11 の件数は `pr_convergence`・base point の decision・fingerprint を数えないので、受理した入力が append で拒否されうる。TASK-1623 の前提（`inputs` + `failure_fingerprints` ≤ 256）とも違う | event に載る全件を数える。DI-43・DC-19（1393-3 = A）。上限に早く届くので #1395 budget との照合は残る |
+| R-095 | major | 「TA-92 の期待結果を変えない」（PF-1 / RT-01）は step 4 と両立しない。known-bad の結果が `BLOCKED` から `HUMAN_ESCALATED` に変わる。移行だけだと known mutant の試行が `ERROR` になって検出が減っても PASS になりうる | 期待値 1 件の変更、厳密な共通判定、`KNOWN_MUTANT_TRIAL_ERROR`、保護対象の追加。RT-01・RT-03〜RT-07（1393-2 = A）。**安全検査の期待値の変更なので、C-3 で名指しの確認が要る** |
+| R-096 | major | byte 定数は #1669 で main に入ったが、I-11 の byte 検査（#1623-b）が未実装で、plan は移管済みのまま | 本改訂の範囲に含め S2 で実装。DI-45・DI-46・DC-13（1393-4 = A）。**#1623 の Human 決定 D-1（後半は別の C-3）を変えるので、C-3 で名指しの確認が要る**。D-4 / H-05 の C-3 条件（MC-4 の URL と H-1391-1〜6 の証跡）は変えず、plan の冒頭に添付する |
+| R-097 | major | `policy_verdict_recorded` が main の語彙に入った後も「初回は渡さない」のままだと、DENIED → 再 bound、DENIED → AUTO_APPROVED の Run が MERGE_READY になりうる（#1391 の検査は最新の bound より後の最後の 1 件だけを見る） | stream にある全件を渡す。空は stream に 1 件も無いときだけ。IT-13。B-8 は未凍結のまま |
+| R-098 | major | 「Preflight before exec」と記録上の BLOCKED（status.md、current-state.md、dependency-reconciliation.md）のままでは、どのスライスも始められない | 条件をスライスごとに分ける（1393-5 = A）。**記録された BLOCKED 条件の緩和なので、C-3 で名指しの確認が要る** |
+| R-099 | major | `def artifact_verdicts` を足すと TA-102（#1460）が設計どおり FAIL する | S1 の PR で #1460 の dependency preflight を再実行し、TA-102 を「定義は `scripts/ai-loop-v2/decision_engine.py` だけ」に更新。関数名は変えない。Mode B は #1467（1393-6 = A）。**既存の検査を変えるので、C-3 で名指しの確認が要る**（R-115） |
+| R-100 | major | #1422 B-6 / B-9 / B-10 の照合対象が、存在しない payload の項目で書かれている。B-9 は「現在の artifact だけ」の絞り込みが `inputs` 側に無いと、stale な result を含む正当な decision を拒否する。FR の条件も I-7 / VERIFYING と食い違う | 既存の key で書き直す。IT-03・IT-11・IT-14・IT-15・IT-18。所有者と凍結状態は変えない（1393-7 = A）。**2026-10-21 に部分凍結された B-6 / B-9 の検査内容が変わるので、C-3 で名指しの確認が要る** |
+| R-101 | minor | 記録できない decision（新しい input が無い停止・repair、禁止名と同じ verifier_id、append が拒否する MERGE_READY）と、event から分からない値（kind、blocker 集合、写し間違い）が plan に無い | Known limitations と Audit の段落に追記。DC-17 |
+| R-102 | major | 記録済みの DENIED が後の `AUTO_APPROVED` や再 binding の後も効くことを、S1 のテストが守っていない。試作 core では、最新の verdict だけを見る変異と contract 境界で切る変異が、policy の 15 ケースをすべて通った。`HUMAN_REQUIRED` の後の `AUTO_APPROVED` にもケースが無い | DP-20〜DP-22 と mutation 2 行 |
+| R-103 | major | S1〜S3 のテストを CI で動かす配線と、S1 が作る module の path が決まっていない（`test_*.py` は自動収集されない。PR #1402 は merge 済みで合意の相手がいない） | path を `scripts/ai-loop-v2/decision_engine.py` に固定。専用の `tests/extras/ta-1393-…` を S1 で追加。PF-6 は CI での PASS を求める。DC-20 |
+| R-104 | minor | 基準点の decision が I-5 / I-9 の対象外で、最終 seq より未来の基準点も受理される。`failure_fingerprints` の母集合、形式検査の置き場所、`artifact_ref` の無い前回 decision のテストも書かれていない | I-5 / I-9 の対象に追加。有効な FR の fingerprint だけと定義。置き場所を Value objects に明記。DI-54・DI-55・PR-16・DC-16・RT-03 |
+| R-105 | major | delivery の移行を、この改訂案は #1393 S5 に、TASK-1395 の計画案は #1395 S4 に置いていて、片方だけ承認されると二重か抜けになる。scope を「head の差分」だけで書いた点、budget 停止の記録方法、件数の計算も両案でずれている | 共通の選択 `X-DELIVERY` / `X-SPECPLAN` / `X-FIXTURE-ID`（3 つとも A）。担当は #1395 S4 の 1 か所で、#1393 は S1〜S4 で終わる。**`X-DELIVERY` は承認済みの PF-1 を変えるので、名指しの確認が要る** |
+| R-106 | major | budget の loop 3（`PLAN_VERIFYING` <-> `REPLANNING`）は判断できる状態を通らないので、公開条件の `HUMAN_ESCALATED / [BUDGET_EXHAUSTED]` を残せない | `PLAN_VERIFYING -> REPLANNING` を要求する直前にも調べ、`halt_run` で止める。例外 3 つを列挙（1393-8 = A）。**承認済みの公開条件を変えるので、C-3 で名指しの確認が要る** |
+| R-107 | major | 失敗記録の上限などでは FR の無い必須 FAIL が残り、DecisionInput を作れない。「draft の 3 項目だけを替える」方法では停止を記録できない | 停止の判断を、stream から 1 つの規則で組み立てる。DecisionInput を作れる場合も同じ規則 |
+| R-108 | major | `X-SPECPLAN` = B と `X-FIXTURE-ID` = B で要る作業に、担当と待ち条件が無い | 下書きの担当表に追加した。どちらも A が選ばれたので対象外となり、plan からは外した |
+| R-109 | minor | `make_previous_decision` の引数が event の payload か decision object か不明。TA の「次の空き番号」は PR #1672 の 122 と衝突する。ケースとスライスの対応が無く、`Decision` の 2 つの性質が S1 で検査されない | 引数を `decision` に。`ta-1393`。「Slice assignment」、PR-17・DC-21・DC-22 |
+| R-110 | info | `inputs` に全結果が入るので、ratchet の `influenced_decision` が弱くなる | S4 で変わる点として明記し、必須集合にあることを条件に足す。RT-08 |
+| R-111 | major | 1393-5 を承認しない場合の「条件が満たされるまで始めない」は、PF-6 が S1 の成果物なので満たせない。1393-n の質問と選択肢の一覧も無い | 訂正し、選択の一覧を置いた。1393-5 は A が選ばれた。C-3 で確認されなければ、別の緩和の決定が要る |
+| R-112 | minor | TA-70 の説明が main と逆（実際は `.py` を sh で起動する事故を防ぐ検査）。S1 の新しい `.py` 2 件に要る PG-SH-GUARD が書かれていない | 説明を直し、CI wiring と todo にガードを追加 |
+| R-113 | minor | 1393-8 を承認しない場合の「delivery の移行も始まらない」は、`X-DELIVERY` = B では成り立たない | 下書きで訂正した。`X-DELIVERY` = A が選ばれ、この場合分けは無くなった |
+| R-114 | major | Replan の有効値 0 では「上限に達した」が件数で決まらず、例外 (c) と監査の意味が定まらない。容量による停止が例外 (c) にも停止の規則にも当たる | 「達した」を「次の操作で上限を超える」と定義。Replan の停止は `decide()` の `replan` で監査。(c) から容量を除き、DENIED の場合を明記 |
+| R-115 | minor | 1393-6 は既存の検査を変えるのに名指しの一覧に無い。選択肢 B は #1467 の完了を待つと読め、循環する | 名指しの一覧に追加。B は方針の記録だけを待つと限定 |
+| R-116 | major | `scope` が観測だけで決まると、main が止める「範囲外の申告だけがある Run」が通る（TASK-1395 の計画案の D-6） | 範囲外の申告も `fail` にする。申告は合格の根拠にしない |
+| R-117 | minor | 1393-8 の例外 (c) と、判断できない状態での容量の停止の書き方が 4 文書で違う | (c) に「`decide()` が拒否する場合」を含め、容量の停止は #1392 の既存の契約として別に書く |
+| R-118 | major | S4 は activation・known-bad の判定・`protected_paths`・digest を変えるのに、レビュー水準が無い。1393-2 の代償に activation の弱まりも無い | S4 を I4 と Human の独立した確認にする。代償に追記 |
+| R-119 | minor | S1 に要る選択の一覧が無く、1393-1〜1393-3 が S1 に及ぼす影響も書かれていない | S1 に要る選択を明記した。3 つとも A が選ばれ、B を選んだ場合の記述は plan から外した |
+| R-120 | minor | 緩めた TA-102 の判定を確かめるケースが無い | DC-23。定義が 0 件の場合も FAIL |
+| R-121 | minor | 選択から C-3 までの手順と記録先が無く、選択の定義が repo の外にしか無い | 選択を decision-log に 1 件ずつ記録し、C-1 / C-2 の後に C-3。todo に項目を追加 |
+| R-122 | info | `pr_convergence` を作る関数と値の形が無い | `make_pr_convergence` を APIs に追加。DI-40 |
+| R-123 | major | TASK-1395 の D-6 が、報告された `scope` の `fail` を観測の `pass` で上書きする。main より緩くなるのは 1 件だけ、という記述も実行結果と合わない | `pass` 以外の報告も `fail` にする（1395-D-6 = B） |
+| R-124 | major | main より緩くなる場合は 2 件より多い。必須 verifier の pass の後の `unavailable`、必須でない verifier の FAIL など、#1393 の判断規則から直接出る場合が抜けていて、delivery 移行の完了条件に必ず当たる | main の停止条件を 1 つずつ照らし、TASK-1395 の計画に `LOOSE-1`〜`LOOSE-7` の表を置く。**Human は未選択**で、#1395 S2〜S5 の C-3 で 1 件ずつ聞く。例外は承認された行だけ。plan の Known limitations にも書く |
+| R-125 | minor | 1393-n を未選択のまま C-3 を通すと、後で選ぶときに計画の改訂と新しい C-3 が要ることが書かれていない | 下書きに明記した。8 件とも選ばれたので、この場合は無くなった |
+
+## Revision 2.11 の C-2
+
+計画を書いていない独立エージェント（Claude）2 体、2 レーン（review-principles §7-bis）。
+
+### C-2 R1（2026-12-25 / plan sha256 `72c22a66…`）
+
+件数: major 5 / minor 8 / info 1。退けたもの 0。新しいクラス 3（下の台帳）。「TA-92 の期待値の変更は 1 件だけ」は、整合レーンが試作 core と移行済みの写しで実測し、正しかった（49 件中 1 件）。
+
+| ID | レーン | severity | 指摘 | 是正 |
+|---|---|---|---|---|
+| R-126 | 設計 | major | S4 の後に merge する S2 / S3 は保護対象の `decision_engine.py` を変えるのに、I4 を求めるのは `protected_paths` か digest を変える部分だけ | 保護対象のファイル・一覧・digest のどれかを変える PR は全体を I4 |
+| R-127 | 設計 | major | C-3 の「名指しの確認」の記録先が無く、Stop Condition を判定できない。確認されないときの扱いも 2 通り（本文を直す／S2 を承認から外す） | ★ 1 件につき 1 行、`plan_hash` つきで decision-log に残す。確認されなければ本文を直してから C-3、に統一 |
+| R-128 | 設計 | major | DI-22 の文が「渡した FR」と比べると書き、P-1（有効な FR）と違う。再診断のある正当な Run を止める誤実装を検出できない | DI-22 を直し、DD-19 と変異を追加 |
+| R-129 | 設計 | minor | `unavailable` + `HUMAN_REQUIRED` と、`PR_CONVERGING` の NO_PROGRESS にケースが無い | DV-24・DP-23 と変異 2 行 |
+| R-130 | 設計 | minor | `current_artifact_ref` の担当と検出方法が無く、B-9 の 2 つの説明が違う | Trust boundary に行を追加。stream 側は stream から導いた現在の artifact に統一。IT-14 |
+| R-131 | 設計 | minor | 1395-D-6 の選択の記録が repo に無い | #1395 の選択で、その decision-log はまだ repo に無い、と明記 |
+| R-132 | 設計 | minor | status.md と current-state.md が Revision 2.10 承認済み・exec のまま | 両方を更新 |
+| R-133 | 設計 | minor | スライス分割に合わない文 3 か所（allowlist の見直し時期、S1 だけの revert、名指しの一覧に 1393-6 が無い） | 3 か所を修正 |
+| R-134 | 整合 | major | ratchet.py が出所の検証に使う `run_event.py` が保護対象に入らない。変えた Candidate が PASS になる（main でも移行後の写しでも実測） | import をたどる起点に ratchet.py を加え、`run_event.py` を保護対象にする。RT-06 |
+| R-135 | 整合 | major | canon（`harness-manifest.md` §4）は `inputs` を `influenced_decision` の証拠とするが、新しい `inputs` は使わなかった結果も含む | S4 で証拠欄だけを直す。**canon の変更なので、C-3 で確認する読み方に追加** |
+| R-136 | 整合 | minor | append が拒否する MERGE_READY に「最新の convergence が別の artifact」が抜けている | Known limitations に追記。#1395 が現在の artifact の convergence を記録し直す |
+| R-137 | 整合 | minor | 以前の tree に戻して PASS を再利用する `continue` も append が拒否する | Known limitations の 2 行と DC-17 (c) |
+| R-138 | 整合 | minor | S1 で `evidence-certification-promotion.md` §13.1 の前提が古くなる | S1 の成果物に追加。変更ファイル数も更新 |
+| R-139 | 整合 | info | DC-17 (b) は、再 binding の後に event が 1 件無いと I-10 で先に止まる | 前提を追記 |
+
+### C-2 R2（2026-12-25 / plan sha256 `95902743…`）
+
+R1 とは別の独立エージェント 2 体。焦点は R1 の是正そのもの。報告は major 7 / minor 6、重複をまとめて major 6 / minor 4。新しいクラス 4（うち major 3）。R1 の是正のうち R-126・R-127・R-132・R-135・R-136 に残りがあった。`run_event.py` を保護対象に足した写しでも、TA-92 で変わる期待値は 49 件中 1 件のまま（実測）。
+
+| ID | レーン | severity | 指摘 | 是正 |
+|---|---|---|---|---|
+| R-140 | 両方 | major | R-135 で決めた canon の証拠欄が、狭すぎる（policy の `DENIED` や FailureRecord が `influenced_decision` に届かない）うえ、広すぎる（必須 verifier の古い artifact の結果も満たす） | 証拠の種類ごとに書く。結果には `bound_artifact_ref` の一致を足す |
+| R-141 | 設計 | major | 1393-8・`X-DELIVERY`・`X-SPECPLAN` を待つスライスが無く、確認が抜けても止まらない。「読み方」も確認の一覧と記録に無い | ★ 8 件と読み方 5 件がそろうまで、どのスライスも始めない。記録の項目に名前と結果を足す |
+| R-142 | 両方 | major | convergence の「記録し直し」に前提と上限が無い。古い値を写すと、head が動いた PR を MERGE_READY にできる。同じ evidence ref では append も拒否する | PR を観測し直し、head が現在の artifact のときだけ 1 回記録する。過去の値は写さない。IT-19 |
+| R-143 | 設計 | major | Replan Trigger のファイル数に必須の作業文書が入り、規約どおりの exec が必ず止まる。Stop Condition の「need」は読み取りも含んで読める | `docs/working/TASK-1393/` を除く。「変更が要る」に直す |
+| R-144 | 設計 | major | I4 の条件が Stop Condition、#1395 S4、PR #1672 に届いていない | Stop Condition を広げ、#1395 S4 は PR 全体を I4 と明記。#1672 との順序は S4 の前に決める |
+| R-145 | 整合 | major | 標準 module を隠す新規ファイルと、TA-92 の合否を決める shell 2 件は保護対象に無く、変えた Candidate が PASS になる（実測。main にもある） | **塞いでいない。** Known limitations に書き、`READ-5` として C-3 で確認する。広げると無関係な PR まで I4 になるので、別の判断とする |
+| R-146 | 整合 | minor | RT-06(a) の期待値と「S4 の前は PASS」は、別の入力の結果 | 入力を 2 通りに分け、reason code を書き分ける |
+| R-147 | 両方 | minor | S4 は canon を変えるのに、`phase0-migration.md` §7 の I4 の最低要件が無い | S4 の完了条件に 3 点を追加 |
+| R-148 | 整合 | minor | `tests/test_certification_shadow_spec.py` の docstring も S1 で古くなる | S1 の対象に追加（11 件） |
+| R-149 | 設計 | minor | 監査表、フェーズ履歴、次セッション用プロンプト、INDEX の更新漏れ | 更新 |
+
+### C-2 R3（2026-12-25 / plan sha256 `bd6eb9e0…`）
+
+R1・R2 とは別の独立エージェント 2 体。報告は major 3 / minor 8、重複をまとめて major 2 / minor 6。**新しいクラスは 0**（両レーンが明言）。major 2 件は R-140 と R-143 の是正漏れ。
+
+| ID | レーン | severity | 指摘 | 是正 |
+|---|---|---|---|---|
+| R-150 | 両方 | major | R-140 の条件がまだ広い。`decide` は最初に当たった手順で返るので、使われなかった `pr_convergence`・`HUMAN_REQUIRED`・契約境界前の PASS も証拠になる（実行で確認） | 4 種類とも、判断に使われたときだけの条件に直す |
+| R-151 | 設計 | major | Stop Condition が、スライス自身の成果物（S1 の PF-6、S4 の PF-1）を開始時の条件と数え、必ず止まる | 開始前の条件と、merge 前の成果物の条件に分ける |
+| R-152 | 設計 | minor | 「確認がそろうまで始めない」が INDEX・current-state・dependency-reconciliation に無い | 3 文書を更新 |
+| R-153 | 両方 | minor | 観測し直した後の append 拒否の止め方が、1393-8 の例外の文に無く、上限のケースも無い | `halt_run` と明記し、`READ-6` として C-3 で確認する（1393-8 の選択は変えない）。IT-19 (c) |
+| R-154 | 両方 | minor | `READ-5` の「2 つ」は数え漏れ（保護対象を隠す package、同じ shell で先に動く extras。実行で確認）。PASS で終わることも書いていない | 種類で書き、完全でないことと canon §1 を満たさないことを明記 |
+| R-155 | 設計 | minor | S4 の後に `run_event.py` などを変える PR が全体で I4 になる負担が、1393-2 の代償に無い | `READ-4` で確認する。記録済みの代償の文は変えない |
+| R-156 | 整合 | minor | 前の検証結果を `id` だけ変えて写しても、append は検出しない（実行で確認） | #1395 の責務と明記。IT-20 |
+| R-157 | 整合 | minor | S4 の I4 条件に、別 context と水準の記録が無い | 追加 |
+
+#### 収束判定と残存脅威
+
+- **収束**: R3 で新しい失敗クラスが出なかったので打ち切る。指摘が無くなったという意味でも、完全という意味でもない。
+- **未レビュー**: R3 の是正（R-150〜R-157）は簡易 C-1 で自分が照合しただけで、独立レビューを受けていない。とくに R-150 の条件は、R1・R2 の是正が続けて不足した箇所。S4 の I4 レビューで対象になる。
+- **未検証**: 本物の `decision_engine.py` は無く、実測は試作の core による。#1672 の `halt_run`、TA-92 / TA-102 の移行後の shell、`tests/run-tests.sh` 全体は動かしていない。
+- **残る穴**: 保護対象に触れずに評価器を変える経路（R-145 / R-154）。守るのは Human の C-4 だけ。#1422 B-8 / B-13 は未凍結。
+- **レビューの水準**: 2 レーンとも計画の作成者と同じ系列のモデル（Claude）。別のモデルや人によるレビューではない。
+
+#### 回避クラス台帳（Revision 2.11、追記専用）
+
+| クラス | 代表例（最小再現） | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
+|---|---|---|---|---|
+| 承認・レビューの条件が、記録や対象範囲と結び付いていない | `plan_hash` だけの c3.json で ★ の確認の有無が決まらない（R-127）。S4 の後の S2 が I4 なしで core を変える（R-126） | R1 | Stop Condition と S4 のレビュー水準 | C-2 の前のレビューは選択が未決の下書きを見ており、承認後の進み方をたどっていない |
+| 評価器の信頼の基点が、新しい core からの import だけで決まる | `run_event.py` を変える Candidate が PASS（R-134） | R1 | RT-06 の起点に ratchet.py | それまでの確認は、新しく増える import だけを見ていた |
+| 記録の意味を変えると、それを証拠とする別の正本がずれる | `inputs` の意味と `influenced_decision` の定義（R-135）、§13.1 の前提（R-138） | R1 | S1 / S4 の対象に正本 2 件を追加 | 移行の対象をコードの呼び出し元から探し、文書の定義から探していなかった |
+| 共通の正本を 1 つの用途に合わせて狭め、別の用途が満たせなくなる | `DENIED` で止めた Gate が `influenced_decision` に届かない（R-140） | R2 | 証拠の種類ごとの条件 | R1 は ratchet.py と正本の食い違いだけを見ていた。狭めた文は R1 の是正で入った |
+| fail-closed の拒否を通す手順が、拒否の理由を消す | 古い convergence を写して MERGE_READY（R-142） | R2 | 観測し直しを条件にする | R1 は拒否される場合の列挙漏れを見ていた。手順は R1 の是正で入った |
+| 停止条件が、必須の付随作業を違反に数える | 状態文書 5 件の更新で Replan Trigger に当たる（R-143） | R2 | 作業文書を除く | R1 は停止条件を判定できるかを見ており、正常な 1 周で発火しないかを見ていなかった |
+| 期待値と「変更前は通る」という主張が、別の入力の結果 | RT-06(a)（R-146、minor） | R2 | 入力ごとに書き分ける | ケースは R1 の是正で入った |
+
 ## 監査表（追記専用）
 
 | R-ID | status | reflected_in(commit) | notes |
@@ -301,3 +422,8 @@ PF-5（`decision_made` のキー対応と I-11 上限の #1391 / #1392 との合
 | R-090 | reflected（Revision 2.8、Human 決定 2026-10-28 AskUserQuestion / #1391 R-064） | 本 PR（docs/1393-plan-rev28-ref-charset） | `MAX_REF_CHARS = 71` 確定（形は `sha256:` + 小文字 hex 64 桁、`^sha256:[0-9a-f]{64}$`）。Revision 2.8 段落・I-11・Limits module に反映。`MAX_DECISION_EVENT_BYTES` は引き続き exec で worst-case から算出・fixture 固定 |
 | R-091 | reflected（plan Revision 2.9 / test-cases Revision 2.8、Human 決定 2026-10-29） | 本 PR（docs/1393-plan-rev28-ref-charset） | exec で V2 `decision_made` の構造が未定のため worst-case event を組めないことが判明。`limits.py` は `MAX_INPUT_REFS=256` / `MAX_REQUIRED_VERIFIERS=16` / `MAX_REF_CHARS=71` のみ。byte 系 3 定数（`MAX_DECISION_EVENT_BYTES` / `DECISION_FIXED_OVERHEAD` / `ENVELOPE_OVERHEAD`）と I-11 の byte 検査は follow-up（Issue 番号未定）へ移す。test-cases: DI-46 を 71 に、DI-45 / DC-13 を移管、DI-48〜DI-50（R-089 形式検査）追加。再 C-3 待ち |
 | R-092 | reflected（plan Revision 2.10 / test-cases Revision 2.9、Human 決定 2026-10-29 D1 / D2） | 本 PR（docs/1393-plan-rev28-ref-charset） | #1619 独立レビュー（head `e715347d`）major 1 / minor 3 と #1622 minor 1。D1: sha256 形検査は ref / fingerprint に限定、verifier_id は ASCII かつ ≤ `MAX_REF_CHARS`（71）。I-11 改訂、DI-44 / DI-48〜DI-50 から verifier_id を外し DI-51〜DI-53 追加。D2: plan Payload size / Limits module の byte 記述に follow-up #1623 を明示、test-cases の失敗パターン（DI-45 / DC-13）に移管注記、todo の再 C-3 / limits.py 3 定数 / #1623 を更新。TASK-1391 R-065。#1622 の import 検査陽性対照は feat/1393-limits-py-rev28 で対応。再 C-3 待ち |
+| R-093〜R-125 | reflected（plan Revision 2.11 / test-cases Revision 2.10） | 本ブランチ（docs/task-1393-rev-2.11） | C-2 の前の照合とレビュー。`1393-n` / `X-*` は Human が 2026-12-25 にすべて A を選択（decision-log）。C-2 と Human の C-3 待ち。R-095 / R-096 / R-098 / R-099 / R-100 / R-105 / R-106 は C-3 で名指しの確認が要る。R-083 / R-084 は plan 本体（PF-1、RT-03 / RT-04）に取り込んだ |
+| R-126〜R-139 | reflected（plan Revision 2.11、C-2 R1） | 本ブランチ | R-126 / R-127 / R-135 / R-136 は R2 で残りが見つかり、R-144 / R-141 / R-140 / R-142 で直した |
+| R-140〜R-144, R-146〜R-149 | reflected（plan Revision 2.11、C-2 R2） | 本ブランチ | R-140 は canon の変更（`READ-4`）。R-142 と R-144 には #1395 側の作業がある |
+| R-145 | open（Known limitations に記載） | 本ブランチ | 塞いでいない。`READ-5` として Human が C-3 で確認する |
+| R-150〜R-157 | reflected（plan Revision 2.11、C-2 R3） | 本ブランチ | 簡易 C-1 で照合。独立レビューは受けていない。`READ-4` の文を改め、`READ-6` を追加 |
