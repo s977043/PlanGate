@@ -159,7 +159,7 @@ def event_size_bound(decision):
         "failure_fingerprints": list(decision.failure_fingerprints),
         "inputs": list(decision.input_refs),
     }
-    # The enclosing braces belong to the two overheads.
+    # The enclosing braces are part of ENVELOPE_OVERHEAD.
     return (len(run_event.canonical_bytes(input_part)) - 2
             + limits.DECISION_FIXED_OVERHEAD + limits.ENVELOPE_OVERHEAD)
 
@@ -483,10 +483,17 @@ class DecisionInputTest(EngineCase):
         def diagnosing_with(fingerprints):
             failed = [result("fail", 1001 + i, pair) for i, pair in enumerate(required)]
             records = [failure(1001 + i % 16, 1100 + i, fingerprint=f"fp-{i % fingerprints}")
-                       for i in range(240 - fingerprints)]
+                       for i in range(238 - fingerprints)]
+            assessed = progress(records[-16:], verdicts={pair: "fail" for pair in required})
             return lambda last_seq: diagnosing(
                 failed, records, required_verifiers=required, contract_bound_seq=1000,
+                progress=assessed, policy_verdicts=[policy("AUTO_APPROVED", 1090)],
                 input_last_event_seq=last_seq)
+
+        def verifying_all(last_seq):
+            results = [result("unavailable", 1001 + i, required[i % 16]) for i in range(256)]
+            return verifying(results, required_verifiers=required, contract_bound_seq=10,
+                             input_last_event_seq=last_seq)
 
         cases = {f"characters from U+{first:04X}":
                  converging_with(characters_from(first), "unavailable")
@@ -494,11 +501,22 @@ class DecisionInputTest(EngineCase):
         cases["pass"] = converging_with(required, "pass")
         cases["one fingerprint"] = diagnosing_with(1)
         cases["16 fingerprints"] = diagnosing_with(16)
+        cases["VERIFYING, contract seq of 2 digits"] = verifying_all
         for name, build in cases.items():
             with self.subTest(name):
-                spare = 27042 - event_size_bound(decide(build(9999)))
+                decision = decide(build(9999))
+                self.assertEqual(
+                    len(decision.input_refs) + len(decision.failure_fingerprints), 256)
+                spare = 27042 - event_size_bound(decision)
                 build(10 ** (4 + spare) - 1)
                 self.rejects("I-11: .*MAX_DECISION_EVENT_BYTES", build, 10 ** (4 + spare))
+
+    def test_DI_45_seq_too_long_to_encode(self):
+        for changes in (
+            {"input_last_event_seq": 10 ** 30000},
+            {"input_last_event_seq": 10 ** 30000, "contract_bound_seq": 10 ** 30000 - 1},
+        ):
+            self.rejects("I-11: .*MAX_DECISION_EVENT_BYTES", verifying, **changes)
 
     def test_DI_46_limits(self):
         self.assertEqual(
