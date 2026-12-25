@@ -451,6 +451,38 @@ R1・R2 とは別の独立エージェント 2 体。報告は major 3 / minor 8
 | R-184 | info | TA-102 は `def` だけを見るので、`artifact_verdicts = lambda …` は見つからない | 直していない。以前からの範囲で、DC-23 の対象外 |
 | R-185 | info | `tests/test_certification_shadow_spec.py` のコメント「expected future #1393 …」が古い | 直していない。S1 で変えてよいのは docstring だけ |
 
+### S1 R2（2026-12-25 / `7652a489`）
+
+R1 とも実装者とも別の独立エージェント 1 体（同じ系列のモデル、Claude）。焦点は R1 の是正と検査そのもの。**critical 0 / major 0 / minor 0 / info 5。新しい失敗クラスは 0。**
+
+- R1 の是正を狙う変異 11 種は、すべて狙ったテストで落ちた。
+- 実装を読む前に計画の文だけから書いた参照モデルと、乱数 50 万件で不一致 0。欠陥を植えた対照 6 種はすべて検出した。
+- 本物の `finalize_event` / `validate_append` で作った 3,000 Run、12,423 入力で、不当な拒否は 0。
+- 既存の fixture 2 本の Decision 4 件は、旧 core と action / outcome / stop_reasons が一致した。
+- R-174 の「accepted event では起きない」を、#1391 の 3 つの経路の実行で確認した。
+
+| ID | severity | 指摘 | 対応 |
+|---|---|---|---|
+| R-186 | info | R-183 の「3 つ」は少ない。空の `verifier_id` の拒否と、blocker の要素を空でない文字列に限る検査もある | 開示を 5 つに直した。コードは変えない |
+| R-187 | info | 外してもテストが落ちない検査が 7 件ある（必須項目の `None` 3 件、前段と重複する 3 件、dict でない `verdicts` 1 件） | 直していない。S1 のケースの外で、安全側の検査 |
+| R-188 | info | `artifact_verdicts` を直接呼び、結果に不正な型を渡すと `TypeError` / `AttributeError` が漏れる | 直していない。accepted event からは起きず、例外で止まる |
+| R-189 | info | `FORCE_COLOR=1` で TA-1393 が偽の FAIL になる。既存の TA-118 も同じ | 直していない。CI に設定は無く、FAIL 側に倒れる。直すなら TA-118 と一緒に |
+| R-190 | info | #1391 が受理しても core が拒否する値がある（非 ASCII か 72 文字以上の `verifier_id`、sha256 形でない id / fingerprint、`cause_hypothesis: null`、語彙外の `repairability` / `result`、`evidence_refs` の空文字や object） | #1395 への申し送り。1 件でも記録されると、それを渡す入力はすべて拒否になる。記録する前に形を保証する |
+
+**収束と残り**: 新しい失敗クラスが出ないので打ち切る。完全だとは主張しない。
+
+- 守るもの: DecisionInput から Decision への導出と、DecisionInput だけで検査できる規則（I-11 の byte 検査は S2）。
+- 守らないもの: 入力が event stream を正しく写していること（#1422 と #1395 の監査）、Loop の打ち切り（#1395 の budget）。
+- R-174 の理由は「技術的に直せない」ではなく、「承認済みの P-1 を変えるので Human の判断」である。
+
+#### 回避クラス台帳（S1、追記専用）
+
+| クラス | 代表例（最小再現） | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
+|-------|------------------|------------|------|--------------------------------|
+| 検証エラーでない例外の漏れ | `failure_ref=[]` の FailureRecord を `assess_progress` に渡す | R1 | R-175 | 初回。実装者のテストは `make_decision_input` 経由の型だけを見ていた |
+| 渡す順序・重複・状態の枝の未検査 | FAIL 2 件を常に seq の昇順で渡していた | R1 | R-176〜R-178 | 初回。変異の一覧が test-cases.md の "Mutation targets" に寄っていた |
+| ref の集合だけの照合 | 同じ `failure_ref` で fingerprint が違う | R1 | R-174（未是正） | 初回。計画のレビューは id が一意であることを前提にしていた |
+
 ## 監査表（追記専用）
 
 | R-ID | status | reflected_in(commit) | notes |
@@ -520,3 +552,6 @@ R1・R2 とは別の独立エージェント 2 体。報告は major 3 / minor 8
 | R-175〜R-180 | reflected（S1 の実装レビュー R1） | `Refs: R-175` を持つ commit | 変異で検出を確認 |
 | R-174, R-181, R-182, R-184, R-185 | open（既知の制限として handoff に記載） | — | R-174 を直すには plan の改訂が要る。Human の判断 |
 | R-183 | accepted（開示） | — | 厳しくする側の追加 |
+| R-186 | reflected（S1 の実装レビュー R2） | `Refs: R-186` を持つ commit | handoff §4 の開示を 5 つにした |
+| R-187〜R-189 | open（既知の制限として handoff に記載） | — | info |
+| R-190 | open（#1395 への申し送り） | — | handoff §5 |
