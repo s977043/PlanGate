@@ -123,7 +123,7 @@ PlanGate はプロンプトではなく、AI エージェントをチーム開�
 
 C-3 は実装前の計画承認である。
 
-AI が作った plan、todo、test-cases を人間が確認し、承認する。承認前は本番コードを書けない。
+AI が作った plan、todo、test-cases を人間が確認し、承認する。承認付きの標準フローでは、承認を得てから本番コードの実装に進む。未承認の編集が自動で止まるかは導入経路と Hook の設定で異なる（[導入経路別の保護範囲](hook-coverage.md)）。
 
 C-4 は実装後のレビュー承認である。
 
@@ -199,7 +199,7 @@ PlanGate では code だけでなく、plan、test-cases、handoff も対象に�
 
 できます。既存コードへの変更は不要です。導入方法は 3 通り（最推奨は Marketplace）:
 
-- **Marketplace（最推奨）**: `/plugin marketplace add s977043/PlanGate` → `/plugin install plangate`（Claude Code セッション内）。Codex は `codex plugin marketplace add s977043/PlanGate`。
+- **Marketplace（最推奨）**: Claude Code は `claude plugin marketplace add s977043/PlanGate` → `claude plugin install plangate@plangate --scope local`。Codex は `codex plugin marketplace add s977043/PlanGate` → `codex plugin add plangate@plangate`。
 - **ワンコマンド**: `git clone https://github.com/s977043/plangate.git ~/plangate` 後に `sh ~/plangate/install.sh`（`.claude/` と `.codex/` を自動検出）。
 - **手動コピー**: `.claude/` をプロジェクトへコピー（補足手段）。
 

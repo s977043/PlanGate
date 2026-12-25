@@ -281,8 +281,8 @@ failed to parse hooks config <repo>/.codex/hooks.json: unknown field `$schema_no
 |---|---|---|
 | **`CLAUDE.md:34`** | 「EH-1/2/3/6/9 を Codex session 中 … 物理発火」 | **HO パス**。patch を `docs/working/TASK-1078/patches/CLAUDE.md.codex-parity.patch` に用意（適用は Human） |
 | **`AGENTS.md:18` / `AGENTS.md:48`** | 「物理 hook bridge を有効化」「Codex 側でも発火」 | **HO パス**。patch を `docs/working/TASK-1078/patches/AGENTS.md.codex-parity.patch` に用意（適用は Human）。**Codex セッションが読む側の正本**のため実害が最大 |
-| `README.md:450` | 「完全対応（物理 hook parity 達成済）」 | 本 PR スコープ外（別 PBI で是正） |
-| `README.md:90` | 「物理配線は 11/12」 | 同上。`hook-enforcement.md` と同じ数え方に依存 |
+| `README.md`「Provider サポート」節（#1781 で是正済み） | 「完全対応（物理 hook parity 達成済）」 | 是正済み。現在の表記は「対応（ただし Codex 側の Hook は登録 0 件で発火しない）」 |
+| `README.md`「最新状態」節の旧 Hook enforcement 行（#1726 で表ごと削除） | 「物理配線は 11/12」 | 同上。`hook-enforcement.md` と同じ数え方に依存 |
 | `docs/ai-driven-development.md:312` | 「等価な物理 hook 強制が有効化されている (#347)」 | 同上 |
 | `.codex/README.md:43` | 「.codex/hooks 物理 hook で強制」 | **`.codex/` は本 PBI で変更しない**（bridge 修正 PBI で扱う） |
 | `.codex/hooks.json:3` | `$note` 内の「等価な強制力を Codex セッションで実現する」 | 同上（**この行の除去自体が上記「単独除去は禁止」の対象**） |
