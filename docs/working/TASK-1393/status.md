@@ -1,6 +1,6 @@
 # TASK-1393 作業ステータス
 
-> 最終更新: 2026-12-25 15:24
+> 最終更新: 2026-12-25 15:39
 > 現在フェーズ: C-3 待ち
 > モード: high-risk
 > 発行時点 SHA (issued_at_commit): 該当なし（完了資産ではない。現行 plan は Revision 2.11 で C-3 未発行。Revision 2.10・plan_hash `sha256:ed637f48…` の C-3 は改訂後の plan に効かない）
@@ -42,6 +42,7 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 | 2026-12-25 14:44 | C-2 | R1: major 5 / minor 8 / info 1（R-126〜R-139）。R2: major 6 / minor 4（R-140〜R-149）、新しいクラス 4。R3: major 2 / minor 6（R-150〜R-157）、新しいクラス 0 で収束。すべて反映し、R-145 だけは塞がず `READ-5` に開示（時刻は開始の概算） |
 | 2026-12-25 15:04 | C-3 待ち | 簡易 C-1: PASS（WARN 2 / FAIL 0）。plan.md の sha256 は `fb598e8bc9943efdb4cae5b324dc95f9cd0d5c82849c9f334876c60e89f9e038`。Human の c3.json 発行と 14 件の確認を待つ |
 | 2026-12-25 15:24 | C-3 待ち | commit `c6afde1c` の独立確認の指摘（R-158〜R-165、major 2）を反映。C-2 R4: major 0 / minor 4 / info 4（R-166〜R-173）、新しいクラス 0。簡易 C-1: PASS（WARN 2 / FAIL 0）。plan.md の sha256 は `293863f5bf8eb3317334723e188fd00e270f17e75dd6f9760d5e898f667f22ba`（上の行の値は無効） |
+| 2026-12-25 15:39 | C-3 待ち | Human が ★ 8 件と読み方 6 件の 14 件を名指しで確認（decision-log.jsonl、plan_hash `sha256:293863f5…`）。**C-3 の承認ではない**。c3.json の発行を待つ |
 
 ## C-3 Gate: PENDING
 
@@ -68,8 +69,8 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 
 - [x] Human が Revision 2.6 の c3.json を再発行（2026-10-21 18:15 JST、APPROVED）
 - [ ] **BLOCKED** exec 前依存 — blocker: #1391 / #1392 / #1422 の owner 実装、PF-2〜PF-8 未解消 / owner: 各 issue の owner（担当割り当ては Human） / unblock_condition: owner 実装の完了と PF-2〜PF-8 の解消
-  - この BLOCKED は続いている。Human が Revision 2.11 の C-3 で 1393-5 を名指しで確認すると、plan の "Preflight before the slice named in the table" のスライスごとの条件に替わる
-- [ ] 👤 Revision 2.11 の C-3（c3.json の再発行。名指しで確認するものは todo.md）
+  - この BLOCKED は続いている。1393-5 は 2026-12-25 に名指しで確認済み。Human が Revision 2.11 の c3.json を発行すると、plan の "Preflight before the slice named in the table" のスライスごとの条件に替わる
+- [ ] 👤 Revision 2.11 の C-3（c3.json の再発行。名指しの確認 14 件は 2026-12-25 に記録済み）
 - [ ] #1393 S1〜S4（Revision 2.11 の C-3 の後。delivery 側の移行は #1395 S4）
 - [ ] PF-1〜PF-8（PF-1 の #1393 側は ratchet.py / TA-92）
 - [ ] R-083 / R-084（Revision 2.11 で plan の PF-1 と RT-03 / RT-04 に取り込んだ。実装は S4）
