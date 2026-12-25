@@ -308,6 +308,25 @@ R-113〜R-116 の是正（`94dc308c`）は、変異とテストで確かめ、�
 |---|---|---|---|---|
 | 防御の追加が正常系を止める | 所有者の違う作業ツリーで、`git -c safe.directory=…` から起動 | 再レビュー | R-113 | R-109 の是正で初めて入った動作 |
 
+## PR-3 の CI の失敗（2026-12-25、#1785 の `d062a4f8`）
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-117 | major | ta-126 の standalone 分岐に、`tests/run-tests.sh` 冒頭と同じ 7 個の env の `unset` が無い（`tests/extras/README.md`「隔離・後始末の規約」8）。ta-26 の TC-33 が失敗し、その子の実行を見る TC-13 も連鎖で失敗した | 採用 | ta-118 と同じ形で追加 |
+
+それまでの検査で見つからなかったのは、手元で選んだ extras 9 本に、`tests/extras/` 全体を走査する ta-26 が無かったため。
+
+## V-3: PR-3 の最後の独立レビュー（2026-12-25、対象 `5d450e6b`）
+
+- 別の Claude セッションが 2 レーン（最後の是正 `94dc308c` / plugin の利用者の手順）と検証役で実施し、結果をこのセッションへ伝えた。件数: critical 0 / major 0 / minor 1 / info 1。このセッションでは該当箇所を読んで確かめた
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-118 | minor | `00_concept.md` §3.4（正本と plugin の references）に、古い差分コマンド `git diff --name-only <base>...HEAD` と「機械化は Phase 3 で未実装」の説明が残る。rename の元の path を見落とすが、`pre_pr_check.py` が exit 2 で止める | 保留（計画の変更対象の外。R-097 と同じ） | `handoff.md` の既知課題 |
+| R-119 | info | 共通の祖先が無いとき（shallow clone を `--depth 1` で取り直した場合など）、`git merge-base` が何も出力せず、エラーの理由が空になる。exit 1 で止まる | 保留（止める側に倒れる） | `handoff.md` の既知課題 |
+
+新しい失敗クラスは無い。レビューで未確認のまま残ったのは、git 2.52.0 より古い版、Linux / Windows での手元の実行、criss-cross の履歴、SHA-256 のリポジトリ。
+
 ## 監査表
 
 | R-NNN | status | reflected_in(commit) | notes |
@@ -327,3 +346,5 @@ R-113〜R-116 の是正（`94dc308c`）は、変異とテストで確かめ、�
 | R-106〜R-110、R-112 | reflected | `2bed2be2` | |
 | R-111 | reflected | `Refs: R-111` の commit | |
 | R-113〜R-116 | reflected | `94dc308c` | R-114 は不採用 |
+| R-117 | reflected | `Refs: R-117` の commit | |
+| R-118〜R-119 | open | — | 保留。`handoff.md` に記載 |

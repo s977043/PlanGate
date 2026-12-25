@@ -54,6 +54,8 @@ v1_release: 未定（PR-3 の merge 待ち）
 | 枝の名前に `+` `#` `@` や日本語があると `--base` に渡せない。追跡枝の SHA を渡す（runbook §2 (6)） | minor | accepted | No |
 | `.gitmodules` が作業ツリーに無い、または 1 行に節が 2 つあると、`ignore = all` の submodule の更新が見えない | minor | accepted | No |
 | `decision-table.md` §5 の再裁定の説明に、TASK 文書を除くことが無い（R-097） | minor | open | Yes |
+| `00_concept.md` §3.4 に、rename の元を見落とす古い差分コマンドと「機械化は未実装」の説明が残る（R-118） | minor | open | Yes |
+| base と共通の祖先が無いとき、exit 1 の理由が空になる（R-119） | info | open | Yes |
 | `c3-prime-contract.md` などに `@v4` の例示や、`declarations` の無い説明が残る（R-055） | minor | open | Yes |
 
 **Critical 課題の対応**: なし。
@@ -62,7 +64,7 @@ v1_release: 未定（PR-3 の merge 待ち）
 
 | V2 候補 | 理由 | 推定優先度 | 関連 Issue |
 |--------|------|----------|-----------|
-| 古くなった文書の更新（上の表の open 2 件） | 計画の変更対象の外 | Medium | #1733 |
+| 古くなった文書の更新（R-097・R-118・R-055） | 計画の変更対象の外 | Medium | #1733 |
 | PR 作成の直前に自動で実行する仕組み | hook は plugin で配布していない | Medium | — |
 | 裁定 record に順番を持たせ、最後の裁定か確かめる | record の形を変える必要がある | Low | — |
 
@@ -79,7 +81,7 @@ v1_release: 未定（PR-3 の merge 待ち）
 
 ### 概要
 
-ai-loop（V1）で、必須手順の飛ばし・根拠の無い申告・maker の要約に頼った W チェックを減らす 3 本の PR。PR-1（手順）と PR-2（`declarations`）は merge 済み。PR-3 は、裁定 record・grader・強化セルフレビューの証跡と、実際の差分がそろっているかを PR 作成前に確かめる `pre_pr_check.py` を足す。検証は済み、PR の作成・CI・C-4 が残っている。
+ai-loop（V1）で、必須手順の飛ばし・根拠の無い申告・maker の要約に頼った W チェックを減らす 3 本の PR。PR-1（手順）と PR-2（`declarations`）は merge 済み。PR-3 は、裁定 record・grader・強化セルフレビューの証跡と、実際の差分がそろっているかを PR 作成前に確かめる `pre_pr_check.py` を足す。PR は #1785。CI の失敗（R-117）の是正後の CI と、C-4 が残っている。
 
 ### 触れないでほしいファイル
 

@@ -6,7 +6,7 @@
 
 ## 最終の検証
 
-対象はすべて `94dc308c`（独立検証と再レビューの是正後）。これより後の変更は TASK の記録だけ。
+対象はすべて `94dc308c`（独立検証と再レビューの是正後）。これより後の変更は、TASK の記録、main の取り込み（`d062a4f8`）、下の「CI の失敗と是正」の ta-126 だけ。
 
 | 検査 | 終了値 | 結果 |
 |---|---|---|
@@ -25,6 +25,25 @@
 - extras の件数は、各実行に共通の base テストを含む
 - リンク検査に渡したのは、Jekyll の出力ではなく、`docs/` の見出しとリンクだけを HTML にした近似
 - `2bed2be2` で extras を 4 組並列に走らせたときは、ta-30 と ta-70 が 2 件ずつ失敗した。ta-54 が実行中に `plugin/plangate` を退避・復元するためで、重ねずに走らせると失敗 0
+
+## CI の失敗と是正（R-117）
+
+#1785 の `d062a4f8` で、`plangate CLI tests (main)` が 1721 passed, 2 failed（run 51739963266）。失敗は ta-26 の TC-33 と TC-13 だけ。原因は ta-126 の standalone 分岐に 7 個の env の `unset` が無いこと。ta-118 と同じ形で足した。
+
+`d062a4f8` に ta-126 の是正を加えた状態で実行した結果:
+
+| 検査 | 終了値 | 結果 |
+|---|---|---|
+| ta-26・62・69・70・71・72・76・83・85・121・126（harness、1 回で実行） | 1 | 261 passed, 1 failed。失敗は ta-62 の TC-D だけ。ta-26 は TC-33・TC-13 を含め失敗 0 |
+| ta-62 だけを再実行（harness） | 1 | 15 passed, 1 failed。TC-D が同じ失敗 |
+| ta-62 の写しで、上限だけを 180 秒から 1500 秒に延ばして実行 | 0 | TC-S・TC-D とも PASS（433 秒） |
+| ta-61（harness、`PG_T61_NO_RECURSE=1`） | 0 | 43 passed, 0 failed。静的な走査だけで、extras を 1 本ずつ起動する検査は含まない |
+| ta-126（standalone） | 0 | 30 passed, 0 failed |
+| ta-126（standalone、`PLANGATE_*` と `PG_HARNESS_SOURCED` が漏れた状態） | 0 | 30 passed, 0 failed |
+| `scripts/lint-shell.sh --require-tool` | 0 | 0 件 |
+
+- TC-13 は連鎖による失敗だった。ta-126 だけを直して、TC-33 と一緒に通った
+- ta-62 の TC-D は、ta-26 を 2 本同時に走らせて出力を比べる。手元は load が約 30 で、ta-26 が 1 本でも 159 秒かかり、180 秒の上限を超えた。是正前の CI では PASS
 
 ## テストケースとの対応
 
@@ -58,7 +77,8 @@
 
 ## 未検証
 
-- `tests/run-tests.sh` の全体と、Jekyll で作った Pages のリンク検査（CI で確かめる）
+- 是正後の `tests/run-tests.sh` の全体と、ta-61 の全検査（CI で確かめる）。Jekyll で作った Pages のリンク検査は、`d062a4f8` の CI で PASS
+- git 2.52.0 より古い版、criss-cross の履歴、SHA-256 のリポジトリ
 - Windows の実機、Linux の UTF-8 以外の端末
 - 実際の fork と、clone した submodule（どちらも ref や index の操作で状態を作って確かめた）
 - 実際の ai-loop の run での使用（grader と W チェックは起動せず、証跡は手で作った）

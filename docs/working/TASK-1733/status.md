@@ -1,7 +1,7 @@
 # TASK-1733 作業ステータス
 
-> 最終更新: 2026-12-25 15:20
-> 現在フェーズ: verify（PR-3。PR は未作成）
+> 最終更新: 2026-12-25 16:05
+> 現在フェーズ: PR 作成済（PR-3 は #1785。CI の失敗を是正中）
 > モード: critical
 
 ## C-3 Gate: APPROVED
@@ -43,6 +43,7 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。項
 | 2026-12-25 14:54 | V-1・V-4（PR-3） | `b831d111` で PASS（`evidence/verification/pr3.md`）。`handoff.md` を発行 |
 | 2026-12-25 15:15 | V-3（PR-3） | 別セッションの独立検証（対象 `46e8561b`）: major 1 / minor 5 / info 1。R-106〜R-112 を反映（`2bed2be2`、R-111 は記録のみ） |
 | 2026-12-25 15:20 | V-3・V-1（PR-3） | 修正箇所の再レビュー: minor 1 / info 3。R-113・R-115・R-116 を反映し、`94dc308c` で検査をやり直して PASS |
+| 2026-12-25 16:05 | PR 作成済（PR-3） | #1785 の CI で ta-26 の 2 件が失敗。ta-126 に env の `unset` を追加（R-117）。最後の独立レビューは minor 1 / info 1 で、R-118・R-119 を既知課題として記録。手元では ta-62 の TC-D が負荷で時間切れ（`evidence/verification/pr3.md`） |
 
 ## 全体構成（PR 一覧）
 
@@ -50,7 +51,7 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。項
 |----|---------|------|
 | PR-1（手順） | `docs/task-1733-ai-loop-selfreport-plan` | merge 済み（#1775） |
 | PR-2（`declarations`） | `feat/task-1733-arbiter-declarations` | merge 済み（#1783） |
-| PR-3（`pre_pr_check.py`） | `feat/task-1733-pre-pr-check` | 検証済み・PR 未作成 |
+| PR-3（`pre_pr_check.py`） | `feat/task-1733-pre-pr-check` | #1785（open） |
 
 ## 残タスク
 
@@ -82,4 +83,4 @@ settings タスクロック: worktree の `bin/plangate doctor --check-settings`
 
 ## 次の作業（Claude Code プロンプト）
 
-`feat/task-1733-pre-pr-check` から PR-3 を作成し、CI を待つ（T-14 の残り）。CI が緑になるまで C-4 に渡さない。merge は Human（H-4）。`.py` を直すときは、`PLANGATE_HOOK_TASK=TASK-1733` を付けて起動したセッションで行う。
+#1785（PR-3）の CI を待つ（T-14 の残り）。CI が緑になるまで C-4 に渡さない。merge は Human（H-4）。`.py` を直すときは、`PLANGATE_HOOK_TASK=TASK-1733` を付けて起動したセッションで行う。
