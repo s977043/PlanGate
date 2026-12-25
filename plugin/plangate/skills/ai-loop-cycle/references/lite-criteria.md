@@ -56,8 +56,8 @@ AC-8 安全側（判定不能→false）・4 軸すべてを満たすことの�
 
 変更規模以外の 3 軸と C-1 の結果には、理由（`reason`）と、それを確かめられる資料
 （`source`）を付ける。あわせて、本番の公開挙動・SEO・認証に触れるかを
-`sensitive_change` で申告する。根拠が欠けるか、`sensitive_change` を `false` と
-言い切れない変更は、`lite=true` でも auto-approve にならず human escalate になる。
+`sensitive_change` で申告する。根拠を示せない軸は `lite=false` とする（§3）。根拠が
+欠けるか、`sensitive_change` を `false` と言い切れない変更は、auto-approve にならない。
 
 形式・判定の位置・守れないことの正本は [`decision-table.md`](./decision-table.md)
 §3「auto-approve の最終条件」と §5「入力: declarations」。

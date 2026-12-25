@@ -3053,6 +3053,38 @@ class DeclarationsGateTests(unittest.TestCase):
                 self.assertNotIn("declarations", err)
                 self.assertEqual(json.loads(out)["changed_files"], ["bin/plangate"])
 
+    def test_blocked_is_unchanged_without_declarations(self):
+        both_reject = {**_base_input()["verdicts"], "model_a": "reject", "model_b": "reject"}
+        cd_reject = {
+            "model_a": "approve",
+            "model_b": "reject",
+            "reject_category": "naming",
+            "model_c": "reject",
+            "model_d": "reject",
+        }
+        for verdicts in (both_reject, cd_reject):
+            with self.subTest(verdicts=verdicts):
+                code, _out, err = self._run_cli(_base_input(verdicts=verdicts, declarations=None))
+                self.assertEqual(code, 3, err)
+                self.assertNotIn("declarations", err)
+
+    def test_record_is_utf8_regardless_of_stdout_encoding(self):
+        for encoding in ("ascii", "cp932"):
+            for reason in ("根拠あり", "\ud800"):
+                with self.subTest(encoding=encoding, reason=reason), tempfile.TemporaryDirectory() as tmp:
+                    declarations = _valid_declarations()
+                    declarations["c1"]["reason"] = reason
+                    path = pathlib.Path(tmp) / "input.json"
+                    path.write_text(json.dumps(_base_input(declarations=declarations)), encoding="utf-8")
+                    raw = io.BytesIO()
+                    out = io.TextIOWrapper(raw, encoding=encoding)
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                        code = arbiter.main(["--input", str(path), "--ho-paths", str(HO_PATHS_MD)])
+                    out.flush()
+                    self.assertEqual(code, 0)
+                    record = json.loads(raw.getvalue().decode("utf-8"))
+                    self.assertEqual(record["declarations"]["c1"]["reason"], reason)
+
 
 # ---------------------------------------------------------------------------
 # #1722 AC-4: EH-3 正本（check-plan-hash.sh の `_override=0` 直後の case）と

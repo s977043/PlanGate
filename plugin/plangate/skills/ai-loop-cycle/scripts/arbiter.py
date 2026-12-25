@@ -112,8 +112,9 @@ priority 1.9 で HUMAN_ESCALATED とする（申告と実測が一致するケ�
 priority 5 の C/D 合意）だけ最後に確認し、不備があれば HUMAN_ESCALATED にする。
 他の裁定と理由は変えない（POLICY_REF を `@v4` → `@v5` へ改版した理由）。
 守れないこと: 見るのは形だけで、中身の無い reason、実在しない source、虚偽の
-`sensitive_change: false` は検出できない。申告の中身は Model A と、record を読む人が
-確かめる。
+`sensitive_change: false`、Model A が確かめた申告と入力の申告の食い違いは検出できない。
+申告の中身は Model A と、record を読む人が確かめる。JSON に同じキーが 2 つあると後の値を
+使い、record にも後の値だけが残る。`gates.breakdown` の根拠は求めない。
 
 CLI:
     --input <file>      入力 JSON ファイル（省略時は stdin）
@@ -1252,6 +1253,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     decision = provenance["decision"]
 
+    # record には申告の文章やファイル名が入る。端末の文字コードで落ちないよう UTF-8 に固定する
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     print(json.dumps(provenance, ensure_ascii=False, indent=2, sort_keys=True))
     print(f"[arbiter] decision={decision} / {reason}", file=sys.stderr)
 

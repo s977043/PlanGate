@@ -108,6 +108,35 @@ canon の再確認（2026-12-24、対象 `7bc435e1`、それまで関与して�
 
 PR の外部レビュー（Copilot）は、依頼者の利用枠不足で実行不可（unavailable）。代わりの観点は、上の V-3 のサブエージェントによるレビュー。未充足のリスク: 別のモデル系列による確認をしていない。
 
+## V-3: PR-2 の差分レビュー ラウンド 1（2026-12-25、対象 `78008b1e`）
+
+- レーン: 実装の敵対レビュー（critical 0 / major 1 / minor 2 / info 3。乱数入力 6 万件の新旧比較で、承認の迂回と他の裁定の変化は 0 件）/ 文書の敵対レビュー（critical 0 / major 2 / minor 5 / info 3）。それぞれ別のサブエージェント
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-050 | major | Model A が確かめた `declarations` と arbiter に入れるものが同じという決まりが無い。C/D の再裁定で後から足した申告が `AUTO_APPROVED` になる（実測） | 採用 | SKILL.md 2 部: 渡した申告をそのまま入れる、書き直してやり直さない、C/D では変えない、PR 作成前は Step 2 からやり直す、欠けた項目は reject。decision-table §3 に検出できないことを明記 |
+| R-051 | major | PR 作成前の `target_sha` を base にした影響が書かれていない。`source_sha` を実装 commit にすると priority 1.65 で blocked になる（実測） | 採用 | decision-table §5 を計画時 / PR 作成前 / PR 作成後に分け、runbook §2 (1) と W チェックの「対象」をそろえる |
+| R-052 | minor | 根拠を示せないとき、Model A が reject すると exit 3 になり「常に exit 2」と合わない | 採用 | 根拠を示せない軸は `lite` も `false` にする。「常に」を直す |
+| R-053 | minor | 入力例の `c1.reason` が「結論だけを書かない」に反し、申告と「要約を渡さない」の関係も書かれていない | 採用 | 例を具体的にし、定型に「確かめる対象であり、根拠にしない」と足す |
+| R-054 | minor | decision-table の「現行ベースラインは `@v2`」が古い | 採用 | 版の番号を消し、履歴を参照 |
+| R-055 | minor | flow-detect・rollout-policy・agentic-six-stage-loop・arbiter-policy に `declarations` の条件が無い | 見送り | 計画の手編集の一覧に無い（Replan Trigger）。実装は escalate するので危険側ではない。PR 本文に既知の残りとして書く |
+| R-056 | minor | 正直な `sensitive_change: true` も「不備」と出て、書き漏れと区別しにくい | 採用 | decision-table §3 に読み方を追加 |
+| R-057 | info | 例の `follows_pattern.source` が変更対象そのもの | 採用 | 既存の別ファイルに変更 |
+| R-058 | major | record に申告の文章とファイル名が入るため、stdout が ascii / cp1252 だと exit 1 で落ち、cp932 だと `metrics.py` が読めない（実測） | 採用 | stdout を UTF-8 に固定。テストを追加 |
+| R-059 | minor | 孤立サロゲートを含む入力で落ちる（実測） | 採用 | 同じ修正で `\udXXX` として出す。テストを追加 |
+| R-060 | minor | `BLOCKED` を escalate に変える変異を、テストが検出できない（実測） | 採用 | `declarations` なしの `BLOCKED` 2 通りのテストを追加 |
+| R-061 | info | ゼロ幅文字だけの `reason` が通る | 見送り | 「中身の無い `reason` は検出できない」の範囲 |
+| R-062 | info | JSON の重複キーは後勝ちで、record に跡が残らない / `gates.breakdown` に根拠を求めない | 採用 | docstring と decision-table §5 に明記 |
+
+### PR-2 の回避クラス台帳（追記専用）
+
+| クラス | 代表例（最小再現） | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
+|---|---|---|---|---|
+| 確認した対象と裁定する対象の食い違い | C/D の再裁定の入力に、Model A が見ていない `declarations` を足す | R1 | 手順で固定し、機械では検出できないと明記（R-050） | 最初のラウンド。TDD は 1 回の裁定だけを見ており、W チェックから裁定までの受け渡しを見ていなかった |
+| 記録の項目を足したことによる出力の失敗 | `PYTHONIOENCODING=ascii` で日本語の `reason` | R1 | stdout を UTF-8 に固定（R-058・R-059） | テストが stdout を `StringIO` に差し替え、文字コードを通らなかった |
+| 同じ語の指すものが手順の段階で変わる | PR 作成前に `target_sha` = base、`source_sha` = 実装 commit | R1 | 段階ごとに定義（R-051） | 計画は「1 文足す」とだけ書き、`plan_package` の照合への影響を見ていなかった |
+| 不変であることのテスト漏れ | `BLOCKED` を escalate に変える変異が通る | R1 | テストを追加（R-060） | 既定の入力が有効な `declarations` を持ち、「なし」の組み合わせが priority 1 だけだった |
+
 ## 監査表
 
 | R-NNN | status | reflected_in(commit) | notes |

@@ -60,7 +60,7 @@
 
 ## 変異確認
 
-判定を 1 つずつ外した写し 20 種で `test_arbiter.py` を実行し、すべて FAIL した。変異なしの対照は PASS。
+判定を 1 つずつ外した写し 23 種で `test_arbiter.py`（レビューの是正後の 287 件）を実行し、すべて FAIL した。変異なしの対照は PASS。
 
 | 外したもの | FAIL した新テスト |
 |---|---|
@@ -74,3 +74,5 @@
 | `AUTO_APPROVED` に限る条件 | TC-E02 |
 | record の `declarations` / `changed_files` / `@v5` | TC-08 |
 | 入力エラーにしない扱い | TC-04a・b、TC-E01・E02 |
+| `BLOCKED` を変えない条件 | `test_blocked_is_unchanged_without_declarations` |
+| stdout の UTF-8 固定 / サロゲートの扱い | `test_record_is_utf8_regardless_of_stdout_encoding` |

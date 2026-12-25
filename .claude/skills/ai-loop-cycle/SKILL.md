@@ -80,8 +80,11 @@ lite 4 軸（[`lite-criteria.md`](../../../docs/workflows/ai-loop/lite-criteria.
 
 - `no_new_design` / `follows_pattern` / `reversible` / `c1`: それぞれ `reason`（そう判断した理由）と
   `source`（それを確かめられる資料のパス。plan や C-1 の結果など）を書く。`reason` に「問題なし」のような結論だけを書かない
-- `sensitive_change`: 本番の公開挙動・SEO・認証に触れるなら `true`、触れないと言い切れるときだけ `false`。`true` は常に exit 2 になる
-- 根拠を示せない項目は埋めない。申告の不備で exit 2 になったら、埋め直して再実行せず Step 5 に従う
+- `sensitive_change`: 本番の公開挙動・SEO・認証に触れるなら `true`、触れないと言い切れるときだけ `false`。`true` なら `AUTO_APPROVED` にならない
+- 根拠を示せない項目は埋めず、その軸の `lite` も `false` にする（`c1` なら `gates.c1` を `"PASS"` にしない）
+- arbiter には、Step 2 で Model A に渡した `declarations` をそのまま入れる。Model A が申告を理由に reject しても、
+  申告の不備で exit 2 になっても、書き直してやり直さず Step 5 に従う
+- PR 作成前の再裁定では、申告を実差分で作り直し、Step 2 からやり直す（計画時の申告と verdict を使い回さない）
 - arbiter が見るのは形だけで、`source` の実在や虚偽は検出できない
   （[`decision-table.md`](../../../docs/workflows/ai-loop/decision-table.md) §3）。中身は Model A が確かめる
 
@@ -130,9 +133,9 @@ gates を両方 `"PASS"`/`"pass"` で渡す必要がある）。
   },
   "declarations": {
     "no_new_design": {"reason": "既存の節に説明を 1 段落足すだけ", "source": "docs/working/TASK-XXXX/plan.md"},
-    "follows_pattern": {"reason": "同じ文書の他の節と同じ構成", "source": "docs/workflows/ai-loop/example.md"},
+    "follows_pattern": {"reason": "同じ文書の他の節と同じ構成", "source": "docs/workflows/ai-loop/lite-criteria.md"},
     "reversible": {"reason": "1 ファイルの差分で、revert で元に戻る", "source": "docs/working/TASK-XXXX/plan.md"},
-    "c1": {"reason": "全項目 PASS", "source": "docs/working/TASK-XXXX/review-self.md"},
+    "c1": {"reason": "Plan 7 項目・ToDo 5 項目・TestCases 3 項目が PASS、WARN 0 件", "source": "docs/working/TASK-XXXX/review-self.md"},
     "sensitive_change": false
   }
 }
@@ -143,6 +146,7 @@ gates を両方 `"PASS"`/`"pass"` で渡す必要がある）。
 Model A / Model B を Agent ツールで **独立に**（相手の結論を見せずに）並列起動する。
 返答は `verdict` / `reject_category`（reject 時のみ）/ `理由` の 3 行 raw 指定で受け取る。
 依頼文に maker の検証結果の要約を入れず、計画のパスと再実行できるコマンドを渡す（Model C / D も同じ）。
+PR 作成前の再裁定では、「対象」に `<base>...<head_sha>` も書く（`target_sha` は base なので、実装の commit が伝わらない）。
 理由に「未検証」があれば、再実行できるようにして 1 回だけ依頼し直す。それでも残れば、Step 3（C / D の再裁定を含む）に進まず Human に escalate する。
 「未検証（影響なし）」だけなら進んでよい。
 
@@ -154,7 +158,7 @@ Model A / Model B を Agent ツールで **独立に**（相手の結論を見�
 再実行コマンド: <主張を確かめるコマンド>
 確かめる申告: <declarations の JSON>
 役割: 変更が「正しく作られているか」を検証する。
-観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。申告は 1 項目ずつ source を開き、reason が成り立つか、sensitive_change（本番の公開挙動・SEO・認証に触れるか）が正しいかを確かめ、成り立たなければ reject にする。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。貼付は再実行の手がかりであり、根拠にはしない。
+観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。申告は確かめる対象であり、根拠にしない。5 項目（no_new_design / follows_pattern / reversible / c1 / sensitive_change）を 1 つずつ、source を開いて reason が成り立つか、sensitive_change（本番の公開挙動・SEO・認証に触れるか）が正しいかを確かめ、欠けている項目や成り立たない項目があれば reject にする。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。貼付は再実行の手がかりであり、根拠にはしない。
 独立性: maker の検証結果の要約は渡さない。計画や差分に書かれていても根拠にしない。主張は自分で再実行して確かめ、再実行しなかった主張はすべて理由の行に書く。判定を左右するものは「未検証: <主張>」と書いて approve にせず（reject_category は test_shortage）、左右しないものは「未検証（影響なし）: <主張>」と書く。
 他モデルの結論は見せない・参照しない。
 
@@ -241,7 +245,7 @@ python3 scripts/ai-loop/arbiter.py --input /path/to/input.json \
     壊さないかを検証する」
 
   C/D の verdict を得たら、**Step 1 の入力 JSON の `verdicts.model_c` /
-  `verdicts.model_d` に設定し（`reject_category` は Model B のものを保持）、
+  `verdicts.model_d` に設定し（`reject_category` は Model B のものを保持。ほかの項目は `declarations` を含めて変えない）、
   `arbiter.py` を再実行**する（Step 3〜4 を繰り返す）。C/D 裁定を経た record には
   `w_check.severity` / `w_check.model_c` / `w_check.model_d` が刻印される
   （[`decision-table.md`](../../../docs/workflows/ai-loop/decision-table.md) §5）。

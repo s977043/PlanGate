@@ -130,9 +130,11 @@ Arbiter L2 裁定層の判断ロジックを機械的に決定可能な形式で
 - auto-approve 以外の裁定では確認しないので、裁定も理由も変わらない。
   以前 escalate / blocked だった経路が auto-approve になることはない
   （POLICY_REF を `@v4` → `@v5` へ改版した理由）
+- `sensitive_change: true` も「不備」として理由に出る。書き漏れではなく本番への影響の
+  申告なので、Human にはそのように伝える
 - **守れないこと**: 見るのは形だけである。中身の無い `reason`、実在しない `source`、
-  虚偽の `sensitive_change: false` は検出できない。中身は W チェックの Model A と、
-  record を読む人が確かめる
+  虚偽の `sensitive_change: false`、Model A が確かめた申告と入力の申告の食い違いは
+  検出できない。中身は W チェックの Model A と、record を読む人が確かめる
 
 ### 裁定ラベルと provenance 値の対応
 
@@ -233,8 +235,7 @@ run:
 
 `run` は `scripts/ai-loop/metrics.py`（#812）が run 単位の集計（first-pass rate 等）に
 用いる消費契約。gate 挙動（POLICY_REF）は変えない純粋な additive provenance 拡張であり、
-本追加による policy バージョン改版は行わない（run 追加自体は据え置き。現行ベースラインは
-`@v2` — #780 Slice B の `gates` 必須化によるもので、run 起因の改版ではない）。
+本追加による policy バージョン改版は行わない（現行の版は上の policy_ref バージョン履歴を参照）。
 
 ### 入力: gates（#780 Slice B 追加・additive・任意）
 
@@ -272,7 +273,8 @@ declarations:
 - 省略・null・非 dict・欠落・型の違いは入力エラー（exit 1）にせず、
   human escalate（exit 2）にする
 - `source` の実在は arbiter では見ない（同じ入力なら同じ裁定、を保つため）
-- `size_ok` は arbiter が機械検証するので、根拠は求めない
+- `size_ok` は arbiter が機械検証するので、根拠は求めない。`gates.breakdown` の根拠も求めない
+- JSON に同じキーが 2 つあると後の値を使い、record にも後の値だけが残る
 
 ### フィールド定義
 
@@ -311,8 +313,12 @@ declarations:
   base commit（分岐元。通常は `origin/main` の HEAD）。「この基準点に対する
   計画」を固定する意味であり、実装コミットの代用ではない。計画時の
   差し替え検知は base 粒度に留まる（plan 粒度ではない）点に注意
-- **再裁定・実装後**: `target_sha` = 裁定対象の実装 commit。ただし
-  **PR 作成前の再裁定は、計画時と同じ base を指す**（`changed_files` は base からの実差分）
+  （C/D の再裁定も同じ）
+- **PR 作成前の再裁定**: 計画時と同じ base を指し、`changed_files` に base からの実差分を
+  入れる。`plan_package` を使う run は `source_sha` も同じ base にする（違うと priority 1.65 で
+  blocked になる）。この record は実装の差し替えを検知しないので、実装の commit は grader と
+  強化セルフレビューの証跡の `head_sha` で押さえる
+- **PR 作成後の再裁定**: `target_sha` = 裁定対象の実装 commit
 - **値の制約**: null / 空は不可（`validate_input` の既存挙動は不変。
   コード変更は本項のスコープ外）
 
