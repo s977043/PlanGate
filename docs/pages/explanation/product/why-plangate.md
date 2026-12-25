@@ -33,7 +33,7 @@ AI 開発で次のいずれかに心当たりがあれば、PlanGate が効き�
 | --- | --- | --- |
 | **間違ったものを速く作るリスクを止める** | 承認付きの標準フローでは、C-3 承認を得てから本番コードの実装に進む。何を作るか・Done は何かを実装前に成果物として固定し、AI の先回りをワークフローで抑える（技術的に止まる範囲は[導入経路](../../reference/hook-coverage.md)と Hook の設定で異なる） | PM / PO / EM |
 | **承認境界を 2 ゲートに集約** | 人間判断を C-3（実装前の計画承認）と C-4（PR 最終レビュー）の 2 点に集約。APPROVE / CONDITIONAL / REJECT の三値で残す。過剰監視でもフル自律でもない中間設計 | EM / CTO / Tech Lead |
-| **会話ログでなく成果物で監査できる** | plan / review / verification / handoff を `docs/working/` に残す。Hook を配線すると、承認後の plan 改変（plan_hash）や、子 PBI の forbidden_files に当たる編集を検知できる（既定は警告。[Hook ごとの既定挙動](../../../ai/hook-enforcement.md)） | CTO / 監査・規制対応チーム |
+| **会話ログでなく成果物で監査できる** | plan / review / verification / handoff を `docs/working/` に残す。Hook を配線して対象 TASK を指定すると、承認後の plan 改変（plan_hash）を検知できる（既定は警告。[Hook ごとの既定挙動](../../../ai/hook-enforcement.md)） | CTO / 監査・規制対応チーム |
 
 さらに、
 
@@ -95,7 +95,7 @@ codex plugin add plangate@plangate
 
 Phase 0 の体験だけなら不要です。`bin/plangate doctor --fix` は PlanGate 本体リポジトリの Claude Code 向け設定（`.claude/settings.json`）に Hook を追加します。別の導入先プロジェクトや Codex の Hook は配線しません。
 
-配線しても、すべての操作が止まるわけではありません。plan.md がない・C-3 未承認・forbidden_files への編集は既定では警告だけで通り（`PLANGATE_HOOK_STRICT=1` で block）、Hook の対象外の経路もあります。何が止まるかは [Hook ごとの既定挙動](../../../ai/hook-enforcement.md)（§0.1・§0.2）で確認してください。PlanGate リポジトリのルートで実行します。
+配線しても、すべての操作が止まるわけではありません。plan.md がない・C-3 未承認の編集は既定では警告だけで通り（`PLANGATE_HOOK_STRICT=1` で block）、Hook の対象外の経路もあります。子 PBI の forbidden_files の検査は、対象 TASK と対象ファイルを環境変数で渡したときだけ動き、配線しただけでは動きません。何が止まるかは [Hook ごとの既定挙動](../../../ai/hook-enforcement.md)（§0.1・§0.2）で確認してください。PlanGate リポジトリのルートで実行します。
 
 ```bash
 bin/plangate doctor --fix
@@ -115,7 +115,7 @@ bin/plangate init <TASK-番号>   # 例: bin/plangate init TASK-0001
 bin/plangate doctor             # ハーネスの健全性を確認
 ```
 
-ultra-light モードでは計画フェーズを省略し、**1 タスクを最後まで通す体験** に集中できます。ステップ 2 の Hook を配線したあとに Claude Code で編集すると、対象 TASK の指定（`PLANGATE_HOOK_TASK`）がない編集は、doc-light などの例外を除いて止められます。
+ultra-light モードでは計画フェーズを省略し、**1 タスクを最後まで通す体験** に集中できます。ステップ 2 を省いた場合、`bin/plangate doctor` は Hook 未配線の項目を FAIL と表示します。Phase 0 では想定どおりの結果です。ステップ 2 の Hook を配線したあとに Claude Code で編集すると、対象 TASK の指定（`PLANGATE_HOOK_TASK`）がない編集は、doc-light などの例外を除いて止められます。
 
 ---
 
@@ -133,7 +133,7 @@ ultra-light モードでは計画フェーズを省略し、**1 タスクを最�
 ### 成功イメージ
 
 - **導入 1 週間後**: 「何を作るか」が plan.md として残る。レビューが会話ログ追跡から成果物確認に変わる。
-- **導入 1 ヶ月後**: C-3 / C-4 の 2 ゲートがチームの標準リズムになり、Hook を配線していれば承認後の改ざんや scope 外編集に気づける。AI 作業の成功・失敗を後から説明できる状態が定着する。
+- **導入 1 ヶ月後**: C-3 / C-4 の 2 ゲートがチームの標準リズムになり、Hook を配線していれば承認後の計画の改変に気づける。AI 作業の成功・失敗を後から説明できる状態が定着する。
 
 > Phase の詳細・各コンポーネントの昇格手順は [段階的導入ガイド][staged-adoption] を参照してください。
 
