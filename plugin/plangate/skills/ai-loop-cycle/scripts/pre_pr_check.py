@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+""":"
+# --- PG-SH-GUARD (#1169): sh / bash 誤起動ガード ---
+# sh はこのファイルの module docstring を二重引用符文字列として読むため、
+# docstring 内のバッククォートがコマンド置換として評価され、repo を書き換える
+# 副作用が起きる。python3 以外のインタプリタでは何も評価する前にここで止める。
+echo "ERROR: $0 is a Python script; do not run it with sh/bash." >&2
+echo "       Use: python3 $0 [args...]" >&2
+exit 2
+":"""
+
+from __future__ import annotations
+
+__doc__ = """pre_pr_check.py — ai-loop の PR 作成前チェック（TASK-1733 / #1733）。
+
+目的は、手順の飛ばし忘れと、古い証跡・別の裁定の取り違えを見つけること。
+
+使い方（リポジトリの直下で実行。git 2.31 以上）:
+  python3 pre_pr_check.py --record <record.json> --grader <証跡> \\
+    --self-review <証跡> [--base origin/main] [--records <パス>]...
+
+exit 0 の条件（すべて）:
+  1. record が `AUTO_APPROVED` で、`policy_ref` が現行の版
+  2. `target_sha` が 7 桁以上で、HEAD と base の merge-base を指す
+  3. 追跡ファイルに未 commit の変更が無く、merge-base からの差分が空でなく、
+     運用記録を除いて record の `changed_files` に収まる
+  4. grader とセルフレビューの証跡に `head_sha:` と `verdict:` が 1 行ずつあり、
+     値が `pass` / `PASS`。`head_sha` は HEAD か、HEAD との差分が運用記録だけの commit
+  5. `declarations` の `source` がリポジトリ内のファイルとして実在する
+
+exit 2 = 条件を満たさない（理由をすべて stderr に出す）/ exit 1 = 入力が読めない、
+使い方の誤り、git の失敗。
+
+運用記録の定義は ai-loop-cycle スキルの「PR 作成前チェック」。ここでは、保存先
+（既定は `docs/working/TASK-*/` と `docs/working/ai-loop-runs/`。`--records` で追加）に
+ある文書・データ形式のファイルとし、Plan Package の入力（`plan.md` など）と `approvals/` は
+除かない。`changed_files` に宣言されたファイルは作業対象なので、運用記録として扱わない。
+
+守れないこと（多層防御の 1 層にすぎず、最後は C-4 の Human レビューで見る）:
+  - 実行しなければ止まらない。`gh pr create` は塞がない
+  - 偽造は検出しない。record と証跡は maker も書け、`--base` と `--records` も選べる
+  - 根拠・証跡の中身の正しさは見ない
+  - 運用記録がこの run のものかは見分けない。保存先の中の宣言外の変更は、一覧に出すだけで止めない
+  - 未追跡のファイル（`git add` の忘れ）は見ない
+"""
+
+import argparse
+import json
+import os
+import pathlib
+import posixpath
+import re
+import sys
+
+import gh_exec
+
+EXIT_OK = 0
+EXIT_ERROR = 1
+EXIT_UNMET = 2
+
+POLICY_REF = "auto-approve-lite-clean@v5"
+DECLARATION_KEYS = ("no_new_design", "follows_pattern", "reversible", "c1")
+
+DEFAULT_RECORDS_RE = re.compile(r"docs/working/(?:TASK-[^/]+|ai-loop-runs)/.")
+RECORD_SUFFIXES = frozenset({".md", ".json", ".jsonl", ".txt", ".log"})
+PLAN_INPUTS = frozenset({"pbi-input.md", "plan.md", "todo.md", "test-cases.md"})
+
+#: rename の旧ファイル・日本語のファイル名・submodule の変更を、利用者の設定に関係なく出させる。
+GIT_CONFIG = (
+    ("diff.renames", "false"),
+    ("core.quotePath", "false"),
+    ("diff.ignoreSubmodules", "none"),
+)
+
+
+class CheckError(Exception):
+    """判定に進めない（exit 1）。"""
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse の既定は exit 2 で、「条件を満たさない」と区別できない
+        raise CheckError(f"使い方の誤り: {message}")
+
+
+def pin_git_config() -> None:
+    try:
+        count = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+    except ValueError as exc:
+        raise CheckError(f"GIT_CONFIG_COUNT が不正: {exc}") from exc
+    for index, (key, value) in enumerate(GIT_CONFIG, start=count):
+        os.environ[f"GIT_CONFIG_KEY_{index}"] = key
+        os.environ[f"GIT_CONFIG_VALUE_{index}"] = value
+    os.environ["GIT_CONFIG_COUNT"] = str(count + len(GIT_CONFIG))
+
+
+def git(*args: str) -> str:
+    try:
+        proc = gh_exec.run_git(list(args))
+    except Exception as exc:  # 拒否・起動失敗・timeout・復号失敗のどれでも判定に進まない
+        raise CheckError(f"git {args[0]} を実行できません: {exc}") from exc
+    if proc.returncode != 0:
+        raise CheckError(f"git {' '.join(args)} が失敗しました: {proc.stderr.strip()}")
+    return proc.stdout
+
+
+def diff_names(old: str, new: str) -> list[str]:
+    # splitlines() はファイル名に含まれうる U+2028 などでも分割するので使わない
+    return [name for name in git("diff", "--name-only", old, new).split("\n") if name]
+
+
+def require_repository_root() -> None:
+    if not os.path.exists(".git") or git("rev-parse", "--is-inside-work-tree").strip() != "true":
+        raise CheckError("リポジトリの直下で実行してください")
+
+
+def load_record(path: str) -> dict:
+    try:
+        record = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError) as exc:
+        raise CheckError(f"record を読めません: {path}: {exc}") from exc
+    if not isinstance(record, dict):
+        raise CheckError(f"record が JSON の object ではありません: {path}")
+    return record
+
+
+def normalize_records_path(path: str) -> str:
+    norm = posixpath.normpath(path)
+    if not path or os.path.isabs(path) or norm.split("/")[0] in (".", "..", ""):
+        raise CheckError(f"--records はリポジトリ内のパスを相対で指定してください: {path!r}")
+    return norm
+
+
+def is_record(path: str, extra: list[str]) -> bool:
+    if not (DEFAULT_RECORDS_RE.match(path)
+            or any(path == root or path.startswith(root + "/") for root in extra)):
+        return False
+    parts = path.lower().split("/")
+    return (
+        "approvals" not in parts[:-1]
+        and parts[-1] not in PLAN_INPUTS
+        and posixpath.splitext(parts[-1])[1] in RECORD_SUFFIXES
+    )
+
+
+def source_exists(source: object) -> bool:
+    if not isinstance(source, str) or not source.strip():
+        return False
+    root = pathlib.Path.cwd().resolve()
+    try:
+        path = (root / source).resolve()
+        return path.is_relative_to(root) and path.is_file()
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+
+def record_problems(record: dict, merge_base: str) -> list[str]:
+    problems = []
+    if record.get("decision") != "AUTO_APPROVED":
+        problems.append(f"record の decision が AUTO_APPROVED ではない: {record.get('decision')!r}")
+    if record.get("policy_ref") != POLICY_REF:
+        problems.append(f"record の policy_ref が {POLICY_REF} ではない: {record.get('policy_ref')!r}")
+    target = record.get("target_sha")
+    if not (isinstance(target, str) and len(target) >= 7 and merge_base.startswith(target)):
+        problems.append(
+            f"record の target_sha が base との merge-base（{merge_base}）と一致しない: {target!r}。"
+            "裁定の後に base を取り込んだ場合は裁定からやり直す")
+    declarations = record.get("declarations")
+    for key in DECLARATION_KEYS:
+        entry = declarations.get(key) if isinstance(declarations, dict) else None
+        source = entry.get("source") if isinstance(entry, dict) else None
+        if not source_exists(source):
+            problems.append(f"declarations.{key}.source がリポジトリ内のファイルとして実在しない: {source!r}")
+    return problems
+
+
+def declared_files(record: dict) -> set[str]:
+    files = record.get("changed_files")
+    if not isinstance(files, list) or not all(isinstance(f, str) and f for f in files):
+        return set()
+    return {posixpath.normpath(f) for f in files}
+
+
+def _field(text: str, name: str) -> list[str]:
+    return [m.strip() for m in re.findall(rf"(?im)^[ \t]*{name}[ \t]*:(.*)$", text)]
+
+
+def evidence_problems(label: str, path: str, expected: str, head: str, is_work) -> list[str]:
+    try:
+        text = pathlib.Path(path).read_text(encoding="utf-8-sig")
+    except (OSError, ValueError) as exc:
+        return [f"{label}の証跡を読めない: {path}: {exc}"]
+    problems = []
+    verdicts = _field(text, "verdict")
+    if verdicts != [expected]:
+        problems.append(f"{label}の証跡に `verdict: {expected}` が 1 行だけある形ではない: {verdicts}")
+    shas = _field(text, "head_sha")
+    if len(shas) != 1 or not re.fullmatch(r"[0-9a-f]{40}", shas[0]):
+        problems.append(f"{label}の証跡に `head_sha: <40 桁>` が 1 行だけある形ではない: {shas}")
+    elif shas[0] != head:
+        try:
+            stale = [name for name in diff_names(shas[0], head) if is_work(name)]
+        except CheckError as exc:
+            problems.append(f"{label}の証跡の head_sha と HEAD を比べられない: {shas[0]}: {exc}")
+        else:
+            if stale:
+                problems.append(f"{label}の証跡が古い。{shas[0]} の後に変わったファイル: {', '.join(stale)}")
+    return problems
+
+
+def run(args: argparse.Namespace) -> int:
+    extra = [normalize_records_path(path) for path in args.records]
+    record = load_record(args.record)
+    pin_git_config()
+    require_repository_root()
+    head = git("rev-parse", "--verify", "HEAD").strip()
+    base = git("rev-parse", "--verify", args.base).strip()
+    merge_base = git("merge-base", base, head).strip()
+    changed = diff_names(merge_base, head)
+    dirty = [line for line in git("status", "--porcelain").split("\n")
+             if line and not line.startswith("?? ")]
+
+    declared = declared_files(record)
+
+    def is_work(path: str) -> bool:
+        return path in declared or not is_record(path, extra)
+
+    problems = record_problems(record, merge_base)
+    if not declared:
+        problems.append("record の changed_files が空か、ファイル名の一覧ではない")
+    if dirty:
+        problems.append(f"追跡ファイルに未 commit の変更がある: {', '.join(dirty)}")
+    if not changed:
+        problems.append("base からの差分が空")
+    undeclared = [path for path in changed if is_work(path) and path not in declared]
+    if undeclared:
+        problems.append(f"record の changed_files に無い変更がある: {', '.join(undeclared)}")
+    problems += evidence_problems("grader ", args.grader, "pass", head, is_work)
+    problems += evidence_problems("セルフレビュー", args.self_review, "PASS", head, is_work)
+
+    excluded = [path for path in changed if not is_work(path)]
+    print(f"[pre_pr_check] HEAD={head} merge-base={merge_base}")
+    print(f"[pre_pr_check] 運用記録として除いたファイル: {len(excluded)} 件")
+    for path in excluded:
+        print(f"  {path}")
+    if excluded and len(excluded) == len(changed):
+        print("[pre_pr_check] 注意: 差分は運用記録だけ。実装の commit 漏れでないか確かめる")
+    if problems:
+        for problem in problems:
+            print(f"[pre_pr_check] NG: {problem}", file=sys.stderr)
+        return EXIT_UNMET
+    print("[pre_pr_check] OK")
+    return EXIT_OK
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    parser = _Parser(description="ai-loop の PR 作成前チェック", allow_abbrev=False)
+    parser.add_argument("--record", required=True, help="裁定 record（JSON）")
+    parser.add_argument("--grader", required=True, help="grader の証跡")
+    parser.add_argument("--self-review", required=True, help="強化セルフレビューの証跡")
+    parser.add_argument("--base", default="origin/main", help="PR の base（既定: origin/main）")
+    parser.add_argument("--records", action="append", default=[], metavar="PATH",
+                        help="運用記録の保存先を足す（複数回指定できる）")
+    try:
+        return run(parser.parse_args(argv))
+    except CheckError as exc:
+        print(f"[pre_pr_check] エラー: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+
+if __name__ == "__main__":
+    sys.exit(main())

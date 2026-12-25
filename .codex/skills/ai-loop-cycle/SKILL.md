@@ -433,6 +433,20 @@ verdict: pass | fail（grader）/ PASS | FAIL（強化セルフレビュー）
 
 判定の後に、運用記録以外のファイルを変更したら、PR 作成後でも両方をやり直す。
 
+`AUTO_APPROVED` の run では、最後にリポジトリの直下で次を実行し、exit 0 になるまで PR を作らない。
+Human が escalate を承認して進めた run は対象外で、上のチェックだけを行う。
+
+```sh
+python3 "<skill_dir>/scripts/pre_pr_check.py" --record <裁定 record> \
+  --grader <grader の証跡> --self-review <強化セルフレビューの証跡> --base <PR の base>
+```
+
+- run の保存先が `docs/working/TASK-*/` と `docs/working/ai-loop-runs/` 以外なら、`--records <保存先>` を足す
+- exit 2 は条件の不足。出た理由をすべて直す。裁定の `changed_files` に無い変更は、変更を外すか Step 1 から裁定をやり直す
+- rename は新旧両方の名前を裁定の `changed_files` に入れる。一覧は
+  `git -c diff.renames=false -c core.quotePath=false diff --name-only <base>...HEAD` で得る
+- 飛ばし忘れと取り違えを見つけるためのもので、偽造は検出しない（守れない範囲は `references/execution-runbook.md` §2 (6)）
+
 ## Step 6: RunEvidence + passive PBI live-shadow capture（shadow-only）
 
 terminal RunEvidence が **concrete 40-hex `final_head_sha`** を持つ Evidence 発行時に、
