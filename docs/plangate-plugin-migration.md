@@ -272,8 +272,11 @@ ls plugin/plangate/
 
 特定プロジェクトで plugin 側に切り替えたい場合、Claude Code の plugin 有効化設定を変更:
 
-- 対象プロジェクトの `.claude/settings.json` で plugin を有効化
+- 自分の環境だけで使う場合: 上の「インストール方法」のとおり local scope で導入する（scope と有効状態は `claude plugin list` で確認）
+- プロジェクトで共有する場合: project scope にして、対象プロジェクトの `.claude/settings.json` で plugin を有効化する
 - プロジェクト固有の拡張（backend-specialist 等）は `.claude/agents/` に残す
+
+撤去方法は導入した scope で異なります。[Plugin README の「やめ方と残るもの」](https://github.com/s977043/PlanGate/blob/main/plugin/plangate/README.md#やめ方と残るもの) を参照してください。
 
 ### Phase 3: 完全移行（将来、オプション）
 
