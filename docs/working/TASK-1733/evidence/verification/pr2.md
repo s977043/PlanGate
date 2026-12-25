@@ -95,4 +95,19 @@
 | extras ta-54・60・77 | `359d18ff` | 0 | 52 passed, 0 failed |
 | extras ta-70・84・94 | `359d18ff` | 0 | 48 passed, 0 failed |
 
+### 仕上げの修正（R-076〜R-079）の後
+
+`359d18ff` からの変更は文書と記録だけで、`arbiter.py`・`test_arbiter.py` は同じ。対象はすべて `e0792a65`。
+
+| 検査 | 終了値 | 結果 |
+|---|---|---|
+| `python3 scripts/ai-loop/test_arbiter.py` | 0 | 288 件 OK |
+| TC-11: plugin 側の `test_arbiter.py` | 0 | 288 件 OK（skip 1） |
+| TC-10: plugin の再生成 | 0 | 差分なし |
+| TC-12: `.codex/skills/` の再生成 | 0 | 差分なし |
+| extras ta-30 / ta-54 / ta-77（別々に実行。件数は共通の base テスト 14 件を含む） | 0 / 0 / 0 | 25 / 23 / 34 passed、0 failed |
+| `markdownlint-cli2@0.24.2`（`docs/workflows/` の 3 文書） | 0 | 0 件 |
+
+TC-05・変異確認と ta-57・60・70・84・94・125 はやり直していない（上の表の commit の結果）。
+
 未検証: `tests/run-tests.sh` の全体と Pages のリンク検査（CI で確かめる）、Windows の実機、別のモデル系列によるレビュー。

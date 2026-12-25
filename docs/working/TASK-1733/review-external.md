@@ -201,4 +201,4 @@ R-078・R-079 の是正は、別エージェントの再レビューをしてい
 | R-063〜R-069 | reflected | `53feee5d` | R-068・R-069 は見送り |
 | R-070〜R-075 | reflected | `Refs: R-070` の commit | R-073・R-075 は見送り |
 | R-076〜R-077 | reflected | `95097b56` | |
-| R-078〜R-079 | reflected | `Refs: R-078` の commit | |
+| R-078〜R-079 | reflected | `e0792a65` | |
