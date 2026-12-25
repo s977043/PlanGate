@@ -108,6 +108,15 @@ python3 -I -B scripts/ai-loop-v2-preview/try_delivery.py --fixture /tmp/my.json
 
 上の例では `outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']` に変わります。
 
+書き換えの決まり:
+
+- 止まり方を変えるために書き換えるのは、必須の `deterministic.tests`（id が v1 / v3）の `status` です。`unavailable` と `inconclusive` はどちらも `BLOCKED` になります
+- `verifier_id` / `kind` / `required_verifiers` は変えないでください。値によっては受け付けられません
+- `specification.plan`（id が pv1）は `pass` 以外を受け付けません
+- `independent.review`（id が v2）はこの fixture では必須でないため、`unavailable` にしても `MERGE_READY` のままです。自分の手動記録で必須にした Verifier を実行できなかったときは、この結果を合格と読まず、手で `BLOCKED` と報告してください
+- 止まる判定の後のイベントは消します。v1 を書き換えるなら seq 7 以降を削除します（判定は 7 行目に出ます）。`decision_made` / `progress_assessed` は runtime が計算し直すので、省いてもかまいません
+- `fail` への書き換えは、後に続くイベントの組み直しが要るため案内しません。同じ失敗が続いて止まる例は同梱の `no-progress-stop.json` を見てください
+
 受け付けない入力（`ERROR:` 1 行で非ゼロ終了）:
 
 - `authoritative` が `false` でない / `kind` が `ai_loop_v2_delivery_e2e_trace` でない / `schema_version` が `spec-1` でない
