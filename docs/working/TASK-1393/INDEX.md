@@ -1,6 +1,6 @@
 # TASK-1393 INDEX
 
-> 最終更新: 2026-12-25（plan Revision 2.11 と C-1 / C-2 を反映）
+> 最終更新: 2026-12-25（plan Revision 2.11 と C-1 / C-2 R1〜R4 を反映。plan.md の sha256 は `293863f5…`、全桁は status.md）
 > 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」に従い、
 > plan 完了時に生成し、**以降はフェーズ遷移のたびに更新する**
 > （C-3 承認 / plan 確定反映・再編集 / exec 完了 / V-1 判定確定 / WF-05 発行 / BLOCKED 化・解除）。

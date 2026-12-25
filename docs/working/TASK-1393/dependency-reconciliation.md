@@ -39,8 +39,9 @@ The Human selected option A of 1393-5 (`decision-log.jsonl`). It is a selection,
 | Execution order 2 (close #1391 and #1392 first) | #1393 S1 re-checks the #1391 vocabulary (PF-2 / PF-3 / PF-7 / PF-8) at the exec base SHA; the #1392 input shape and transition contract are required before the delivery migration (#1395 S4), not before S1〜S4 |
 | Execution order 3 ("migrate all provisional callers" in #1393) | #1393 migrates Ratchet / TA-92 (S4); #1395 S4 migrates the delivery side (`X-DELIVERY` = A) |
 | Stop on an "unowned B-1–B-13 invariant" | does not stop S1〜S4; B-8 / B-13 stay not frozen, are never reported as PASS, and remain conditions of the first release |
+| AC-6 contract, "activation=influenced_decision proven by Decision input ref" | from #1393 S4 on, the ref in `inputs` is needed but not enough; the plan table "When evidence counts as `influenced_decision`" applies (R-171) |
 
-Everything else in this file, including the AC-6 contract and the stop on an absent or invalidated C-3, is unchanged.
+Everything else in this file, including the rest of the AC-6 contract and the stop on an absent or invalidated C-3, is unchanged.
 
 ## AC-6 non-vacuous execution contract
 

@@ -1,6 +1,6 @@
 # TASK-1393 作業ステータス
 
-> 最終更新: 2026-12-25 15:04
+> 最終更新: 2026-12-25 15:24
 > 現在フェーズ: C-3 待ち
 > モード: high-risk
 > 発行時点 SHA (issued_at_commit): 該当なし（完了資産ではない。現行 plan は Revision 2.11 で C-3 未発行。Revision 2.10・plan_hash `sha256:ed637f48…` の C-3 は改訂後の plan に効かない）
@@ -9,7 +9,7 @@
 
 ## 現在の要点（2026-12-25）
 
-plan Revision 2.11 に Human の選択 11 件を反映し、C-1 と C-2（3 ラウンド、収束）を終えた。C-3 は未発行で、exec は進めない。詳細は [current-state.md](current-state.md)。
+plan Revision 2.11 に Human の選択 11 件を反映し、C-1 と C-2（4 ラウンド、収束）を終えた。C-3 は未発行で、exec は進めない。詳細は [current-state.md](current-state.md)。
 
 ## 履歴：当時の要点（2026-11-03）
 
@@ -41,6 +41,7 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 | 2026-12-25 14:35 | C-1 | Revision 2.11 の全項目: PASS（WARN 2 / FAIL 0、review-self.md。時刻は概算） |
 | 2026-12-25 14:44 | C-2 | R1: major 5 / minor 8 / info 1（R-126〜R-139）。R2: major 6 / minor 4（R-140〜R-149）、新しいクラス 4。R3: major 2 / minor 6（R-150〜R-157）、新しいクラス 0 で収束。すべて反映し、R-145 だけは塞がず `READ-5` に開示（時刻は開始の概算） |
 | 2026-12-25 15:04 | C-3 待ち | 簡易 C-1: PASS（WARN 2 / FAIL 0）。plan.md の sha256 は `fb598e8bc9943efdb4cae5b324dc95f9cd0d5c82849c9f334876c60e89f9e038`。Human の c3.json 発行と 14 件の確認を待つ |
+| 2026-12-25 15:24 | C-3 待ち | commit `c6afde1c` の独立確認の指摘（R-158〜R-165、major 2）を反映。C-2 R4: major 0 / minor 4 / info 4（R-166〜R-173）、新しいクラス 0。簡易 C-1: PASS（WARN 2 / FAIL 0）。plan.md の sha256 は `293863f5bf8eb3317334723e188fd00e270f17e75dd6f9760d5e898f667f22ba`（上の行の値は無効） |
 
 ## C-3 Gate: PENDING
 
@@ -80,6 +81,12 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 - Revision 2.7（PF-5 Human 決定 2026-10-22）: `MAX_DECISION_EVENT_BYTES` を event 全体に一本化し I-11 に `ENVELOPE_OVERHEAD` を追加（R-085）、定数は新設 `scripts/ai-loop-v2/limits.py`（R-086、exec で作成）、仮値 256/16/256・バイト上限は算出切上げ（R-087）、キー名は #1391 の `artifact_ref` / `verdicts` / `failure_fingerprints`（R-088）。PF-5 は合意済み（残: #1395 budget 確定時の `MAX_INPUT_REFS` 検証）
 
 - Revision 2.11（2026-12-25、R-093〜R-125）: 記録は既存の #1391 の key で表す、I-11 の件数は event に載る全件、TA-92 の期待値 1 件の変更、#1623-b を範囲に含める、着手条件をスライスごとに分ける、delivery 側の移行は #1395 S4。判定の手順 1〜8 は不変。選択と代償は decision-log.jsonl
+- Revision 2.11 のうち、選択の後に C-1 / C-2 で加わったもの（R-126 以降）:
+  - S4 で canon `harness-manifest.md` §4 の `influenced_decision` の証拠欄を変える（`READ-4`、R-158 / R-159 の表）
+  - S4 の後に保護対象・一覧・digest を変える PR は全体で I4。#1395 S4 の PR を含む（R-126 / R-144 / R-155）
+  - append が拒否した MERGE_READY は、条件を満たすときだけ PR を 1 回観測し直し、だめなら `halt_run`（`READ-6`、R-142 / R-153 / R-160 / R-168）
+  - ★ 8 件と読み方 6 件を名指しで確認し、14 件そろうまでどのスライスも始めない（R-127 / R-141）
+  - Stop Condition と Replan Triggers を新設（C-1、R-143 / R-151 / R-161）
 
 ## V 系ステップ進捗
 

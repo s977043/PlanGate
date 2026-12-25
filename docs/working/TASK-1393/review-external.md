@@ -362,6 +362,70 @@ R1・R2 とは別の独立エージェント 2 体。報告は major 3 / minor 8
 | fail-closed の拒否を通す手順が、拒否の理由を消す | 古い convergence を写して MERGE_READY（R-142） | R2 | 観測し直しを条件にする | R1 は拒否される場合の列挙漏れを見ていた。手順は R1 の是正で入った |
 | 停止条件が、必須の付随作業を違反に数える | 状態文書 5 件の更新で Replan Trigger に当たる（R-143） | R2 | 作業文書を除く | R1 は停止条件を判定できるかを見ており、正常な 1 周で発火しないかを見ていなかった |
 | 期待値と「変更前は通る」という主張が、別の入力の結果 | RT-06(a)（R-146、minor） | R2 | 入力ごとに書き分ける | ケースは R1 の是正で入った |
+| （新しいクラスではない。「記録の意味を変えると、それを証拠とする別の正本がずれる」の是正漏れ）使われなかった証拠を数える | D が FAIL、E が unavailable で repair なのに E も数える（R-158）。`replan` で `repairable` の FR も数える（R-159） | `c6afde1c` の独立確認 | 手順ごとの表から条件を作り、全組み合わせを列挙して 0 件を確かめる。S4 で RT-09 | R1〜R3 は見つかった反例ごとに文を継ぎ足し、全分岐と突き合わせていなかった |
+
+### commit `c6afde1c` の独立確認（2026-12-25 / plan sha256 `fb598e8b…`）
+
+別のセッションによる確認。R3 の後の是正（R-150〜R-157）が対象に入る。各件は原典で確かめてから直した。R-159 は、R-158 を直すための列挙で作成者が見つけた。
+
+| ID | severity | 指摘 | 是正 |
+|---|---|---|---|
+| R-158 | major | canon の証拠欄の条件 (1)（VerificationResult）に、判断に使われたかの条件が無い。例: `VERIFYING` で D が FAIL、E が unavailable なら手順 3 で返るのに、E の結果も数える。R-150 の是正「4 種類とも」が (1) に届いていない | 文の継ぎ足しをやめ、手順ごとの表から条件を作り直した（plan "When evidence counts as `influenced_decision`"） |
+| R-159 | major | 同じ文の (2) も広い。`replan` は `replan_required` の FR が 1 つあれば決まるのに、`repairable` の FR も数える | 同じ表で、`replan` のときは `repairability` が `replan_required` の FR だけにした |
+| R-160 | minor | `READ-6` と todo が、append の拒否で止める場合の片方しか書いていない。拒否の原因が convergence 以外のときの止め方も読み取れない | 3 つの場合を `READ-6`・Known limitations・todo に書いた。IT-19 (d) |
+| R-161 | info | Stop Condition の最後の項目が、条件として読みにくい | merge しようとする時点の条件に書き直した |
+| R-162 | info | `READ-2` は B-8 も既存の key で表すと書くが、差分では B-10 だけ | 実際の差分に合わせた |
+| R-163 | info | 冒頭の "Changed:" に Transition ownership と Static boundaries が無い | 追加 |
+| R-164 | info | `READ-4` に、#1395 S4 の PR 全体が I4 になることが無い | 追加 |
+| R-165 | minor | `status.md`「計画からの変更点」が R-125 で止まっている | C-1 / C-2 で加わったものを追加 |
+
+#### R-158 / R-159 の列挙
+
+手順 1〜8 と stop reason の合成を、証拠の種類ごとに分けた表。「使われた」は、返った手順の条件か、合成された stop reason の条件を満たしたことを指す。
+
+| 返った手順 | VerificationResult（束縛され、verdict を与えたもの） | 有効な FR | policy | `pr_convergence` |
+|---|---|---|---|---|
+| 1 `NO_PROGRESS` | すべての verdict | すべて | `DENIED` があれば | 使わない |
+| 2 `DENIED` | `unavailable` だけ | 使わない | `DENIED` | 使わない |
+| 3 repair | `fail` だけ | すべて（`VERIFYING` には無い） | 使わない | 使わない |
+| 3 replan | `fail` だけ | `replan_required` だけ | 使わない | 使わない |
+| 4 `VERIFIER_UNAVAILABLE` | `unavailable` だけ | 無い | 使わない | 使わない |
+| 5 | Decision が無い（`DecisionInputError`） | — | — | — |
+| 6 MERGE_READY | `pass`（全部） | 無い | 使わない | 使う |
+| 7 continue | `pass`（全部） | 無い | 使わない | `PR_CONVERGING` だけ使う |
+| 8 | 到達しない | — | — | — |
+| `[BUDGET_EXHAUSTED]`（`decide` の外） | 使わない | 使わない | 使わない | 使わない |
+
+小さなモデルで全組み合わせを列挙した。3 状態、必須 verifier 2 つ（結果 9 種から 0〜2 件ずつ。古い artifact・契約境界の前・inconclusive を含む）、必須でない verifier、FR の `repairability` と置き換えられた FR の有無、progress 3 通り、policy の部分集合 8 通り、convergence の合否。Decision 1,679,838 件、`DecisionInputError` 262,002 件、予算停止の記録 1,941,840 件。
+
+| 文 | 使われたのに数えない | 使われていないのに数える |
+|---|---|---|
+| R-150 の文 | 0 | 836,472 |
+| 独立確認の案（VerificationResult だけを直す） | 0 | 55,488（R-159） |
+| 今の表 | 0 | 0 |
+
+モデルは試作で、repo には入れていない。`decision_engine.py` の実物ではない。
+
+### C-2 R4（2026-12-25 / plan sha256 `644fd427…`）
+
+作成者とも R1〜R3 とも別の独立エージェント 1 体。焦点は上の表と plan の文の一致。**表の箇所に major は無い。** critical 0 / major 0 / minor 4 / info 4、新しいクラス 0。
+
+- 別に書いたモデルで列挙し、Decision 3,160,036 件と予算停止 3,612,688 件で、数え漏れも数えすぎも 0 件。条件を 1 つ外した対照は 19 通りのうち 18 通りで不一致が出た。残る 1 通り（`decided_in_state`）は、状態別の表が同じことを保証するので冗長。
+- 作成者の列挙の件数を再現した。ratchet.py の規則と表は、96 通りの trial で一致した。
+- 確かめたのは、表が「使われた」の定義と一致すること。必須 verifier 3 つ以上と、1 つの verifier の結果 3 件以上は列挙していない。
+
+| ID | severity | 指摘 | 是正 |
+|---|---|---|---|
+| R-166 | minor | 表を実物の `decide()` で確かめるケースが無い | RT-09 を S4 の完了条件に追加 |
+| R-167 | minor | IT-19 (a) が、別の artifact の観測を記録しても通る | どの artifact の convergence も新しく記録しない、に直した |
+| R-168 | minor | `READ-6` に、PR を観測し直せない場合が無い | 4 つ目の場合として、Known limitations・todo・IT-19 (e) にも追加 |
+| R-169 | minor | R-158 以降の監査表・簡易 C-1・フェーズ履歴が未更新 | 更新 |
+| R-170 | info | `HUMAN_REQUIRED` を出す Gate の改善は、最初のスライスでは `influenced_decision` に届かない | `READ-4` に明記 |
+| R-171 | info | `dependency-reconciliation.md` の AC-6 の行が、ref だけで足りると読める | Addendum に 1 行追加 |
+| R-172 | info | PF-1 の理由の文が、component が無い・無効の trial に触れていない | 追加 |
+| R-173 | info | Known limitations の「`DecisionInputError` と同じ扱い」が、1393-8 の例外 (c) と読める | fail-closed である点だけが同じ、と書いた |
+
+**収束と残り**: 新しいクラスが出ないので打ち切る。R4 の後に表の条件は変えていない。R-166〜R-173 の是正は簡易 C-1 で作成者が照合しただけで、独立レビューを受けていない。レビュアーは作成者と同じ系列のモデル（Claude）。
 
 ## 監査表（追記専用）
 
@@ -427,3 +491,5 @@ R1・R2 とは別の独立エージェント 2 体。報告は major 3 / minor 8
 | R-140〜R-144, R-146〜R-149 | reflected（plan Revision 2.11、C-2 R2） | 本ブランチ | R-140 は canon の変更（`READ-4`）。R-142 と R-144 には #1395 側の作業がある |
 | R-145 | open（Known limitations に記載） | 本ブランチ | 塞いでいない。`READ-5` として Human が C-3 で確認する |
 | R-150〜R-157 | reflected（plan Revision 2.11、C-2 R3） | 本ブランチ | 簡易 C-1 で照合。独立レビューは受けていない。`READ-4` の文を改め、`READ-6` を追加 |
+| R-158〜R-165 | reflected（plan Revision 2.11、`c6afde1c` の独立確認） | 本ブランチ | R-150 の是正漏れ。C-2 R4 で表の箇所に major なし |
+| R-166〜R-173 | reflected（plan Revision 2.11、C-2 R4） | 本ブランチ | 簡易 C-1 で照合。独立レビューは受けていない |

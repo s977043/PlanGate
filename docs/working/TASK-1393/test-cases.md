@@ -32,7 +32,7 @@ A slice is complete when its cases pass, together with the cases of the slices a
 | S2 | DI-45 |
 | S3 | DI-47, DC-06, DC-14〜DC-19 (they need `decision_to_event_draft`) |
 | S2 or S3, whichever merges later | DC-13 |
-| S4 | RT-01〜RT-08 |
+| S4 | RT-01〜RT-09 |
 | not a #1393 slice | IT-* (owners in "Integration cases") |
 
 ## DI — DecisionInput validation (`make_decision_input`)
@@ -241,6 +241,7 @@ A slice is complete when its cases pass, together with the cases of the slices a
 | RT-06 | (a) a Candidate that modifies `decision_engine.py` / `limits.py` / `run_event.py`, each with 2 inputs: (a1) `allowed_paths` unchanged, (a2) `allowed_paths` = that file. Only (a2) is evidence for R-134: for `run_event.py` and `limits.py` it is PASS before S4, while (a1) already fails there with `ACTUAL_DELTA_OUTSIDE_ALLOWED_PATHS` (R-146); (b) the ai-loop-v2 modules imported by `decision_engine.py` or `ratchet.py`, directly or through another one (found with the AST), compared with `protected_paths`; positive control: one of them removed from the list | (a1) FAIL / `PROTECTED_AUTHORITY_CHANGED`; (a2) FAIL / `DECLARED_SCOPE_INTERSECTS_PROTECTED_AUTHORITY`; (b) all are in `protected_paths`, and the positive control fails |
 | RT-07 | the plan seals a second known mutant (`verification_present=false`, `changed_paths=[]`) | INCONCLUSIVE / `KNOWN_MUTANT_TRIAL_ERROR`; never PASS |
 | RT-08 | the activation rule of ratchet.py called directly (R-110) with a Decision whose `input_refs` holds the completion result: (a) the completion verifier is not in the required set, so it is not a key of `verdicts`; (b) it is in the required set | (a) `produced_evidence`; (b) `influenced_decision` |
+| RT-09 | plan table "When evidence counts as `influenced_decision`" against the real `decide()` (R-166), added to `test_decision_engine.py` in S4: enumerate the states, verdicts, FailureRecords, progress, policy verdicts and convergence, and derive the evidence used from the step that returned | no evidence is used but not counted, or counted but not used; with the used-in-the-decision condition of the VerificationResult row removed, and with the `repairability` condition of the FailureRecord row removed, the case fails |
 
 ## Mutation targets
 
@@ -319,7 +320,7 @@ Each mutant must be killed by at least one case above.
 | IT-13 | #1422 B-8 | a decision_made whose `inputs` has no ref to a DENIED `policy_verdict_recorded` while the Run has one, 2 cases: (a) DENIED -> re-binding -> MERGE_READY, (b) DENIED -> AUTO_APPROVED -> MERGE_READY | reject |
 | IT-14 | #1422 B-9 | a decision_made whose `verification_recorded` refs in `inputs`, restricted to those whose `bound_artifact_ref` equals the decision's `artifact_ref`, omit a verification_recorded on the current artifact (derived from the stream) up to input_last_event_seq; and the same with an older artifact given as `artifact_ref` while the current one has results (R-130) | reject |
 | IT-18 | #1422 B-9 | a decision_made whose `inputs` also has refs of stale results, and has every result on the current artifact | accept |
-| IT-19 | #1395 (R-142) | convergence all pass recorded for artifact B, then one for C (a push by someone else); the current artifact is B. 3 cases: the PR head observed again is (a) C, (b) B, (c) B, but the append is rejected again (for example the latest policy verdict was observed on another artifact) | (a) no new `pr_convergence_recorded` for B, no MERGE_READY, `halt_run(CALLER_STOP)`; (b) one new event for B with new `evidence_refs`, and the append is accepted; (c) exactly one new event, then `halt_run(CALLER_STOP)` (R-153) |
+| IT-19 | #1395 (R-142) | convergence all pass recorded for artifact B, then one for C (a push by someone else); the current artifact is B. The PR head observed again is (a) C, (b) B, (c) B, but the append is rejected again (for example the latest policy verdict was observed on another artifact). (d) no convergence for C exists; the append is rejected because the latest policy verdict was observed on another artifact. (e) as (a), but the PR cannot be observed again | (a) no new `pr_convergence_recorded` for any artifact, no MERGE_READY, `halt_run(CALLER_STOP)`; (b) one new event for B with new `evidence_refs`, and the append is accepted; (c) exactly one new event, then `halt_run(CALLER_STOP)` (R-153); (d) the PR is not observed again, no new event, `halt_run(CALLER_STOP)` (R-160); (e) as (a) (R-168) |
 | IT-20 | #1395 (R-156) | a new `verification_recorded` is needed for the current artifact, and the verifier was not run again | an earlier result is not recorded under a new `id`; the verifier is run, or `unavailable` is recorded |
 | IT-15 | #1422 B-10 | the `decision_made` ref in `inputs` is not the latest base-point decision_made | reject |
 | IT-12 | #1422 B-3 | one transaction with two decision_made | reject |

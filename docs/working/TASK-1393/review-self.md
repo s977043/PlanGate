@@ -221,3 +221,18 @@ C-3 結果（2026-10-21 18:15 JST）: Human が Revision 2.6 を **APPROVED**（
 | C1-TODO-RB rollback | PASS | S1 を戻す前に S2〜S4 を戻すと明記（R-133） |
 
 判定: **PASS（WARN 2 件、FAIL 0 件）**。R-150〜R-157 の是正は独立レビューを受けていない（review-external.md「収束判定と残存脅威」）。
+
+## 簡易 C-1（2026-12-25 / Revision 2.11、R-158〜R-173 の反映後）
+
+対象: plan sha256 `293863f5bf8eb3317334723e188fd00e270f17e75dd6f9760d5e898f667f22ba`。変わった項目だけを見直した。作成者自身の照合である。
+
+| check_id | 判定 | 根拠 |
+|---|---|---|
+| C1-PLAN-01 受入基準網羅性 | PASS | 判定の手順 1〜8・I-*・P-*・選択 11 件の表・decision-log・pbi-input は `c6afde1c` から不変（diff） |
+| C1-PLAN-02 Unknowns 処理 | WARN | 前回と同じ。R-166〜R-173 の是正は独立レビューを受けていない |
+| C1-PLAN-04 テスト戦略 | PASS | RT-09 は S4、IT-19 (d)・(e) は #1395 に割り当て済み |
+| C1-PLAN-06 依存関係 | PASS | `READ-6` の 4 つの場合が plan 2 か所・todo 2 か所・IT-19 で一致。読み方は 6 件のまま |
+| C1-PLAN-08-AEE | PASS | Stop Condition の最後の項目を、merge しようとする時点の条件に書き直した（R-161） |
+| C1-TODO-08 タスク粒度 | WARN | 変わらず。exec の開始時に分ける |
+
+判定: **PASS（WARN 2 件、FAIL 0 件）**。
