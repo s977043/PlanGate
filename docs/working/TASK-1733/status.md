@@ -1,7 +1,7 @@
 # TASK-1733 作業ステータス
 
-> 最終更新: 2026-12-25 12:49
-> 現在フェーズ: verify（PR-2。PR は未作成）
+> 最終更新: 2026-12-25 14:54
+> 現在フェーズ: verify（PR-3。PR は未作成）
 > モード: critical
 
 ## C-3 Gate: APPROVED
@@ -34,14 +34,21 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。項
 | 2026-12-25 11:14 | D: exec（PR-2） | `4dfecc67` から開始 |
 | 2026-12-25 12:05 | V-1・V-3（PR-2） | 敵対レビュー 3 ラウンド。R1: major 3 / R2: major 1 / R3: major 0 で新しいクラスなし。R-050〜R-075 を記録し、検証は `359d18ff` まで PASS（`evidence/verification/pr2.md`） |
 | 2026-12-25 12:49 | V-3（PR-2 の仕上げ） | 軽微な R-076・R-077 を直し、別のサブエージェントが `95097b56` の文書をレビュー（critical 0 / major 0 / minor 2）。R-078・R-079 を反映し、`e0792a65` で関係する検査が PASS |
+| 2026-12-25 13:52 | C-4（PR-2） | #1783 を merge（`eea457e2`） |
+| 2026-12-25 14:01 | D: exec（PR-3） | `eea457e2` から開始し、テストを先に書いて実装（`7522ef2c`） |
+| 2026-12-25 14:35 | V-3（PR-3） | 敵対レビュー R1: major 3 / minor 4 / info 1。TASK 文書の扱い（R-080）は案 A に決定（下の「計画からの変更点」） |
+| 2026-12-25 14:42 | V-3（PR-3） | R2: major 2 / minor 3 / info 1。新しい失敗クラス 1（remote の構成の仮定） |
+| 2026-12-25 14:46 | V-3（PR-3） | R3: major 1 / minor 2 / info 2。新しい失敗クラス 0 で打ち切り |
+| 2026-12-25 14:51 | V-3（PR-3） | River Review。コード: minor 2 / info 1、文書: major 1 / minor 2 / info 1。R-099〜R-105 を反映（`b831d111`） |
+| 2026-12-25 14:54 | V-1・V-4（PR-3） | `b831d111` で PASS（`evidence/verification/pr3.md`）。`handoff.md` を発行 |
 
 ## 全体構成（PR 一覧）
 
 | PR | ブランチ | 状態 |
 |----|---------|------|
 | PR-1（手順） | `docs/task-1733-ai-loop-selfreport-plan` | merge 済み（#1775） |
-| PR-2（`declarations`） | `feat/task-1733-arbiter-declarations` | 検証済み・PR 未作成 |
-| PR-3（`pre_pr_check.py`） | 未作成 | PR-2 の merge 待ち |
+| PR-2（`declarations`） | `feat/task-1733-arbiter-declarations` | merge 済み（#1783） |
+| PR-3（`pre_pr_check.py`） | `feat/task-1733-pre-pr-check` | 検証済み・PR 未作成 |
 
 ## 残タスク
 
@@ -59,11 +66,16 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。項
   - 経緯: 別の Claude セッションが、2 案を代償つきの表で Human に示し、この項目を含む 17 項目に「すべて推奨案」との返信を得たと、2026-12-25 に中継した。このセッションで Human の返答を直接受け取ってはいない。範囲はこの扱いだけで、計画全体や PR の承認ではない。C-4 で確認を求める
 - PR-3 で、`core.quotePath` を計画の `false` ではなく `true` にし、引用された名前を自分で戻す。`false` では、UTF-8 以外の端末で日本語名が一致しないため（R-085）
 - PR-3 で、計画に無い条件を 1 つ足した。`--base` にローカルの枝を渡したとき、`origin/` の同じ名前の枝と分岐元が違えば exit 2（R-081）
+- PR-3 で、証跡が読めない場合と、証跡の `head_sha` を HEAD と比べられない場合は、計画の exit 1 ではなく exit 2 にした。ほかの不足と一緒に理由をすべて出すため（R-100）
+- PR-3 で、除外する運用記録を拡張子 10 種に限った。保存先に置いたスクリプトの変更を見落とさないため（R-084）
+- `decision-table.md` §5 の再裁定の説明に、TASK 文書を除くことが無い。PR-3 の変更対象に無いので触らない（R-097）
 
 ## V 系ステップ進捗
 
-PR-1 の結果は PR 本文に書く。PR-2 の結果は `evidence/verification/pr2.md` と `review-external.md`。V-4 は PR-3 の後に行う。
+PR-1 の結果は PR 本文に書く。PR-2 と PR-3 の結果は `evidence/verification/` の `pr2.md`・`pr3.md` と `review-external.md`。V-4 は PR-3 で実施し、結果は `pr3.md`。
+
+settings タスクロック: worktree の `bin/plangate doctor --check-settings` は FAIL（`.claude/settings.json` が worktree に無い）、主 checkout では PASS（target=user。2026-12-25）。
 
 ## 次の作業（Claude Code プロンプト）
 
-PR-2 の PR を作成し、CI を待つ（T-11）。merge は Human。その後の PR-3 は `.py` を編集するため、`PLANGATE_HOOK_TASK=TASK-1733` を付けて起動したセッションで、`origin/main` から branch を作り、`todo.md` の T-12 から始める。
+`feat/task-1733-pre-pr-check` から PR-3 を作成し、CI を待つ（T-14 の残り）。CI が緑になるまで C-4 に渡さない。merge は Human（H-4）。`.py` を直すときは、`PLANGATE_HOOK_TASK=TASK-1733` を付けて起動したセッションで行う。

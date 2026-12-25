@@ -284,3 +284,8 @@ R-099〜R-102 は「文書と実装の定義のずれ」の同型。新しい失
 | R-070〜R-075 | reflected | `Refs: R-070` の commit | R-073・R-075 は見送り |
 | R-076〜R-077 | reflected | `95097b56` | |
 | R-078〜R-079 | reflected | `e0792a65` | |
+| R-080 | reflected | `a28fbecd` | 案 A |
+| R-081〜R-087 | reflected | `0c58e034` | |
+| R-088〜R-093 | reflected | `1fc346e8` | R-093 は不採用 |
+| R-094〜R-098 | reflected | `063f60a6` | R-097 は保留（計画の変更対象の外） |
+| R-099〜R-105 | reflected | `b831d111` | R-104 は一部採用 |
