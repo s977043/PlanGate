@@ -51,7 +51,7 @@ PlanGate では、こうした分かれ目を実装前に受入条件として�
 
 計画先行が品質の発生源で、ゲート制御や検証はその品質を実装まで漏らさないための保全です。
 
-**誰が承認するか**: 着手前の人間承認（Human C-3）が必要な場合、基本は承認権限を持つ作業担当者本人が判断します。テックリードによる全件承認を前提にせず、権限がない場合や追加承認が必要な場合は所定の承認者に委ねます。モード・委任条件・承認経路は [PlanGate ガイド](docs/plangate.md) と [Core Contract](docs/ai/core-contract.md) などの既存契約に従います。CLI / 会話による承認方法の違い（[設定契約](docs/ai/settings-wiring-contract.md)）も必要な承認記録を省略する理由にはなりません。
+**誰が承認するか**: 着手前の人間承認（Human C-3）が必要な場合、基本は承認権限を持つ作業担当者本人が判断します。テックリードによる全件承認を前提にせず、権限がない場合や追加承認が必要な場合は所定の承認者に委ねます。モード・委任条件・承認経路は [PlanGate ガイド](docs/plangate.md) と [Core Contract](docs/ai/core-contract.md) などの既存契約に従います。会話で承認を伝えるだけでは承認記録にならず（[設定契約](docs/ai/settings-wiring-contract.md)）、必要な承認記録は省略できません。
 
 ## やること / やらないこと
 
@@ -137,7 +137,7 @@ Human C-3 が必要な承認経路の例です。詳しい説明は [PlanGate �
 5. **実行する**: 承認記録が `APPROVED` になってから `/ai-dev-workflow TASK-0001 exec` を実行します。AI が TDD で実装し、L-0・V-1・V-3 を経て PR を作ります。
 6. **C-4 で PR をレビューする（人間）**: GitHub 上でレビューし、マージします。
 
-承認記録の発行手順は [C-3 承認モードの設定契約](docs/ai/settings-wiring-contract.md#c-3-approval-mode-設定eh-3-conversation-経路-task-0144)を参照してください。
+承認記録の発行手順は [C-3 承認コマンド](docs/c3-approval-command.md)を参照してください。
 
 ### インストール（その他の方法）
 

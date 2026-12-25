@@ -139,7 +139,7 @@ Orchestrator Mode（親子 PBI）。
 |------|--------|------|--------|
 | 1 | EH-1（plan 存在） | Phase 1 | warning |
 | 2 | EH-2（C-3 承認） / EH-3（plan_hash） | Phase 2 | warning |
-| 3 | EH-4（test-cases）/ EH-5（検証ログ）/ EH-6（scope 外） | Phase 3 | block へ昇格 |
+| 3 | EH-4（test-cases）/ EH-5（検証ログ）/ EH-6（scope 外） | Phase 3 | EH-4 は `verify` で block / EH-5 は `verify` では warning のみ（block は `PLANGATE_HOOK_STRICT=1` で直接実行した場合） / EH-6 は block へ昇格 |
 | 4 | EH-7（2 段階レビュー）/ EH-9（委譲境界） | Phase 3 | EH-7 は手動実行 / EH-9 は block |
 | 5 | EHS-1〜3（strict 追加条件） | Phase 3 (critical) | block |
 
