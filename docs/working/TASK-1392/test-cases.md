@@ -264,6 +264,8 @@ The measured write is a `worker_completed` (or the stated large commit), never a
 | tail concentrated in multi-event envelopes: load, concurrent load, non-advancing commit, conflict recording | 1 | 140 |
 | **total** | | **1,300 (260 s)** |
 
+How these fixtures reach their axis (review of `1065033d`, L-3): the multi-draft commit reaches 8,192 values with many **small** events, not with a few large ones. The tail of each axis (envelopes and events, bytes, nodes) is built from its own kind of ordinary event, and the fixture asserts which axis is reached first. The events of the "long string" history alone do not reach the byte or node axis first.
+
 **Recorded commit shapes** (4; no verdict), on a "deep keys" history unless stated (path: the commit only; R-191):
 
 | shape | content of the one commit | limit reached |
