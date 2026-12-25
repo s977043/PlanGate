@@ -77,3 +77,22 @@
 | `BLOCKED` を変えない条件 | `test_blocked_is_unchanged_without_declarations` |
 | stdout の UTF-8 固定 / サロゲートの扱い | `test_record_is_utf8_regardless_of_stdout_encoding` |
 | stdin の UTF-8 固定 / 復号エラーの扱い | `test_stdin_is_utf8_regardless_of_terminal_encoding` |
+
+## 最終の検証
+
+`arbiter.py`・`test_arbiter.py`・`docs/workflows/` は `53feee5d` と `359d18ff` で同じ。
+
+| 検査 | 対象 commit | 終了値 | 結果 |
+|---|---|---|---|
+| `python3 scripts/ai-loop/test_arbiter.py`（TC-04・08・E01・E02 を含む） | `53feee5d` | 0 | OK |
+| TC-05（2 通り） | `53feee5d` | 0 | 上の表と同じ。想定外の変化 0 件 |
+| 変異確認 | `53feee5d` と同じ内容 | 0 | 25 種と変更前の版がすべて FAIL、対照は PASS |
+| `markdownlint-cli2@0.24.2`（変更した `docs/workflows/` の 3 文書） | `53feee5d` と同じ内容 | 0 | 0 件 |
+| TC-10: plugin の再生成 | `359d18ff` | 0 | 差分なし |
+| TC-11: plugin 側の `test_arbiter.py` | `359d18ff` | 0 | 288 件 OK（skip 1）。`test_pre_pr_check.py` は PR-3 で作る |
+| TC-12: `.codex/skills/` の再生成 | `359d18ff` | 0 | 差分なし |
+| extras ta-30・57・125 | `359d18ff` | 0 | 57 passed, 0 failed |
+| extras ta-54・60・77 | `359d18ff` | 0 | 52 passed, 0 failed |
+| extras ta-70・84・94 | `359d18ff` | 0 | 48 passed, 0 failed |
+
+未検証: `tests/run-tests.sh` の全体と Pages のリンク検査（CI で確かめる）、Windows の実機、別のモデル系列によるレビュー。

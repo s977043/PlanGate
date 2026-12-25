@@ -1,7 +1,7 @@
 # TASK-1733 作業ステータス
 
-> 最終更新: 2026-12-25 11:14
-> 現在フェーズ: exec（PR-2）
+> 最終更新: 2026-12-25 12:05
+> 現在フェーズ: verify（PR-2。PR は未作成）
 > モード: critical
 
 ## C-3 Gate: APPROVED
@@ -32,13 +32,14 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。項
 | 2026-12-24 08:00 | C-3 の補足 | freeze 例外 (1)(2) を Human が明示して承認 |
 | 2026-12-24 18:25 | C-4（PR-1） | #1775 を merge（`61088e0b`） |
 | 2026-12-25 11:14 | D: exec（PR-2） | `4dfecc67` から開始 |
+| 2026-12-25 12:05 | V-1・V-3（PR-2） | 敵対レビュー 3 ラウンド。R1: major 3 / R2: major 1 / R3: major 0 で新しいクラスなし。R-050〜R-075 を記録し、検証は `359d18ff` まで PASS（`evidence/verification/pr2.md`） |
 
 ## 全体構成（PR 一覧）
 
 | PR | ブランチ | 状態 |
 |----|---------|------|
 | PR-1（手順） | `docs/task-1733-ai-loop-selfreport-plan` | merge 済み（#1775） |
-| PR-2（`declarations`） | `feat/task-1733-arbiter-declarations` | exec |
+| PR-2（`declarations`） | `feat/task-1733-arbiter-declarations` | 検証済み・PR 未作成 |
 | PR-3（`pre_pr_check.py`） | 未作成 | PR-2 の merge 待ち |
 
 ## 残タスク
@@ -49,11 +50,14 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。項
 
 - 比較用スクリプトと record の全文は、PR-1 では commit しない。EH-3 が TASK 未指定のセッションで `.md` 以外の書き込みを止めるため。結果の表だけを残した
 - `phase0-migration.md` は canon 7 本の 1 つで、変更には I4 evidence が要る（同 §7）。計画に無かったため、PR-1 で `evidence/verification/i4-pr1.md` を追加する
+- PR-2 で、`arbiter.py` の stdin / stdout を UTF-8 に固定した。申告の文章が record に入り、端末の文字コードによって失敗や文字化けが起きるため（R-058・R-066）
+- PR-2 で、裁定の `changed_files` から運用記録を除く決まりを手順に足した（R-067）。PR-3 の `pre_pr_check.py` の除外の定義とそろえる（R-073）
+- `flow-detect.md`・`rollout-policy.md`・`agentic-six-stage-loop.md`・`arbiter-policy.md`・`stop-rollback.md` には `declarations` の条件が無いまま。計画の変更対象に無いので触らない（R-055）
 
 ## V 系ステップ進捗
 
-PR-1 の結果は PR 本文に書く。
+PR-1 の結果は PR 本文に書く。PR-2 の結果は `evidence/verification/pr2.md` と `review-external.md`。V-4 は PR-3 の後に行う。
 
 ## 次の作業（Claude Code プロンプト）
 
-PR-2 は `.py` を編集するため、`PLANGATE_HOOK_TASK=TASK-1733` を付けて起動したセッションで行う。PR-1 の merge 後に `origin/main` から branch を作り、`todo.md` の T-7 から始める。
+PR-2 の PR を作成し、CI を待つ（T-11）。merge は Human。その後の PR-3 は `.py` を編集するため、`PLANGATE_HOOK_TASK=TASK-1733` を付けて起動したセッションで、`origin/main` から branch を作り、`todo.md` の T-12 から始める。

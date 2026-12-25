@@ -25,10 +25,10 @@
 
 ### PR-2（depends_on: H-2）
 
-- [ ] T-7: 新しい `origin/main` から branch を作り、`declarations` のテストを先に追加。owner: agent / rollback: branch を破棄 🚩 変更前は FAIL
-- [ ] T-8: `arbiter.py` を変更し `@v5` にする。record に `declarations` と `changed_files` を刻む。既存テストは `_base_input()` に有効な `declarations` を足し、record の期待値に 2 項目と `@v5` を反映。owner: agent / rollback: PR-2 を revert 🚩 TC-05 で裁定の変化を確認。既存テストの期待する `decision` と理由は変えない
-- [ ] T-9: `decision-table.md`（§5 の record の項目と `target_sha` の説明を含む）・`lite-criteria.md`・runbook・SKILL.md 2 部（Step 1 の入力例と `declarations` の作り方）を更新。owner: agent / rollback: 同上
-- [ ] T-10: T-5 と同じ手順で生成・commit し、敵対レビューを 2 ラウンド以上行って回避クラス台帳を残す。owner: agent / rollback: 同上 🚩 TC-04・05・08・10〜12・E01・E02 が PASS
+- [x] T-7: 新しい `origin/main` から branch を作り、`declarations` のテストを先に追加。owner: agent / rollback: branch を破棄 🚩 変更前は FAIL
+- [x] T-8: `arbiter.py` を変更し `@v5` にする。record に `declarations` と `changed_files` を刻む。既存テストは `_base_input()` に有効な `declarations` を足し、record の期待値に 2 項目と `@v5` を反映。owner: agent / rollback: PR-2 を revert 🚩 TC-05 で裁定の変化を確認。既存テストの期待する `decision` と理由は変えない
+- [x] T-9: `decision-table.md`（§5 の record の項目と `target_sha` の説明を含む）・`lite-criteria.md`・runbook・SKILL.md 2 部（Step 1 の入力例と `declarations` の作り方）を更新。owner: agent / rollback: 同上
+- [x] T-10: T-5 と同じ手順で生成・commit し、敵対レビューを 2 ラウンド以上行って回避クラス台帳を残す。owner: agent / rollback: 同上 🚩 TC-04・05・08・10〜12・E01・E02 が PASS
 - [ ] T-11: PR-2 を作成し、CI を待つ（`tests/run-tests.sh` の全体は CI の 2 シャードで確かめる）。owner: agent / rollback: PR を close 🚩 merge は H-3
 
 ### PR-3（depends_on: H-3）

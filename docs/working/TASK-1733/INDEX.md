@@ -9,13 +9,13 @@ ai-loop（V1）で、必須手順の飛ばし・根拠の無い申告・maker �
 
 ## 現在のフェーズ
 
-exec（PR-2。PR-1 は #1775 で merge 済み。C-3 は 2026-12-24 に APPROVED、`approvals/c3.json` の `plan_hash` は `plan.md` と一致）
+verify（PR-2 は検証済みで PR 未作成。PR-1 は #1775 で merge 済み。C-3 は 2026-12-24 に APPROVED、`approvals/c3.json` の `plan_hash` は `plan.md` と一致）
 
 > C-1 総合判定: WARN（`review-self.md` の判定語をそのまま転記）
 
 ## 次のアクション
 
-PR-2 の T-7〜T-11（todo.md）→ PR-2 の C-4 と merge（Human）→ PR-3（T-12 から）
+PR-2 の作成と CI（T-11）→ PR-2 の C-4 と merge（Human）→ PR-3（T-12 から）
 
 ## ファイルマップ（読み込み優先度）
 
