@@ -5,7 +5,7 @@
 ## 👤 Human
 
 - [x] H-1: C-3。plan の Q-1〜Q-3 を判断し、`bin/plangate approve TASK-1733` で承認する
-- [ ] H-2: PR-1 の C-4 と merge（T-7 の前提）
+- [x] H-2: PR-1 の C-4 と merge（T-7 の前提）
 - [ ] H-3: PR-2 の C-4 と merge（T-12 の前提）
 - [ ] H-4: PR-3 の C-4 と merge
 
@@ -21,14 +21,14 @@
 - [x] T-3: `.agents` と `.claude` の SKILL.md に開始時 TODO・PR 作成前チェック（Step 5.5 の後）・W チェックの 3 条件を追加し、チェックの中に証跡の形式（`head_sha:` と `verdict:` を 1 行ずつ）と、run 記録か PR 本文に残すことを書く。Step 5 の exit 0 の行に grader とチェックを足す。owner: agent / rollback: PR-1 を revert
 - [x] T-4: `execution-runbook.md` §2 に参照を追加し、`phase0-migration.md` §2 に承認された例外の実例を追加。owner: agent / rollback: 同上
 - [x] T-5: `install-plangate-skills-to-codex.sh --force` と `sync-plugin-plangate.sh` で生成し、名指しで commit してから TC-01〜03・10・12 を実行。owner: agent / rollback: 同上 🚩 rubric・(6) の複製なし
-- [ ] T-6: V-3 の後に PR-1 を作成し、CI を待つ。owner: agent / rollback: PR を close 🚩 merge は H-2
+- [x] T-6: V-3 の後に PR-1 を作成し、CI を待つ。owner: agent / rollback: PR を close 🚩 merge は H-2
 
 ### PR-2（depends_on: H-2）
 
-- [ ] T-7: 新しい `origin/main` から branch を作り、`declarations` のテストを先に追加。owner: agent / rollback: branch を破棄 🚩 変更前は FAIL
-- [ ] T-8: `arbiter.py` を変更し `@v5` にする。record に `declarations` と `changed_files` を刻む。既存テストは `_base_input()` に有効な `declarations` を足し、record の期待値に 2 項目と `@v5` を反映。owner: agent / rollback: PR-2 を revert 🚩 TC-05 で裁定の変化を確認。既存テストの期待する `decision` と理由は変えない
-- [ ] T-9: `decision-table.md`（§5 の record の項目と `target_sha` の説明を含む）・`lite-criteria.md`・runbook・SKILL.md 2 部（Step 1 の入力例と `declarations` の作り方）を更新。owner: agent / rollback: 同上
-- [ ] T-10: T-5 と同じ手順で生成・commit し、敵対レビューを 2 ラウンド以上行って回避クラス台帳を残す。owner: agent / rollback: 同上 🚩 TC-04・05・08・10〜12・E01・E02 が PASS
+- [x] T-7: 新しい `origin/main` から branch を作り、`declarations` のテストを先に追加。owner: agent / rollback: branch を破棄 🚩 変更前は FAIL
+- [x] T-8: `arbiter.py` を変更し `@v5` にする。record に `declarations` と `changed_files` を刻む。既存テストは `_base_input()` に有効な `declarations` を足し、record の期待値に 2 項目と `@v5` を反映。owner: agent / rollback: PR-2 を revert 🚩 TC-05 で裁定の変化を確認。既存テストの期待する `decision` と理由は変えない
+- [x] T-9: `decision-table.md`（§5 の record の項目と `target_sha` の説明を含む）・`lite-criteria.md`・runbook・SKILL.md 2 部（Step 1 の入力例と `declarations` の作り方）を更新。owner: agent / rollback: 同上
+- [x] T-10: T-5 と同じ手順で生成・commit し、敵対レビューを 2 ラウンド以上行って回避クラス台帳を残す。owner: agent / rollback: 同上 🚩 TC-04・05・08・10〜12・E01・E02 が PASS
 - [ ] T-11: PR-2 を作成し、CI を待つ（`tests/run-tests.sh` の全体は CI の 2 シャードで確かめる）。owner: agent / rollback: PR を close 🚩 merge は H-3
 
 ### PR-3（depends_on: H-3）

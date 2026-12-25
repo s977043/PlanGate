@@ -79,7 +79,7 @@ ai-loop-workflow の哲学は「escalate まで自走・人間はループ上で
 **逐次 y/n 確認を行わず自走**する。人間の介入ポイントは以下の **2 点のみ**:
 
 - **(a)** `HUMAN_ESCALATED` に至った時（手順 (5) の arbiter 裁定のほか、
-  手順 (5b) grader 再試行上限超過・手順 (7) Scheduling 判断表の escalate を含む）
+  手順 (1) で差分が空のときの停止・手順 (5b) grader 再試行上限超過・手順 (7) Scheduling 判断表の escalate を含む）
 - **(b)** merge（Human-owned 固定・手順 (7) DoD 後の C-4）
 
 ただし HO パス接触・想定外のスコープ拡大を検知した場合は既存 Iron Law
@@ -102,7 +102,8 @@ PR を作成する（F-34: 同日 2 回の採番衝突 — Run-013→014→015 �
 git diff --name-only <base>...<head>
 ```
 
-対象コミット（`target_sha`）の変更ファイル一覧を取得する。
+base から head までの変更ファイル一覧を取得し、運用記録を除く（SKILL.md Step 1）。空なら裁定に進まず、停止して Human に報告する。
+計画時の裁定では、差分がまだ無いので plan の Files to Touch を使う。
 
 ### (2) Model A / Model B による W チェック（サブエージェント 2 体・独立実行）
 
@@ -139,6 +140,10 @@ echo '{...}' | python3 scripts/ai-loop/arbiter.py
 入力 JSON のフィールド仕様は `arbiter.py`
 モジュール docstring および [`decision-table.md`](./decision-table.md) §2・§5 を
 正本とする。
+
+`AUTO_APPROVED` には申告の根拠 `declarations` が要る（#1733）。無いか不備があると、他の条件を
+すべて満たしていても exit 2 になる。形式と守れないことは `decision-table.md` §3・§5、作り方は
+[`ai-loop-cycle` SKILL.md](../SKILL.md) Step 1 に従う。
 
 **Plan-first production run（TASK-0872 / issue #872）**: `ai-loop run TASK-XXXX`
 は **`/ai-loop-workflow` の引数仕様**（`.claude/commands/ai-loop-workflow.md`。plugin
@@ -186,7 +191,7 @@ python3 scripts/ai-loop/arbiter.py --input /path/to/input.json \
 | exit code | decision          | 動作                                                                                                                       |
 | --------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `0`       | `AUTO_APPROVED`   | 自動承認として扱う。provenance 刻印（正本）を保存して 1 サイクル完了                                                       |
-| `2`       | `HUMAN_ESCALATED` | **停止して人間へ escalate**。audit record（暫定）の `w_check` / `boundary_check` / `lite_check` を提示し、人間の判断を仰ぐ |
+| `2`       | `HUMAN_ESCALATED` | **停止して人間へ escalate**。audit record（暫定）の `w_check` / `boundary_check` / `lite_check` と stderr の理由を提示し、人間の判断を仰ぐ |
 | `3`       | `BLOCKED`         | ブロックとして扱う。当該変更を採用しない。audit record（暫定）を保存し、理由（stderr の裁定サマリ）を記録する              |
 | `1`       | （入力エラー）    | 入力 JSON の不備。stderr の理由メッセージに従い入力を修正して再実行する                                                    |
 
