@@ -32,6 +32,8 @@ PlanGate では、こうした分かれ目を実装前に受入条件として�
 - 全ステップの監視は重いが、フル自律は怖い
 - 作業の経緯が会話ログにしか残らず、後から説明できない
 
+単発の使い捨てスクリプトのように、向かない場面もあります（[When NOT to use](docs/pages/explanation/product/when-not-to-use.md)）。
+
 ## 仕組みを 30 秒で
 
 ```text
@@ -106,6 +108,8 @@ codex plugin remove plangate@plangate
 
 ### 最初の一歩（クイックスタート）
 
+Claude Code のセッション内で入力するスラッシュコマンドです。Codex での進め方は[最初の計画を作る](docs/pages/guides/first-plan.md)を参照してください。
+
 ```bash
 # 1. 作業コンテキスト作成
 /working-context TASK-XXXX
@@ -121,11 +125,27 @@ codex plugin remove plangate@plangate
 
 ### 10 分チュートリアル
 
-「PBI を書く → 計画を生成 → C-3 で承認 → 実行 → C-4 で PR レビュー」の流れは、[PlanGate ガイドの運用の流れ](docs/plangate.md#運用の流れ実際の手順)で順に追えます。CONDITIONAL の場合は、指摘を反映して簡易 C-1 を再実行し、確定後の計画に対する APPROVED の承認記録を発行してから exec に進みます（[C-3 承認モードの設定契約](docs/ai/settings-wiring-contract.md#c-3-approval-mode-設定eh-3-conversation-経路-task-0144)）。
+Human C-3 が必要な承認経路の例です。詳しい説明は [PlanGate ガイドの運用の流れ](docs/plangate.md#運用の流れ実際の手順)にあります。
+
+1. **作業コンテキストを作る**: `/working-context TASK-0001` で `docs/working/TASK-0001/pbi-input.md` などができます。
+2. **PBI を書く（人間）**: `pbi-input.md` に Why、スコープの内外、検証できる受入基準を書きます。
+3. **計画を生成する**: `/ai-dev-workflow TASK-0001 plan` で `plan.md`・`todo.md`・`test-cases.md`・`review-self.md` ができます。
+4. **C-3 で判断する（人間）**: 計画とレビュー結果を確認します。
+   - APPROVE: 所定の承認記録を発行する
+   - CONDITIONAL: 指摘を反映して簡易 C-1 を再実行し、確定後の計画に対する APPROVED の承認記録を発行する
+   - REJECT: PBI を直して計画を作り直す
+5. **実行する**: 承認記録が `APPROVED` になってから `/ai-dev-workflow TASK-0001 exec` を実行します。AI が TDD で実装し、L-0・V-1・V-3 を経て PR を作ります。
+6. **C-4 で PR をレビューする（人間）**: GitHub 上でレビューし、マージします。
+
+承認記録の発行手順は [C-3 承認モードの設定契約](docs/ai/settings-wiring-contract.md#c-3-approval-mode-設定eh-3-conversation-経路-task-0144)を参照してください。
 
 ### インストール（その他の方法）
 
-clone して `install.sh` を使う方法と、ファイルを直接コピーする方法もあります。手順とオプションは [Plugin README](plugin/plangate/README.md) と [plugin 移行ガイド](docs/plangate-plugin-migration.md) を参照してください。直接展開はオフライン利用などに限定し、既存ファイルをバックアップしてください。撤去時に既存ファイルを削除するおそれがあります ([#1636](https://github.com/s977043/PlanGate/issues/1636)).
+- **Option A: Marketplace から（推奨）** — 上の[最初の導入と撤去](#最初の導入と撤去)の手順です。
+- **Option B: clone して `install.sh` を使う** — `.claude/` と `.codex/` に展開します。
+- **Option C: `.claude/` を直接コピーする**
+
+Option B / C の手順とオプションは [Plugin README](plugin/plangate/README.md) と [plugin 移行ガイド](docs/plangate-plugin-migration.md) を参照してください。直接展開はオフライン利用などに限定し、既存ファイルをバックアップしてください。撤去時に既存ファイルを削除するおそれがあります ([#1636](https://github.com/s977043/PlanGate/issues/1636)).
 
 > **前提**: `install.sh` の manifest 生成・アンインストールには `python3` が必要です（未導入時は明示エラーで停止します）。
 >
@@ -151,7 +171,16 @@ clone して `install.sh` を使う方法と、ファイルを直接コピーす
 
 PlanGate 本体のルートで `bin/plangate doctor --fix --dry-run` を使うと、本体向けの設定案を確認できます。別の導入先の設定は修復されません。承認を必須にする場合は、各プロジェクトの配線を確認し、隔離環境で承認済みの編集が通り、未承認の編集が止まることを実測してください。
 
-CLI のサブコマンドは [日本語リファレンス](docs/pages/reference/architecture-reference.md#cli-の入口)、評価は [`bin/plangate eval` の仕様](docs/ai/eval-runner.md)、計測は [Metrics v1 運用ガイド](docs/ai/metrics.md)（プライバシーは [metrics-privacy](docs/ai/metrics-privacy.md)）を参照してください。
+`bin/plangate` は PlanGate リポジトリに含まれる CLI です（Plugin には含まれません）。
+
+```bash
+bin/plangate init TASK-XXXX
+bin/plangate status TASK-XXXX
+bin/plangate validate TASK-XXXX --mode high-risk
+bin/plangate exec TASK-XXXX --mode standard
+```
+
+そのほかのサブコマンドは [日本語リファレンス](docs/pages/reference/architecture-reference.md#cli-の入口)、評価は [`bin/plangate eval` の仕様](docs/ai/eval-runner.md)、計測は [Metrics v1 運用ガイド](docs/ai/metrics.md)（プライバシーは [metrics-privacy](docs/ai/metrics-privacy.md)）を参照してください。
 
 ## 段階的導入レベル
 

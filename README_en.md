@@ -32,6 +32,8 @@ It also fits if any of these sound familiar (more in [Why PlanGate, Japanese](do
 - Watching every step is too much work, but full autonomy feels risky
 - The history of the work lives only in chat logs, so you cannot explain it later
 
+It is not a fit for everything, such as one-off throwaway scripts ([When NOT to use, Japanese](docs/pages/explanation/product/when-not-to-use.md)).
+
 ## How It Works in 30 Seconds
 
 ```text
@@ -59,7 +61,7 @@ PlanGate distributes **"a safe pattern for AI-driven development"**, not a frame
 | --- | --- |
 | Provides a pattern: plan → approve → implement → verify → handoff | Let AI rewrite skills or prompts on its own |
 | Defines the C-3 / C-3' / C-4 approval boundaries and V-1 to V-4 verification | Allow unbounded autonomy across approval boundaries |
-| Makes failures and successes explainable after the fact | Become a fully reproducible durable execution engine |
+| Makes failures and successes explainable after the fact (observation and reproduction foundation) | Become a fully reproducible durable execution engine |
 | Provides staged adoption levels | Force all features from day one |
 | Stays Markdown-first to keep cognitive load low | Require SaaS or external stores |
 
@@ -106,6 +108,8 @@ codex plugin remove plangate@plangate
 
 ### Quick Start
 
+These are slash commands you type inside a Claude Code session. For Codex, see [Create your first plan (Japanese)](docs/pages/guides/first-plan.md).
+
 ```bash
 # 1. Create working context
 /working-context TASK-XXXX
@@ -121,11 +125,27 @@ Steps and examples: [Create your first plan (Japanese)](docs/pages/guides/first-
 
 ### 10-Minute Tutorial
 
-The [workflow walkthrough in the PlanGate guide (Japanese)](docs/plangate.md#運用の流れ実際の手順) takes you through writing the PBI, generating the plan, approving at C-3, executing, and reviewing the PR at C-4. On CONDITIONAL, apply the required fixes, rerun the abbreviated C-1 check, and issue an APPROVED record for the finalized plan before proceeding to exec ([C-3 approval mode contract](docs/ai/settings-wiring-contract.md#c-3-approval-mode-設定eh-3-conversation-経路-task-0144)).
+This example uses the approval route that requires Human C-3. The [workflow walkthrough in the PlanGate guide (Japanese)](docs/plangate.md#運用の流れ実際の手順) has the details.
+
+1. **Create the working context**: `/working-context TASK-0001` creates `docs/working/TASK-0001/pbi-input.md` and related files.
+2. **Write the PBI (human)**: In `pbi-input.md`, describe why, what is in and out of scope, and acceptance criteria you can verify.
+3. **Generate the plan**: `/ai-dev-workflow TASK-0001 plan` produces `plan.md`, `todo.md`, `test-cases.md`, and `review-self.md`.
+4. **Decide at C-3 (human)**: Review the plan and the review results.
+   - APPROVE: issue the required approval record
+   - CONDITIONAL: apply the required fixes, rerun the abbreviated C-1 check, and issue an APPROVED record for the finalized plan
+   - REJECT: revise the PBI and regenerate the plan
+5. **Execute**: Once the approval record is `APPROVED`, run `/ai-dev-workflow TASK-0001 exec`. The AI implements with TDD, runs L-0, V-1, and V-3, and opens a PR.
+6. **Review the PR at C-4 (human)**: Review on GitHub and merge.
+
+For how to issue the approval record, see the [C-3 approval mode contract](docs/ai/settings-wiring-contract.md#c-3-approval-mode-設定eh-3-conversation-経路-task-0144).
 
 ### Install (other methods)
 
-You can also clone the repository and run `install.sh`, or copy files directly. See the [Plugin README](plugin/plangate/README.md) and the [plugin migration guide](docs/plangate-plugin-migration.md) (both mostly Japanese) for steps and options. Reserve direct copying for offline use or custom setups. Back up existing files first because uninstall can delete them ([#1636](https://github.com/s977043/PlanGate/issues/1636)).
+- **Option A: From the Marketplace (recommended)** — the steps in [Try the plugin](#try-the-plugin) above.
+- **Option B: Clone and run `install.sh`** — installs into `.claude/` and `.codex/`.
+- **Option C: Copy `.claude/` directly**
+
+For Option B / C steps and options, see the [Plugin README](plugin/plangate/README.md) and the [plugin migration guide](docs/plangate-plugin-migration.md) (both mostly Japanese). Reserve direct copying for offline use or custom setups. Back up existing files first because uninstall can delete them ([#1636](https://github.com/s977043/PlanGate/issues/1636)).
 
 > **Prerequisites**: `python3` is required for `install.sh` manifest generation and uninstall (it stops with an error if missing).
 >
@@ -148,7 +168,16 @@ To detect, present, and re-verify missing setup items interactively, use `/plang
 
 Running `bin/plangate doctor --fix --dry-run` at the root of the PlanGate repository previews the settings for that repository. It does not repair a separate project. If approval must be mandatory, check each project's wiring and confirm in an isolated environment that approved edits pass and unapproved edits are stopped.
 
-For CLI subcommands, see the [reference (Japanese)](docs/pages/reference/architecture-reference.md#cli-の入口); for evaluation, the [`bin/plangate eval` spec](docs/ai/eval-runner.md); for measurement, the [Metrics v1 guide](docs/ai/metrics.md) and its [privacy policy](docs/ai/metrics-privacy.md).
+`bin/plangate` is the CLI in the PlanGate repository (the plugin does not include it).
+
+```bash
+bin/plangate init TASK-XXXX
+bin/plangate status TASK-XXXX
+bin/plangate validate TASK-XXXX --mode high-risk
+bin/plangate exec TASK-XXXX --mode standard
+```
+
+For the other subcommands, see the [reference (Japanese)](docs/pages/reference/architecture-reference.md#cli-の入口); for evaluation, the [`bin/plangate eval` spec](docs/ai/eval-runner.md); for measurement, the [Metrics v1 guide](docs/ai/metrics.md) and its [privacy policy](docs/ai/metrics-privacy.md).
 
 ## Staged Adoption Levels
 
