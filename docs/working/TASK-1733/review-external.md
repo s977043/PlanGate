@@ -166,6 +166,17 @@ R-070〜R-074 の是正は SKILL.md の文だけで、別エージェントの�
 | R-076 | minor | Step 1 の「残りが空なら裁定に進まない」に、その後の行き先が無い | 採用 | SKILL.md 2 部: 停止して Human に報告する |
 | R-077 | minor | `round_index` の定義が「再試行ごとに +1」のままで、C/D の再裁定と実装後の再裁定でも +1 する手順（R-063・R-070）と合わない | 採用 | SKILL.md 2 部の `run` の説明と decision-table §5 の 2 か所を「裁定をやり直すたびに +1」にそろえ、`cost_cap` がこの回数を数えることを明記 |
 
+### 文書レビュー（2026-12-25、対象 `95097b56`、River Review の `river-review-docs`、それまで関与していないサブエージェント）
+
+件数: critical 0 / major 0 / minor 2。新しいクラスなし。R-070・R-071・R-072・R-074 は塞がっていると確認された。
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-078 | minor | runbook §2 (1) に、差分が空のときの行き先が無い（R-076 の漏れ）。`changed_files: []` は arbiter では `AUTO_APPROVED` になり、止めるのは手順だけ（実測） | 採用 | runbook §2 (1) と「確認カデンス」(a) |
+| R-079 | minor | `cost_cap` の文の位置で「省略すると legacy」の主語がずれた。`run` の中に置くことも書かれておらず、外に置くと上限が黙って効かない（実測。R-077 の副作用） | 採用 | SKILL.md 2 部の順序を直し `run.cost_cap` と書く。decision-table §5 の例と表に追加 |
+
+R-078・R-079 の是正は、別エージェントの再レビューをしていない（major 以上が無かったため）。
+
 残存脅威: 申告の虚偽、`source` の実在、誤った除外は arbiter では検出できない。確かめるのは Model A・grader・C-4 の Human レビューで、arbiter の検査は多層の 1 つにすぎない。
 
 ### PR-2 の回避クラス台帳（追記専用）
@@ -189,4 +200,5 @@ R-070〜R-074 の是正は SKILL.md の文だけで、別エージェントの�
 | R-050〜R-062 | reflected | `562ba447` | R-055・R-061 は見送り |
 | R-063〜R-069 | reflected | `53feee5d` | R-068・R-069 は見送り |
 | R-070〜R-075 | reflected | `Refs: R-070` の commit | R-073・R-075 は見送り |
-| R-076〜R-077 | reflected | `Refs: R-076` の commit | |
+| R-076〜R-077 | reflected | `95097b56` | |
+| R-078〜R-079 | reflected | `Refs: R-078` の commit | |

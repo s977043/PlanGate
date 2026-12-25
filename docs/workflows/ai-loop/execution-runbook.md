@@ -79,7 +79,7 @@ ai-loop-workflow の哲学は「escalate まで自走・人間はループ上で
 **逐次 y/n 確認を行わず自走**する。人間の介入ポイントは以下の **2 点のみ**:
 
 - **(a)** `HUMAN_ESCALATED` に至った時（手順 (5) の arbiter 裁定のほか、
-  手順 (5b) grader 再試行上限超過・手順 (7) Scheduling 判断表の escalate を含む）
+  手順 (1) で差分が空のときの停止・手順 (5b) grader 再試行上限超過・手順 (7) Scheduling 判断表の escalate を含む）
 - **(b)** merge（Human-owned 固定・手順 (7) DoD 後の C-4）
 
 ただし HO パス接触・想定外のスコープ拡大を検知した場合は既存 Iron Law
@@ -102,7 +102,7 @@ PR を作成する（F-34: 同日 2 回の採番衝突 — Run-013→014→015 �
 git diff --name-only <base>...<head>
 ```
 
-base から head までの変更ファイル一覧を取得し、運用記録を除く（SKILL.md Step 1）。空なら裁定に進まない。
+base から head までの変更ファイル一覧を取得し、運用記録を除く（SKILL.md Step 1）。空なら裁定に進まず、停止して Human に報告する。
 計画時の裁定では、差分がまだ無いので plan の Files to Touch を使う。
 
 ### (2) Model A / Model B による W チェック（サブエージェント 2 体・独立実行）
