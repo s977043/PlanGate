@@ -51,7 +51,7 @@ This is the baseline flow through Human C-3. AI handles most workflow steps and 
 
 Planning first is where quality comes from. Gates and verification keep that quality from leaking away on the way to the implementation.
 
-**Who approves?** When human approval before implementation (Human C-3) is required, the developer responsible for the task normally makes the decision if authorized. PlanGate does not assume that a tech lead approves every task. If the developer lacks authority or additional approval is required, the designated approver makes the decision. Modes, delegation conditions, and approval routes follow the existing contracts, including the [PlanGate guide](docs/plangate.md) and [Core Contract](docs/ai/core-contract.md). Neither CLI nor conversation-based approval ([settings contract](docs/ai/settings-wiring-contract.md)) removes the need for the required approval record.
+**Who approves?** When human approval before implementation (Human C-3) is required, the developer responsible for the task normally makes the decision if authorized. PlanGate does not assume that a tech lead approves every task. If the developer lacks authority or additional approval is required, the designated approver makes the decision. Modes, delegation conditions, and approval routes follow the existing contracts, including the [PlanGate guide](docs/plangate.md) and [Core Contract](docs/ai/core-contract.md). Stating approval in a conversation does not create an approval record ([settings contract](docs/ai/settings-wiring-contract.md)) and does not remove the need for the required one.
 
 ## What It Does and Does Not Do
 
@@ -137,7 +137,7 @@ This example uses the approval route that requires Human C-3. The [workflow walk
 5. **Execute**: Once the approval record is `APPROVED`, run `/ai-dev-workflow TASK-0001 exec`. The AI implements with TDD, runs L-0, V-1, and V-3, and opens a PR.
 6. **Review the PR at C-4 (human)**: Review on GitHub and merge.
 
-For how to issue the approval record, see the [C-3 approval mode contract](docs/ai/settings-wiring-contract.md#c-3-approval-mode-設定eh-3-conversation-経路-task-0144).
+For how to issue the approval record, see the [C-3 approval command (Japanese)](docs/c3-approval-command.md). For re-issuing a record, and for environments that only have the plugin installed, see the workflow section of the [PlanGate guide (Japanese)](docs/plangate.md).
 
 ### Install (other methods)
 

@@ -224,8 +224,8 @@ v8.16.0 の README_en 漏れ（レビューで水際検出）が実害・ヒヤ�
 | `plugin/plangate/.claude-plugin/plugin.json` | `version` | ta-28（最新 tag との一致）/ `--parity` |
 | `plugin/plangate/.codex-plugin/plugin.json` | `version`（**#1257 で追加**） | `--parity` / `check-plugin-manifest-parity.sh` |
 | `.claude-plugin/marketplace.json` | `plugins[].version` と `metadata.version` の両方 | ta-28 / `--parity` |
-| `README.md` | 「最新リリース」表の行 + 冒頭散文 + 「リリース済」行 | ta-28 TC-11（`Latest` 表記 == plugin.json） |
-| `README_en.md` | 同上（英語） | なし（レビュー観点） |
+| `README.md` | 「最新状態」節の `Latest` の 1 行 | ta-28 TC-11（`Latest` 表記 == plugin.json） |
+| `README_en.md` | "Current Status" 節の `Latest` の 1 行 | なし（レビュー観点） |
 | `plugin/plangate/README.md` | `**Version**:` 行 | なし（レビュー観点） |
 | **`CLAUDE.md`「最新リリース」節** | **HO パスのため AI は apply スクリプト提示まで・適用は Human**（`sh scripts/apply-claude-md-*.sh --apply`。v8.14〜8.16 で 3 世代 stale になった構造原因への対策として本表に常設） | なし（Human 適用の確認） |
 | `docs/changelog.md` | 更新**不要**（release published 後に `release-docs-sync` が自動 PR。**リリース後に run 結果確認 — 本書末尾「リリース後の workflow run 結果確認」参照**）。`release-prep.sh vX.Y.Z` は同期済みにするが、`--check` は未同期を NG で報告するだけで書き込まない（#1496） | `release-prep.sh --check`（書き込みなし）/ 自動 PR の run 結果確認 |
@@ -240,7 +240,7 @@ v8.16.0 の README_en 漏れ（レビューで水際検出）が実害・ヒヤ�
 
 | 検査 | 正本として担うもの | 担わないもの |
 |---|---|---|
-| `scripts/check-version-bump.sh --parity`<br>（宣言表 = `scripts/version_sites.py` の `DECLARED_SITES`） | **version 値の同値**（宣言された全 manifest 横断）と、**宣言漏れの検出**（manifest の実走査との同値照合。新しい manifest を足して宣言し忘れたら落ちる） | `name` / `skills` の整合、tag との一致 |
+| `scripts/check-version-bump.sh --parity` （宣言表 = `scripts/version_sites.py` の `DECLARED_SITES`） | **version 値の同値**（宣言された全 manifest 横断）と、**宣言漏れの検出**（manifest の実走査との同値照合。新しい manifest を足して宣言し忘れたら落ちる） | `name` / `skills` の整合、tag との一致 |
 | `scripts/check-plugin-manifest-parity.sh`（#1085） | **`plugin/plangate` の 2 manifest（Claude / Codex）の `name` と `skills` の整合** | 3 つ目以降の manifest（対象は 2 本固定）、宣言漏れの検出 |
 | `tests/extras/ta-28-plugin-version.sh` | **最新 release tag との一致**、`v` プレフィックス不使用、ルート `README.md` の `Latest` 表記との一致 | manifest 横断の網羅性 |
 
