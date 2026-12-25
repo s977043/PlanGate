@@ -108,9 +108,97 @@ canon の再確認（2026-12-24、対象 `7bc435e1`、それまで関与して�
 
 PR の外部レビュー（Copilot）は、依頼者の利用枠不足で実行不可（unavailable）。代わりの観点は、上の V-3 のサブエージェントによるレビュー。未充足のリスク: 別のモデル系列による確認をしていない。
 
+## V-3: PR-2 の差分レビュー ラウンド 1（2026-12-25、対象 `78008b1e`）
+
+- レーン: 実装の敵対レビュー（critical 0 / major 1 / minor 2 / info 3。乱数入力 6 万件の新旧比較で、承認の迂回と他の裁定の変化は 0 件）/ 文書の敵対レビュー（critical 0 / major 2 / minor 5 / info 3）。それぞれ別のサブエージェント
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-050 | major | Model A が確かめた `declarations` と arbiter に入れるものが同じという決まりが無い。C/D の再裁定で後から足した申告が `AUTO_APPROVED` になる（実測） | 採用 | SKILL.md 2 部: 渡した申告をそのまま入れる、書き直してやり直さない、C/D では変えない、PR 作成前は Step 2 からやり直す、欠けた項目は reject。decision-table §3 に検出できないことを明記 |
+| R-051 | major | PR 作成前の `target_sha` を base にした影響が書かれていない。`source_sha` を実装 commit にすると priority 1.65 で blocked になる（実測） | 採用 | decision-table §5 を計画時 / PR 作成前 / PR 作成後に分け、runbook §2 (1) と W チェックの「対象」をそろえる |
+| R-052 | minor | 根拠を示せないとき、Model A が reject すると exit 3 になり「常に exit 2」と合わない | 採用 | 根拠を示せない軸は `lite` も `false` にする。「常に」を直す |
+| R-053 | minor | 入力例の `c1.reason` が「結論だけを書かない」に反し、申告と「要約を渡さない」の関係も書かれていない | 採用 | 例を具体的にし、定型に「確かめる対象であり、根拠にしない」と足す |
+| R-054 | minor | decision-table の「現行ベースラインは `@v2`」が古い | 採用 | 版の番号を消し、履歴を参照 |
+| R-055 | minor | flow-detect・rollout-policy・agentic-six-stage-loop・arbiter-policy に `declarations` の条件が無い | 見送り | 計画の手編集の一覧に無い（Replan Trigger）。実装は escalate するので危険側ではない。PR 本文に既知の残りとして書く |
+| R-056 | minor | 正直な `sensitive_change: true` も「不備」と出て、書き漏れと区別しにくい | 採用 | decision-table §3 に読み方を追加 |
+| R-057 | info | 例の `follows_pattern.source` が変更対象そのもの | 採用 | 既存の別ファイルに変更 |
+| R-058 | major | record に申告の文章とファイル名が入るため、stdout が ascii / cp1252 だと exit 1 で落ち、cp932 だと `metrics.py` が読めない（実測） | 採用 | stdout を UTF-8 に固定。テストを追加 |
+| R-059 | minor | 孤立サロゲートを含む入力で落ちる（実測） | 採用 | 同じ修正で `\udXXX` として出す。テストを追加 |
+| R-060 | minor | `BLOCKED` を escalate に変える変異を、テストが検出できない（実測） | 採用 | `declarations` なしの `BLOCKED` 2 通りのテストを追加 |
+| R-061 | info | ゼロ幅文字だけの `reason` が通る | 見送り | 「中身の無い `reason` は検出できない」の範囲 |
+| R-062 | info | JSON の重複キーは後勝ちで、record に跡が残らない / `gates.breakdown` に根拠を求めない | 採用 | docstring と decision-table §5 に明記 |
+
+## V-3: PR-2 の差分レビュー ラウンド 2（2026-12-25、対象 `562ba447`）
+
+- 焦点: ラウンド 1 の是正そのもの。件数: critical 0 / major 1 / minor 4 / info 2。新しいクラスが 3 つ（R-063・R-066・R-067）
+- 正常な run（計画時 → C/D の再裁定 → PR 作成前の再裁定）は、`plan_package` の有無とも `AUTO_APPROVED` に到達（実測）
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-063 | major | C/D の再裁定で「ほかの項目は変えない」とした（R-050）ため、`round_index` も固定され、`cost_cap` の超過を見逃す（実測） | 採用 | `round_index` は +1 すると明記 |
+| R-064 | minor | 申告の作り直しと `source_sha` の合わせ方が PR 作成後に無い（R-050・R-051 の漏れ）。空の差分で止まる決まりが SKILL.md に無い | 採用 | 「実装後の再裁定（PR 作成の前後とも）」に広げ、SKILL.md と decision-table にも書く |
+| R-065 | minor | `sensitive_change` を判断できず省略すると、Model A の reject で `BLOCKED` になり Human に渡らない（R-052 の漏れ） | 採用 | 判断できなければ `true` |
+| R-066 | minor | stdin は端末の文字コードのまま。latin-1 では `declarations` が化けたまま承認される（stdout だけ直した R-058 による退行。実測） | 採用 | stdin も UTF-8 に固定し、復号できなければ入力エラー（exit 1）。`--input` は以前から UTF-8 だけ。cp932 の端末で cp932 の JSON を stdin に渡す使い方は通らなくなる |
+| R-067 | minor | PR 作成前の再裁定で、run の record を commit しただけで scope や件数の条件に触れ escalate する（実測） | 採用 | 「PR 作成前チェック」の定義に当たる運用記録を除き、一覧で残す |
+| R-068 | info | base を指す `c3.json` は、`delivery.py assess` に実装の HEAD を渡すと一致しない | 見送り | 計画時の record でも同じで、以前からの挙動。`delivery.py` は変更対象外。PR 本文に書く |
+| R-069 | info | `main()` を import して呼ぶと、呼び出し後も stdout の設定が残る | 見送り | 直接呼ぶのはテストだけ |
+
+## V-3: PR-2 の差分レビュー ラウンド 3（2026-12-25、対象 `53feee5d`）
+
+- 件数: critical 0 / major 0 / minor 3 / info 3。**新しいクラスなし**（すべて台帳にあるクラスの是正漏れか、以前からの挙動）。ここで収束とする
+- R-072 は、レビュアーが「除外で境界の判定を通り抜ける」という別のクラスか迷ったと報告した。原因が台帳の「手順の間で対象から除くものが違う」と同じなので、同型とした
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-070 | minor | 実装後の再裁定で `round_index` をどうするか書かれておらず、1 に戻すと `cost_cap` の超過を見逃す（実測。R-063 の漏れ） | 採用 | 直前の裁定の +1 と明記 |
+| R-071 | minor | 迷って `sensitive_change: true` にした申告を Model A が誤りと見て reject すると、`BLOCKED` になり Human に渡らない（R-065 の漏れ） | 採用 | `true` を理由に reject にしない |
+| R-072 | minor | 除いた運用記録の一覧が W チェックに渡らない。誤って `bin/plangate` を除いても裁定の段階で気づけない（実測。R-067 の漏れ） | 採用 | 一覧を「対象」に書き、定義外があれば reject |
+| R-073 | info | `plan.md` を base より後に commit した run は、実装後の再裁定で escalate する | 見送り | 安全側で、以前からの挙動。PR-3 で除外の定義とそろえる |
+| R-074 | info | `changed_files` の見出しが「PR 前の再確認」のまま（R-064 の漏れ） | 採用 | 「PR 作成の前後とも」 |
+| R-075 | info | 閉じた stdin は traceback で終わる（exit 1） | 見送り | 承認にならず、以前からの挙動 |
+
+R-070〜R-074 の是正は SKILL.md の文だけで、別エージェントの再レビューはしていない。
+
+### 仕上げで直した軽微な指摘（2026-12-25、RR レビュー、対象 `4015368e`）
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-076 | minor | Step 1 の「残りが空なら裁定に進まない」に、その後の行き先が無い | 採用 | SKILL.md 2 部: 停止して Human に報告する |
+| R-077 | minor | `round_index` の定義が「再試行ごとに +1」のままで、C/D の再裁定と実装後の再裁定でも +1 する手順（R-063・R-070）と合わない | 採用 | SKILL.md 2 部の `run` の説明と decision-table §5 の 2 か所を「裁定をやり直すたびに +1」にそろえ、`cost_cap` がこの回数を数えることを明記 |
+
+### 文書レビュー（2026-12-25、対象 `95097b56`、River Review の `river-review-docs`、それまで関与していないサブエージェント）
+
+件数: critical 0 / major 0 / minor 2。新しいクラスなし。R-070・R-071・R-072・R-074 は塞がっていると確認された。
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-078 | minor | runbook §2 (1) に、差分が空のときの行き先が無い（R-076 の漏れ）。`changed_files: []` は arbiter では `AUTO_APPROVED` になり、止めるのは手順だけ（実測） | 採用 | runbook §2 (1) と「確認カデンス」(a) |
+| R-079 | minor | `cost_cap` の文の位置で「省略すると legacy」の主語がずれた。`run` の中に置くことも書かれておらず、外に置くと上限が黙って効かない（実測。R-077 の副作用） | 採用 | SKILL.md 2 部の順序を直し `run.cost_cap` と書く。decision-table §5 の例と表に追加 |
+
+R-078・R-079 の是正は、別エージェントの再レビューをしていない（major 以上が無かったため）。
+
+残存脅威: 申告の虚偽、`source` の実在、誤った除外は arbiter では検出できない。確かめるのは Model A・grader・C-4 の Human レビューで、arbiter の検査は多層の 1 つにすぎない。
+
+### PR-2 の回避クラス台帳（追記専用）
+
+| クラス | 代表例（最小再現） | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
+|---|---|---|---|---|
+| 確認した対象と裁定する対象の食い違い | C/D の再裁定の入力に、Model A が見ていない `declarations` を足す | R1 | 手順で固定し、機械では検出できないと明記（R-050） | 最初のラウンド。TDD は 1 回の裁定だけを見ており、W チェックから裁定までの受け渡しを見ていなかった |
+| 記録の項目を足したことによる出力の失敗 | `PYTHONIOENCODING=ascii` で日本語の `reason` | R1 | stdout を UTF-8 に固定（R-058・R-059） | テストが stdout を `StringIO` に差し替え、文字コードを通らなかった |
+| 同じ語の指すものが手順の段階で変わる | PR 作成前に `target_sha` = base、`source_sha` = 実装 commit | R1 | 段階ごとに定義（R-051） | 計画は「1 文足す」とだけ書き、`plan_package` の照合への影響を見ていなかった |
+| 不変であることのテスト漏れ | `BLOCKED` を escalate に変える変異が通る | R1 | テストを追加（R-060） | 既定の入力が有効な `declarations` を持ち、「なし」の組み合わせが priority 1 だけだった |
+| 固定する範囲が広すぎて、進めるべき値まで止まる | C/D の再裁定で `round_index` を 1 のままにし、`cost_cap=1` を超えても承認 | R2 | `round_index` だけ +1（R-063） | R1 の是正で初めて入った文だった |
+| 入力側の文字コード | UTF-8 の JSON を latin-1 の stdin に渡し、化けたまま承認 | R2 | stdin も UTF-8 に固定（R-066） | テストの JSON は非 ASCII をエスケープしており、復号の違いが出なかった |
+| 手順の間で対象から除くものが違う | run の record を commit した後の再裁定が escalate | R2 | 同じ定義で除く（R-067） | 記録を commit した後の再裁定を試していなかった |
+
 ## 監査表
 
 | R-NNN | status | reflected_in(commit) | notes |
 |-------|--------|----------------------|-------|
 | R-001〜R-011 | reflected | 最初の commit で記入 | 配置前の下書きに反映。R-001・R-003 の「裁定のやり直し」は R-012 で置き換え |
 | R-012〜R-023 | reflected | 最初の commit で記入 | 同上 |
+| R-050〜R-062 | reflected | `562ba447` | R-055・R-061 は見送り |
+| R-063〜R-069 | reflected | `53feee5d` | R-068・R-069 は見送り |
+| R-070〜R-075 | reflected | `Refs: R-070` の commit | R-073・R-075 は見送り |
+| R-076〜R-077 | reflected | `95097b56` | |
+| R-078〜R-079 | reflected | `e0792a65` | |
