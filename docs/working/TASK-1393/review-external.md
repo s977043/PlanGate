@@ -483,6 +483,12 @@ R1 とも実装者とも別の独立エージェント 1 体（同じ系列の�
 | 渡す順序・重複・状態の枝の未検査 | FAIL 2 件を常に seq の昇順で渡していた | R1 | R-176〜R-178 | 初回。変異の一覧が test-cases.md の "Mutation targets" に寄っていた |
 | ref の集合だけの照合 | 同じ `failure_ref` で fingerprint が違う | R1 | R-174（未是正） | 初回。計画のレビューは id が一意であることを前提にしていた |
 
+### S1 の CI の指摘（2026-12-26 / PR #1786、`1fe63a2b`）
+
+| ID | severity | 指摘 | 対応 |
+|---|---|---|---|
+| R-191 | minor | CI の「pages」が `evidence-certification-promotion.md` の markdownlint 8 件で失敗（run 51830695007）。MD018 が 1 件（行頭の `#1393`、S1 で入れた行）、MD036 が 7 件（太字だけの行。S1 より前からあり、文書を変えたことで検査対象になった） | 行頭を `S1 of #1393 adds …` にし、太字の 7 行を `####` の見出しにした。文言は変えていない。TA-102 の design-contract の検査、アンカーのリンク、ほかの文書からの引用は、この 7 行に依存しない |
+
 ## 監査表（追記専用）
 
 | R-ID | status | reflected_in(commit) | notes |
@@ -555,3 +561,4 @@ R1 とも実装者とも別の独立エージェント 1 体（同じ系列の�
 | R-186 | reflected（S1 の実装レビュー R2） | `Refs: R-186` を持つ commit | handoff §4 の開示を 5 つにした |
 | R-187〜R-189 | open（既知の制限として handoff に記載） | — | info |
 | R-190 | open（#1395 への申し送り） | — | handoff §5 |
+| R-191 | reflected（PR #1786 の CI） | `Refs: R-191` を持つ commit | lint は手元で 0 件。ビルドとリンクの検査は CI で確かめる |

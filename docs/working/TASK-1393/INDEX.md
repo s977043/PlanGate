@@ -1,6 +1,6 @@
 # TASK-1393 INDEX
 
-> 最終更新: 2026-12-25（S1 の実装と検証を反映。plan.md の sha256 は `293863f5…`、全桁は status.md）
+> 最終更新: 2026-12-26（S1 の実装と検証、PR #1786 の Pages 検査の修正を反映。plan.md の sha256 は `293863f5…`、全桁は status.md）
 > 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」に従い、
 > plan 完了時に生成し、**以降はフェーズ遷移のたびに更新する**
 > （C-3 承認 / plan 確定反映・再編集 / exec 完了 / V-1 判定確定 / WF-05 発行 / BLOCKED 化・解除）。
@@ -28,7 +28,7 @@ verify（L-0 / V-1〜V-4）
 
 ## 次のアクション
 
-Human が settings を適用し、S1 の push と PR の作成を指示する。PR の CI で DC-20 と PF-6 を確かめた後、C-4 に渡す。merge の後に S2 / S3 へ進む。
+Human が settings を適用する。PR #1786 の CI で「pages」（R-191）、DC-20、PF-6 を確かめた後、C-4 に渡す。merge の後に S2 / S3 へ進む。
 
 依存（リリース条件）: #1392 は (state, action) からの遷移導出と `decision_made` の 4 キー読み取りを**方針として**採用済み（#1406 `e4aaeb91`。model-B の実装・`state_transitioned` は未完で、todo.md の該当行は未チェックのまま。dependency-reconciliation.md の #1392 行を参照）。stream 束縛は #1422（B-1〜B-12 は issue 記載、B-1 の表記と B-13 は追加提案。担当割り当ては Human）。#1395 の budget。
 

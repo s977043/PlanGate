@@ -1,6 +1,6 @@
 # TASK-1393 作業ステータス
 
-> 最終更新: 2026-12-25 16:35
+> 最終更新: 2026-12-26 03:42
 > 現在フェーズ: verify（L-0 / V-1〜V-4）
 > モード: high-risk
 > 発行時点 SHA (issued_at_commit): `7652a4890af430e5e2ab271b5acce42d6e06c5ae`（S1 の測定値の時点。S2〜S4 は未着手）
@@ -9,7 +9,7 @@
 
 ## 現在の要点（2026-12-25）
 
-Human が Revision 2.11 の C-3 を承認し、S1 をローカルのブランチ `feat/task-1393-s1-decision-engine` に実装した。V-1 は条件付き PASS（settings の適用と CI での実行が残る）。push と PR の作成はしていない。詳細は [current-state.md](current-state.md)。
+Human が Revision 2.11 の C-3 を承認し、S1 をローカルのブランチ `feat/task-1393-s1-decision-engine` に実装した。V-1 は条件付き PASS（settings の適用と CI での実行が残る）。PR #1786 を作成済み。CI の「pages」の失敗（R-191）を直した。ビルドとリンクの検査は CI で確かめる。詳細は [current-state.md](current-state.md)。
 
 ## 履歴：当時の要点（2026-11-03）
 
@@ -49,6 +49,7 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 | 2026-12-25 16:20 | verify（L-0 / V-1〜V-4） | V-3 R1: major 0 / minor 6 / info 6（R-174〜R-185）。反映して commit（`7652a489`） |
 | 2026-12-25 16:28 | verify（L-0 / V-1〜V-4） | V-3 R2: major 0 / minor 0 / info 5（R-186〜R-190）、新しい失敗クラス 0 で収束 |
 | 2026-12-25 16:35 | verify（L-0 / V-1〜V-4） | V-1: 条件付き PASS（s1-v1.md。時刻は記録の時点）。settings の適用と、PR の CI での実行が残る |
+| 2026-12-26 03:42 | verify（L-0 / V-1〜V-4） | PR #1786 の CI「pages」の lint 8 件を修正（R-191）。手元で lint 0 件、TA-102 / TA-1393 PASS。ビルドとリンクの検査は Docker が無く未実行 |
 
 ## C-3 Gate: APPROVED
 
@@ -78,7 +79,9 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 - [x] 👤 Revision 2.11 の C-3（2026-12-25T06:53:22Z）
 - [x] #1393 S1 の実装とローカルの検証
 - [ ] **BLOCKED** S1 の V-1 の完了 — blocker: `.claude/settings.json` が無く `bin/plangate doctor --check-settings` が FAIL / owner: Human / unblock_condition: Human が `sh scripts/apply-claude-settings.sh` を実行し、doctor が PASS
-- [ ] 👤 S1 の push と PR の作成の指示。PR の CI で TA-1393 が 0 件でない PASS になることを確かめる（DC-20、PF-6）
+- [x] S1 の push と PR の作成（#1786）
+- [ ] PR #1786 の CI で「pages」が通ること（R-191。ビルドとリンクの検査は手元で未実行）
+- [ ] PR の CI で TA-1393 が 0 件でない PASS になることを確かめる（DC-20、PF-6）
 - [ ] 👤 R-174 を、計画を改訂して直すかの判断（S1 の merge は止めない）
 - [ ] #1393 S2〜S4（delivery 側の移行は #1395 S4）
 - [ ] PF-1〜PF-8（PF-1 の #1393 側は ratchet.py / TA-92）
@@ -110,4 +113,4 @@ byte系3定数は#1623で未実装。`limits.py`が存在するだけでbyte検�
 
 ## 次の作業（Claude Code プロンプト）
 
-`docs/working/TASK-1393/INDEX.md`、`current-state.md`、`handoff.md` を読む。S1 は `feat/task-1393-s1-decision-engine` にあり、push していない。Human の指示があれば push して PR を作り、CI のログで TA-1393 が 0 件でない PASS になることを確かめて、DC-20 と PF-6 を閉じる。S1 が merge されたら、plan "Preflight before the slice named in the table" の S2 / S3 の条件を確かめて次のスライスに進む。plan.md を変えない。c3.json は作成・編集しない。
+`docs/working/TASK-1393/INDEX.md`、`current-state.md`、`handoff.md` を読む。S1 は `feat/task-1393-s1-decision-engine` にあり、PR は #1786。CI の「pages」が通ることと、CI のログで TA-1393 が 0 件でない PASS になることを確かめて、DC-20 と PF-6 を閉じる。S1 が merge されたら、plan "Preflight before the slice named in the table" の S2 / S3 の条件を確かめて次のスライスに進む。plan.md を変えない。c3.json は作成・編集しない。
