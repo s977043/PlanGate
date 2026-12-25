@@ -27,7 +27,7 @@ PlanGate は当初、`.claude/` ディレクトリを含むリポジトリ配布
 
 ## インストール方法
 
-### Marketplace から 1 コマンド（推奨）
+### Marketplace から（推奨）
 
 ```bash
 # Claude Code セッション内（インストール画面では local scope を選択）
