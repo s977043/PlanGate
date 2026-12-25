@@ -39,6 +39,8 @@ import pre_pr_check  # noqa: E402
 BASE = "b" * 40
 HEAD = "a" * 40
 OLD = "c" * 40
+LOCAL = "d" * 40  # 未 push の commit があるローカルの main
+LOCAL_REFS = ("main", "heads/main", "refs/heads/main")
 
 
 def quoted(names):
@@ -61,8 +63,6 @@ class FakeGit:
         self.since = {}
         self.status = ""
         self.fail = None
-        self.local_main = OLD
-        self.local_merge_base = BASE
 
     def __call__(self, args, *, cwd=None):
         gh_exec.authorize_git(args)
@@ -76,16 +76,15 @@ class FakeGit:
             return self.inside + "\n"
         if args == ["rev-parse", "--verify", "HEAD"]:
             return HEAD + "\n"
-        if args[:2] == ["rev-parse", "--verify"] and args[2] in (
-                "origin/main", "refs/remotes/origin/main"):
+        if args == ["rev-parse", "--verify", "refs/remotes/origin/main"]:
             return OLD + "\n"
-        if args[:2] == ["rev-parse", "--verify"] and args[2] in ("main", "refs/heads/main"):
-            return self.local_main + "\n"
+        if args[:2] == ["rev-parse", "--verify"] and args[2] in LOCAL_REFS:
+            return LOCAL + "\n"
         if args == ["merge-base", OLD, HEAD]:
             return self.merge_base + "\n"
-        if args == ["merge-base", self.local_main, HEAD]:
-            return self.local_merge_base + "\n"
-        if args[:2] == ["diff", "--name-only"] and args[2] in (self.merge_base, self.local_merge_base):
+        if args == ["merge-base", LOCAL, HEAD]:
+            return LOCAL + "\n"
+        if args[:2] == ["diff", "--name-only"] and args[2] in (self.merge_base, LOCAL):
             return quoted(self.changed)
         if args[:2] == ["diff", "--name-only"] and args[3:] == [HEAD]:
             names = self.since.get(args[2])
@@ -219,9 +218,10 @@ class HappyPathTests(PrePrCheckTestCase):
     def test_unquote_named_escapes(self):
         self.assertEqual(pre_pr_check.unquote(r'"a\tb\"\\c\n"'), 'a\tb"\\c\n')
 
-    def test_local_base_with_same_merge_base(self):
-        self.git.local_main = "d" * 40
-        self.assert_ok("--base", "main")
+    def test_base_forms(self):
+        for base in ("origin/main", "refs/remotes/origin/main", OLD):
+            with self.subTest(base=base):
+                self.assert_ok("--base", base)
 
     def test_additional_records_path(self):
         self.git.changed.append("work/runs/grader.md")
@@ -243,10 +243,12 @@ class HappyPathTests(PrePrCheckTestCase):
         os.environ["GIT_CONFIG_COUNT"] = "1"
         os.environ["GIT_CONFIG_KEY_0"] = "safe.directory"
         os.environ["GIT_CONFIG_VALUE_0"] = "*"
+        os.environ["GIT_CONFIG_PARAMETERS"] = "'diff.renames'='true'"
         (self.root / ".gitmodules").write_text(
             '\ufeff[submodule "libs/a b"]\n\tpath = x\n\tignore = all\n'
             '[Submodule  "q\\"x"] # "]\n\tpath = y\n', encoding="utf-8")
         self.assert_ok()
+        self.assertNotIn("GIT_CONFIG_PARAMETERS", os.environ)
         count = int(os.environ["GIT_CONFIG_COUNT"])
         config = {os.environ[f"GIT_CONFIG_KEY_{i}"]: os.environ[f"GIT_CONFIG_VALUE_{i}"]
                   for i in range(count)}
@@ -327,13 +329,6 @@ class RecordTests(PrePrCheckTestCase):
 
 
 class DiffTests(PrePrCheckTestCase):
-    def test_local_base_with_unpushed_commits(self):
-        self.git.local_main = self.git.local_merge_base = "d" * 40
-        self.record["target_sha"] = "d" * 40
-        for base in ("main", "refs/heads/main"):
-            with self.subTest(base=base):
-                self.assert_unmet("origin/main と分岐元が違う", extra=("--base", base))
-
     def test_empty_diff(self):
         self.git.changed = []
         self.assert_unmet("差分が空")
@@ -392,7 +387,11 @@ class EvidenceTests(PrePrCheckTestCase):
 
     def test_missing_file(self):
         self.grader = None
-        self.assert_unmet("grader")
+        self.assert_unmet("grader の証跡を読めない")
+
+    def test_missing_self_review(self):
+        self.review = None
+        self.assert_unmet("セルフレビューの証跡を読めない")
 
     def test_unrelated_file(self):
         self.assert_both_unmet(lambda _t: "# README\n", "head_sha", "verdict")
@@ -482,8 +481,16 @@ class ErrorTests(PrePrCheckTestCase):
             with self.subTest(exc=exc), mock.patch.object(gh_exec, "run_git", side_effect=exc):
                 self.assert_error("git")
 
+    def test_local_base_is_rejected(self):
+        self.record["target_sha"] = LOCAL
+        for base in LOCAL_REFS:
+            with self.subTest(base=base):
+                self.assert_error("追跡枝", "--base", base)
+
     def test_base_is_rejected_by_allowlist(self):
-        self.assert_error("git", "--base=--output=x")
+        for base in ("--output=x", "origin/v2+next"):
+            with self.subTest(base=base):
+                self.assert_error("40 桁の SHA", f"--base={base}")
 
     def test_unsafe_records_path(self):
         for path in (".", "", "/", "..", "docs/..", "../x", str(self.root)):

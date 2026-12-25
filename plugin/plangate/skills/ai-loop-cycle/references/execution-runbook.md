@@ -234,7 +234,7 @@ Step 5.5 を正本とし、本節では再定義しない）。
 全観点 PASS を確認し、[`ai-loop-cycle` SKILL.md](../SKILL.md)
 「PR 作成前チェック」を済ませてから PR を作成する。FAIL がある場合は exec へ差し戻す。
 
-`AUTO_APPROVED` の run では、その最後に `pre_pr_check.py` を実行する
+`AUTO_APPROVED` の run では、その最後に `scripts/ai-loop/pre_pr_check.py` を実行する
 （コマンドは SKILL.md、条件は同ファイルの docstring が正本）。`python3` と git 2.31 以上だけで動く。
 使うのは PR 作成前だけ。(7) で (6) を再実行するときは実行せず、SKILL.md のチェックリストで確かめる
 （PR 作成後の再裁定では `target_sha` が実装の commit になり、条件に合わない）。
@@ -245,6 +245,14 @@ Step 5.5 を正本とし、本節では再定義しない）。
 | `2` | 条件の不足（証跡が読めない、証跡の `head_sha` を HEAD と比べられない場合を含む） | stderr の理由をすべて直して再実行する |
 | `1` | record が読めない、使い方の誤り、git の失敗 | 原因を直して再実行する。合格として扱わない |
 
+`--base` には、PR 先の remote の追跡枝（`origin/main` など）か 40 桁の SHA を渡す。ローカルの枝は、
+PR に入る未 push の commit を見落とすので exit 1 になる。枝の名前に `+` `#` `@` や日本語などがあると、
+追跡枝でも exit 1 になる（`gh_exec.py` が拒否する）。そのときは追跡枝の SHA を渡す:
+
+```sh
+--base "$(git rev-parse --verify 'refs/remotes/origin/<枝の名前>')"
+```
+
 このチェックで守れないこと:
 
 - 実行しなければ止まらない。`gh pr create` は塞がない
@@ -254,7 +262,7 @@ Step 5.5 を正本とし、本節では再定義しない）。
 - 運用記録は保存先・拡張子・ファイル名で見分けるだけで、この run のものかは分からない。
   保存先の中の宣言外の変更は、一覧に出すだけで止めない
 - 裁定の後に TASK 文書（`plan.md` など 4 つ）を書き換えても、証跡より前なら一覧に出すだけで止めない
-- `--base` にローカルの枝を渡した取り違えは、`origin/` に同じ名前の枝があるときだけ見つける
+- `--base` が PR 先かは確かめない。SHA で渡すと、ローカルの枝の SHA でも通る
 - sparse checkout などで `.gitmodules` が作業ツリーに無いと、`ignore = all` の submodule の更新は見えない
 - 未追跡のファイル（`git add` の忘れ）は見ない
 

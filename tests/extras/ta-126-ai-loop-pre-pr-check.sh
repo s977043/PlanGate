@@ -194,6 +194,10 @@ _t126_commit rename
 _t126_evidence "$(_t126_git rev-parse HEAD)"
 _t126_commit records
 _t126_check "宣言外のファイルの rename" 2 "src/keep.txt, src/moved.txt"
+GIT_CONFIG_PARAMETERS="'diff.renames'='true'"
+export GIT_CONFIG_PARAMETERS
+_t126_check "git -c の設定を引き継いだ起動" 2 "src/keep.txt, src/moved.txt"
+unset GIT_CONFIG_PARAMETERS
 _t126_reset
 
 _t126_git update-index --cacheinfo 160000,2222222222222222222222222222222222222222,sub
@@ -211,7 +215,16 @@ _t126_check "UTF-8 以外の端末" 0 "OK"
 if [ "$_t126_saved_lc" = unset ]; then unset LC_ALL; else LC_ALL=$_t126_saved_lc; fi
 
 _t126_git update-ref refs/heads/main "$_t126_impl"
-_t126_check "未 push の commit があるローカルの base" 2 "origin/main と分岐元が違う" --base main
+_t126_check "ローカルの枝を base に渡す" 1 "追跡枝" --base heads/main
+# git は origin/main を、追跡枝より先に同じ名前のローカルの枝として読む
+_t126_git update-ref refs/heads/origin/main "$_t126_impl"
+_t126_check "origin/main という名前のローカルの枝" 0 "merge-base=$_t126_base"
+_t126_git update-ref -d refs/heads/origin/main
+
+_t126_git update-ref refs/remotes/origin/v2+next "$_t126_base"
+_t126_check "gh_exec が拒否する枝名" 1 "40 桁の SHA" --base origin/v2+next
+_t126_check "拒否される枝名の代わりに SHA を渡す" 0 "OK" \
+  --base "$(_t126_git rev-parse --verify refs/remotes/origin/v2+next)"
 
 # fork からの PR: origin（fork）が古くても、PR 先の upstream を渡せば通る
 _t126_git update-ref refs/remotes/upstream/main "$_t126_base"

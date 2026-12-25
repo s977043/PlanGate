@@ -343,7 +343,7 @@ python3 scripts/ai-loop/pre_pr_check.py --record <最後の裁定 record> \
   --grader <grader の証跡> --self-review <強化セルフレビューの証跡> --base origin/<PR の base ブランチ>
 ```
 
-- `--base` には PR 先の remote の追跡枝を渡す（fork からの PR では `upstream/<base ブランチ>` など）
+- `--base` には PR 先の remote の追跡枝を渡す（fork からの PR では `upstream/<base ブランチ>` など）。ローカルの枝は受け付けない。枝の名前が拒否されたときは追跡枝の SHA を渡す（`execution-runbook.md` §2 (6)）
 - run の保存先か摩擦台帳が `docs/working/TASK-*/` と `docs/working/ai-loop-runs/` 以外にあれば、`--records <リポジトリ直下からの相対パス>` を足す（複数回指定できる）
 - 運用記録として除くのは、拡張子が `.md` `.json` `.jsonl` `.txt` `.log` `.csv` `.patch` `.diff` `.png` `.jpg` のファイルだけ
 - exit 2 は条件の不足。出た理由をすべて直す。裁定の `changed_files` に無い変更は、変更を外すか Step 1 から裁定をやり直す

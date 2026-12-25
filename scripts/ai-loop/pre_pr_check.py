@@ -21,8 +21,8 @@ __doc__ = """pre_pr_check.py — ai-loop の PR 作成前チェック（TASK-173
 
 exit 0 の条件（すべて）:
   1. record が `AUTO_APPROVED` で、`policy_ref` が現行の版
-  2. `target_sha` が 7 桁以上で、HEAD と base の merge-base を指す。ローカルの枝を base に
-     渡したときは、`origin/` の同じ名前の枝と merge-base が一致する
+  2. `target_sha` が 7 桁以上で、HEAD と base の merge-base を指す。base は remote の追跡枝か
+     40 桁の SHA で渡す（ローカルの枝は、未 push の commit を見落とすので exit 1）
   3. 追跡ファイルに未 commit の変更が無く、merge-base からの差分が空でなく、
      運用記録を除いて record の `changed_files` に収まる
   4. grader とセルフレビューの証跡に `head_sha:` と `verdict:` が 1 行ずつあり、
@@ -46,7 +46,7 @@ HEAD と比べられない場合を含む）/ exit 1 = record が読めない、
   - 渡された record が最後の裁定かは分からない（後の裁定が `BLOCKED` でも、前の record なら通る）
   - 運用記録がこの run のものかは見分けない。保存先の中の宣言外の変更は、一覧に出すだけで止めない
   - 裁定の後に TASK 文書を書き換えても、証跡より前なら一覧に出すだけで止めない
-  - `--base` にローカルの枝を渡した取り違えは、`origin/` に同じ名前の枝があるときだけ見つける
+  - `--base` が PR 先かは確かめない。SHA で渡すと、ローカルの枝の SHA でも通る
   - sparse checkout などで `.gitmodules` が作業ツリーに無いと、`ignore = all` の submodule の更新は見えない
   - 未追跡のファイル（`git add` の忘れ）は見ない
 """
@@ -113,6 +113,8 @@ def pin_git_config() -> None:
         count = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
     except ValueError as exc:
         raise CheckError(f"GIT_CONFIG_COUNT が不正: {exc}") from exc
+    # `git -c` の alias などから起動すると設定され、GIT_CONFIG_COUNT より優先される
+    os.environ.pop("GIT_CONFIG_PARAMETERS", None)
     config = [*GIT_CONFIG, *submodule_config()]
     for index, (key, value) in enumerate(config, start=count):
         os.environ[f"GIT_CONFIG_KEY_{index}"] = key
@@ -145,17 +147,15 @@ def diff_names(old: str, new: str) -> list[str]:
     return [unquote(name) for name in git("diff", "--name-only", old, new).split("\n") if name]
 
 
-def base_problems(base: str, merge_base: str, head: str) -> list[str]:
-    """ローカルの枝を base に渡し、PR に入る未 push の commit を見落とすのを防ぐ。"""
-    remote = "origin/" + base.removeprefix("refs/heads/")
+def resolve_base(base: str) -> str:
+    """ローカルの枝を base にして、PR に入る未 push の commit を見落とすのを防ぐ。"""
+    if re.fullmatch(r"[0-9a-f]{40}", base):
+        return base
     try:
-        remote_sha = git("rev-parse", "--verify", f"refs/remotes/{remote}").strip()
-    except CheckError:
-        return []
-    if git("merge-base", remote_sha, head).strip() == merge_base:
-        return []
-    return [f"--base {base} は {remote} と分岐元が違う。PR 先の remote の追跡枝を渡す"
-            f"（{remote}。fork からの PR では upstream/ など）"]
+        return git("rev-parse", "--verify", "refs/remotes/" + base.removeprefix("refs/remotes/")).strip()
+    except CheckError as exc:
+        raise CheckError(f"--base {base} を remote の追跡枝として読めません。origin/main のように渡すか"
+                         f"（fork からの PR では upstream/ など）、追跡枝の 40 桁の SHA を渡してください: {exc}") from exc
 
 
 def require_repository_root() -> None:
@@ -263,8 +263,7 @@ def run(args: argparse.Namespace) -> int:
     require_repository_root()
     pin_git_config()
     head = git("rev-parse", "--verify", "HEAD").strip()
-    base = git("rev-parse", "--verify", args.base).strip()
-    merge_base = git("merge-base", base, head).strip()
+    merge_base = git("merge-base", resolve_base(args.base), head).strip()
     changed = diff_names(merge_base, head)
     dirty = [unquote(line[3:]) for line in git("status", "--porcelain").split("\n")
              if line and not line.startswith("?? ")]
@@ -277,7 +276,7 @@ def run(args: argparse.Namespace) -> int:
     def makes_evidence_stale(path: str) -> bool:
         return kind(path) != "record"
 
-    problems = base_problems(args.base, merge_base, head) + record_problems(record, merge_base)
+    problems = record_problems(record, merge_base)
     if not declared:
         problems.append("record の changed_files が空か、ファイル名の一覧ではない")
     if dirty:
@@ -314,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--record", required=True, help="裁定 record（JSON）")
     parser.add_argument("--grader", required=True, help="grader の証跡")
     parser.add_argument("--self-review", required=True, help="強化セルフレビューの証跡")
-    parser.add_argument("--base", default="origin/main", help="PR の base（既定: origin/main）")
+    parser.add_argument("--base", default="origin/main", help="PR 先の remote の追跡枝か、その 40 桁の SHA（既定: origin/main）")
     parser.add_argument("--records", action="append", default=[], metavar="PATH",
                         help="運用記録の保存先を足す（複数回指定できる）")
     try:
