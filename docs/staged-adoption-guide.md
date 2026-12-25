@@ -9,7 +9,7 @@
 
 ## 0. 考え方
 
-PlanGate は 5 モード × 10 hook × 23 agent × 多数 skill の組み合わせを持つが、
+PlanGate は 5 モードと多数の hook・agent・skill の組み合わせを持つが、
 **全部入りは前提ではない**。導入は「使うものだけを段階的に増やす」。各
 フェーズには **使わなくてよいもの（最小セットの否定形）** を明示する。
 
@@ -59,6 +59,7 @@ high-risk / critical は **個々のタスクの risk / complexity を分類す�
 - **成果物**: 変更そのもの（pbi-input/plan は任意）
 
 ### 使わなくてよいもの（Phase 0）
+
 plan.md / C-1〜C-4 / V-1〜V-4 / 全エージェント / 全フック / metrics。
 
 ## Phase 1: 計画導入（Week 1）
@@ -73,7 +74,8 @@ plan.md / C-1〜C-4 / V-1〜V-4 / 全エージェント / 全フック / metrics
 - **成果物**: pbi-input.md / plan.md / handoff.md（簡易）
 
 ### 使わなくてよいもの（Phase 1）
-C-2 外部レビュー / C-3 ゲート / V-2〜V-4 / EH-2〜EH-9 / 残り 21 エージェント /
+
+C-2 外部レビュー / C-3 ゲート / V-2〜V-4 / EH-2〜EH-9 / その他のエージェント /
 metrics 収集。
 
 ## Phase 2: ゲート導入（Week 2-3）
@@ -81,7 +83,7 @@ metrics 収集。
 **ゴール**: C-1 セルフレビューと C-3 計画承認ゲートを有効化し、「承認なしに
 exec しない」運用を確立する。
 
-- **モード**: standard（plan + C-1 全 25 項目 + C-3 + V-1 + V-3）
+- **モード**: standard（plan + C-1 全項目 + C-3 + V-1 + V-3）
 - **エージェント**: 4 体 — + `qa-reviewer`（C-1/受け入れ）+
   `workflow-conductor`（フェーズ制御）
 - **フック**: `EH-1` + `EH-2`（C-3 承認なし exec ブロック /
@@ -89,6 +91,7 @@ exec しない」運用を確立する。
 - **成果物**: + review-self.md / approvals/c3.json / test-cases.md
 
 ### 使わなくてよいもの（Phase 2）
+
 C-2 外部レビュー / V-4 / EHS-1〜3 / strict 配線 / 残りエージェント /
 Orchestrator Mode（親子 PBI）。
 
@@ -97,15 +100,25 @@ Orchestrator Mode（親子 PBI）。
 **ゴール**: ゲートを strict 化し、外部レビューとメトリクスを回す。
 
 - **モード**: standard / high-risk / critical（規模で自動判定に移行）
-- **エージェント**: 必要に応じ全 23 体（高リスク時 `orchestrator` +
+- **エージェント**: 必要に応じて追加（高リスク時 `orchestrator` +
   専門 reviewer 群）
-- **フック**: `EH-1`〜`EH-7` を **strict**（block）配線 + `EH-9`（委譲
-  commit/push 境界）。critical は `EHS-1`（V-3 必須）/ `EHS-2`（handoff 6
-  要素）/ `EHS-3`（fix loop 上限 escalation）
+- **フック**: 配線済みの `EH-1` / `EH-2` / `EH-6` を **strict**
+  （`PLANGATE_HOOK_STRICT=1`、違反時 block）にする。`EH-9`（委譲 commit/push
+  境界）は委譲文脈で既定 block。`EH-4` / `EH-5` は `bin/plangate verify`
+  実行時のみ、`EH-7` は自動では発火せず `bin/plangate doctor` の表示と手動実行。
+  `EHS-1`（V-3 必須）/ `EHS-2`（handoff 6 要素）/ `EHS-3`（fix loop 上限
+  escalation）は `validation_bias=strict` で `bin/plangate verify` /
+  `handoff --verify` を実行したときに効く。`EH-3` の plan_hash 不一致は strict
+  でも編集が止まらない。一方 `PLANGATE_HOOK_STRICT=1` は `EH-3` にも効き、
+  `PLANGATE_HOOK_TASK` 未設定のセッションでは doc-light / メンテ窓 /
+  `PLANGATE_SKIP_REASON` と plan.md 初回作成の例外が効かず一律 block になる。
+  `EH-6` は対象 TASK と対象ファイルが渡らないと SKIP
+  する（[hook ごとの既定挙動](./ai/hook-enforcement.md) §0.2 が正本）
 - **外部レビュー**: C-2 / V-3 に river-reviewer 等を接続（#227 IF 参照）
 - **メトリクス**: `bin/plangate metrics <TASK> --collect`（[metrics.md](./ai/metrics.md)）
 
 ### 使わなくてよいもの（Phase 3）
+
 プロジェクトに不要なら Orchestrator Mode は任意（単一 PBI のみなら不要）。
 
 ## 1. フック有効化の推奨順序
@@ -118,7 +131,7 @@ Orchestrator Mode（親子 PBI）。
 > **プラグインを導入するだけ（skill / agent / command のみ）なら不要**
 > — プラグインはフックを配布しないため（[`plugin/plangate/README.md`](../plugin/plangate/README.md)
 > の「Using hooks」参照）。**フック配線を行う段階から必須**になる。
-> `bin/plangate doctor --fix`（[README の「導入後: hook 強制を有効化する」](../README.md)）は
+> `bin/plangate doctor --fix`（PlanGate 本体向け。[導入経路別の保護範囲](./pages/reference/hook-coverage.md)）は
 > `settings.example.json` の配線を merge するため、**このコマンドを実行する時点で前提が要る**。
 > 回避策は [CHANGELOG の「⚠️ 更新前に必ずお読みください」](../CHANGELOG.md) を参照。
 
@@ -126,23 +139,27 @@ Orchestrator Mode（親子 PBI）。
 |------|--------|------|--------|
 | 1 | EH-1（plan 存在） | Phase 1 | warning |
 | 2 | EH-2（C-3 承認） / EH-3（plan_hash） | Phase 2 | warning |
-| 3 | EH-4（test-cases）/ EH-5（検証ログ）/ EH-6（scope 外） | Phase 3 | block へ昇格 |
-| 4 | EH-7（2 段階レビュー）/ EH-9（委譲境界） | Phase 3 | block |
+| 3 | EH-4（test-cases）/ EH-5（検証ログ）/ EH-6（scope 外） | Phase 3 | EH-4 は `verify` で block / EH-5 は `verify` では warning のみ（block は `PLANGATE_HOOK_STRICT=1` で直接実行した場合） / EH-6 は block へ昇格 |
+| 4 | EH-7（2 段階レビュー）/ EH-9（委譲境界） | Phase 3 | EH-7 は手動実行 / EH-9 は block |
 | 5 | EHS-1〜3（strict 追加条件） | Phase 3 (critical) | block |
 
+> 上表は導入の順序であり、既定挙動の一覧ではない。`EH-3` の HO・no-task 経路と
+> `EH-9` は既定で block し、`EH-4` / `EH-5` / `EH-7` / `EHS` は PreToolUse に
+> 配線されない（[hook-enforcement.md](./ai/hook-enforcement.md) §0.2）。
+>
 > warning → block の昇格は破壊的変更（[versioning-stability-policy.md](./ai/versioning-stability-policy.md)
 > §2.2 で major）。チーム合意の上でフェーズ境界に合わせて昇格する。
 
-## 2. エージェント最小セット（23 体中）
+## 2. エージェント最小セット
 
 | 段階 | 必須エージェント | 体数 |
 |------|----------------|------|
 | Phase 0 | （なし） | 0 |
 | Phase 1 | project-planner, implementer | 2 |
 | Phase 2 | + qa-reviewer, workflow-conductor | 4 |
-| Phase 3 | + orchestrator, reviewer 群（規模に応じ） | 〜23 |
+| Phase 3 | + orchestrator, reviewer 群（規模に応じ） | 必要に応じて追加 |
 
-残り 19 エージェントは Phase 3 まで明示的に不要。必要になった時点で
+表にないエージェントは Phase 3 まで明示的に不要。必要になった時点で
 `.claude/agents/` から個別に参照する（全部入り前提にしない）。
 
 ## 3. チーム展開チェックリスト

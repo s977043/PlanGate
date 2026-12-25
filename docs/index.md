@@ -1,12 +1,18 @@
 # PlanGate
 
-PlanGate は、AI コーディングエージェントをプロダクション開発で扱うためのゲート型ワークフローです。
+**AI駆動開発の品質を、計画からつくる。**
 
-PlanGate は **「計画の精度が実装品質を方向づける」** という前提に立ち、まず高精度な計画を作り、それを承認ゲート（C-3 / C-4）と検証で守りながら実装まで漏らさず運びます。「計画を承認しないと AI は 1 行もコードを書けない」という関所モデルは、その計画品質を実装へ確実に着地させるための仕組みです。PBI から計画、承認、実装、検証、handoff までを構造化します（因果の正本: [PlanGate ガイド「品質の発生源は計画側にある」](./plangate.md#実装段階のwチェック)）。
+PlanGate は、担当者と AI が実装前に「何を変えるか」「何を変えないか」「どう確かめるか」を決め、実装後にその条件を満たしたかを検証するための OSS です。計画や進捗、判断の根拠をファイルに残すので、作業を中断しても Claude Code と Codex の間で引き継げます。
+
+承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。Marketplace 版には承認を強制する Hook は同梱されません。
+
+[導入手順を見る](./pages/guides/getting-started.md) · [導入済みの方は最初の計画を作る](./pages/guides/first-plan.md)
 
 ![Harness Engineering と PlanGate の関係](assets/harness-plangate-readme-dark-v2.png)
 
 ## 新規利用者: 最初に読む
+
+たとえば「同じ通知が 2 回届く」という相談なら、同じ ID の通知をどの範囲で 1 回にまとめるか、実装前に決めます。[計画と検証の考え方](./plangate.md#実装段階のwチェック)も参照してください。
 
 PlanGate を初めて知った方は、まず **[Why PlanGate][why-plangate]**（約 3 分）で「自分に必要か」を判断してください。その後、以下の順に **15-30 分** で読むことを推奨します。
 
@@ -40,6 +46,8 @@ OS: macOS / Linux（POSIX shell が動作する環境）。Windows は WSL 推�
 | [思想と問題設定](./pages/explanation/product/philosophy.md) | PlanGate が向き合う課題、ハーネスエンジニアリングとの関係 |
 | [PlanGate ガイド](./plangate.md) | 全体像、フェーズ、運用手順 |
 | [高品質な実行計画ができるまで](./pages/explanation/product/plan-creation-process.md) | PBI INPUT から C-3 承認まで、計画を生むプロセスの解説 |
+| [アーキテクチャ解説](./pages/explanation/product/architecture.md) | 統制層・実行層・計画・検証・ai-loop の全体像 |
+| [日本語リファレンス](./pages/reference/architecture-reference.md) | Gate・Workflow・CLI・配布定義の索引 |
 | [v7 ハイブリッドアーキテクチャ](./plangate-v7-hybrid.md) | Governance × Modularity、Workflow / Skill / Agent 3 層 |
 | [Orchestrator Mode 仕様](./orchestrator-mode.md) | 親 PBI 分解 / 子 PBI 並行実行 / 統合ゲートの仕様（v1, Spec only） |
 | [Workflow 定義](./workflows/README.md) | WF-01〜WF-05 + Orchestrator Decomposition / Integration |

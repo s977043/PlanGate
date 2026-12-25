@@ -27,6 +27,23 @@ description: "ai-loop-workflow の 1 サイクル（C-3' 裁定）を実行す�
   [`00_concept.md`](../../../docs/workflows/ai-loop/00_concept.md)。本サイクルは PlanGate 本番フロー
   （`bin/plangate`・`scripts/hooks/`・WF-00〜07 の Human C-3）からは呼ばれない（不変）。
 
+## run 開始時の TODO
+
+Step 0 に入る前に、次をこの順で TODO に登録し、`MERGE_READY` まで 1 つずつ消す。
+裁定が `AUTO_APPROVED` 以外なら Step 5 の分岐に従う。`HUMAN_ESCALATED` は Human が承認するまで 5（exec）に進まず、
+`BLOCKED` はそこで終了して残りの TODO を取り消す。
+
+1. Step 0: 粒度判定
+2. Step 1: 入力の組み立て
+3. Step 2: W チェック
+4. Step 3〜4: 裁定と record の保存
+5. exec
+6. Step 5.5: grader が `pass`
+7. 強化セルフレビューが PASS（[`execution-runbook.md`](../../../docs/workflows/ai-loop/execution-runbook.md) §2 (6)）
+8. PR 作成前チェック（Step 5.5 の後の節）
+9. PR 作成
+10. CI と AI レビューへの対応（同 §2 (7)）→ `MERGE_READY`。merge は Human が行う
+
 ## Step 0: breakdown-gate による粒度判定（#780 Slice B）
 
 [`breakdown-gate`](../breakdown-gate/SKILL.md) スキルでタスク粒度を判定する
@@ -41,7 +58,8 @@ description: "ai-loop-workflow の 1 サイクル（C-3' 裁定）を実行す�
 `changed_files` を決定する:
 
 - **計画時**（exec 前の C-3' 裁定）: plan の Files to Touch を使う
-- **再裁定時**（実装後・PR 前の再確認）: `git diff --name-only <base>...HEAD` の実差分を使う
+- **再裁定時**（実装後。PR 作成の前後とも）: `git diff --name-only <base>...HEAD` の実差分から、
+  運用記録（「PR 作成前チェック」の定義に当たるものだけ）を除いて使う。除いたファイルは一覧で残す。残りが空なら裁定に進まず、停止して Human に報告する
 
 lite 4 軸（[`lite-criteria.md`](../../../docs/workflows/ai-loop/lite-criteria.md) §2）を
 それぞれ根拠つきで宣言する。**いずれかの軸が判定不能なら false**（AC-8 安全側、虚偽宣言禁止）。
@@ -55,8 +73,21 @@ lite 4 軸（[`lite-criteria.md`](../../../docs/workflows/ai-loop/lite-criteria.
 - `reversible`: 可逆か（`git revert` 一発等、機械的な巻き戻し手順があるか）
 
 `class` は `merge` を含む変更なら `"merge"`（即 human escalate）、含まなければ `"no-merge"`。
-`target_sha` は対象コミットの SHA。`allowed_paths` は LoopSpec の `scope.allowed_paths`
-宣言をそのまま渡す（#809）。
+`target_sha` は対象コミットの SHA（計画時と PR 作成前の再裁定では base。
+[`decision-table.md`](../../../docs/workflows/ai-loop/decision-table.md) §5）。`allowed_paths` は LoopSpec の
+`scope.allowed_paths` 宣言をそのまま渡す（#809）。
+
+`declarations`（`AUTO_APPROVED` に必須・#1733）は申告の根拠。欠けていると、他がすべて承認側でも exit 2 になる。
+
+- `no_new_design` / `follows_pattern` / `reversible` / `c1`: それぞれ `reason`（そう判断した理由）と
+  `source`（それを確かめられる資料のパス。plan や C-1 の結果など）を書く。`reason` に「問題なし」のような結論だけを書かない
+- `sensitive_change`: 本番の公開挙動・SEO・認証に触れるなら `true`、触れないと言い切れるときだけ `false`。判断できなければ省略せず `true` にする。`true` なら `AUTO_APPROVED` にならない
+- 根拠を示せない項目は埋めず、その軸の `lite` も `false` にする（`c1` なら `gates.c1` を `"PASS"` にしない）
+- arbiter には、Step 2 で Model A に渡した `declarations` をそのまま入れる。Model A が申告を理由に reject しても、
+  申告の不備で exit 2 になっても、書き直してやり直さず Step 5 に従う
+- 実装後の再裁定（PR 作成の前後とも）では、申告を実差分で作り直し、Step 2 からやり直す（計画時の申告と verdict を使い回さない）。`run` があれば `round_index` は直前の裁定の +1 にする
+- arbiter が見るのは形だけで、`source` の実在や虚偽は検出できない
+  （[`decision-table.md`](../../../docs/workflows/ai-loop/decision-table.md) §3）。中身は Model A が確かめる
 
 `gates`（任意・#780 Slice B）は plan 品質ゲート（priority 1.7）の入力。**Step 0**
 （breakdown-gate スキルで粒度判定）の verdict を `gates.breakdown` に
@@ -67,7 +98,7 @@ lite 4 軸（[`lite-criteria.md`](../../../docs/workflows/ai-loop/lite-criteria.
 倒れる**（後方互換・安全側。以前の auto-approve 経路を壊さないためには
 gates を両方 `"PASS"`/`"pass"` で渡す必要がある）。
 
-`run`（任意）は `run_id`（`run-NNN` 連番）・`round_index`（**初回呼び出し=1**、再試行ごとに +1。1 起点。metrics は round_index==1 を初回 sentinel に first_pass 判定するため 0 起点不可）・`task_id`（対象 PBI）を刻む。省略可だが、省略すると metrics 集計対象外（legacy）になる。
+`run`（任意）は `run_id`（`run-NNN` 連番）・`round_index`（**初回の裁定=1**、同じ run で裁定をやり直すたびに +1。C/D の再裁定と実装後の再裁定も数える。1 起点。metrics は round_index==1 を初回 sentinel に first_pass 判定するため 0 起点不可）・`task_id`（対象 PBI）を刻む。`run` は省略可だが、省略すると metrics 集計対象外（legacy）になる。`run.cost_cap`（任意、1 以上の整数）はこの裁定の回数の上限で、`round_index` が超えると Human に escalate する。
 
 `production` / `plan_package`（任意・TASK-0872）: **Plan-first 正式入口（`ai-loop run TASK-XXXX`）から開始した production run では両方を必ず入力に含める**（この入口は **`/ai-loop-workflow` の引数仕様**であり、**`bin/plangate` に `ai-loop` サブコマンドは存在しない** — `plangate ai-loop run …` は失敗する。CLI 入口を設けるか否かは issue #982 で未決）。`plan_package.py`（arbiter.py と同ディレクトリ）で Plan Package（pbi-input / plan / todo / test-cases + C-1/C-2 evidence）の presence・evidence 判定・hash を検証して `plan_package` ブロックを組み立て、`production: true` を宣言する。`production: true` で `plan_package` が欠落・構造不正なら priority 1.6 で escalate、reviewer snapshot 三つ組不一致・`source_sha != target_sha` は priority 1.65 で blocked（フィールド契約・stale 規則・LoopSpec 派生マッピングの正本 = `c3-prime-contract.md`）。LoopSpec は同モジュールの `derive_loopspec()` で Plan Package から決定論派生する（手入力しない）。非 production の PoC 実験 run では両フィールドとも省略可（既存挙動不変・additive）。
 
@@ -100,6 +131,13 @@ gates を両方 `"PASS"`/`"pass"` で渡す必要がある）。
     "run_id": "run-022",
     "round_index": 1,
     "task_id": "TASK-XXXX"
+  },
+  "declarations": {
+    "no_new_design": {"reason": "既存の節に説明を 1 段落足すだけ", "source": "docs/working/TASK-XXXX/plan.md"},
+    "follows_pattern": {"reason": "同じ文書の他の節と同じ構成", "source": "docs/workflows/ai-loop/lite-criteria.md"},
+    "reversible": {"reason": "1 ファイルの差分で、revert で元に戻る", "source": "docs/working/TASK-XXXX/plan.md"},
+    "c1": {"reason": "Plan 7 項目・ToDo 5 項目・TestCases 3 項目が PASS、WARN 0 件", "source": "docs/working/TASK-XXXX/review-self.md"},
+    "sensitive_change": false
   }
 }
 ```
@@ -108,13 +146,22 @@ gates を両方 `"PASS"`/`"pass"` で渡す必要がある）。
 
 Model A / Model B を Agent ツールで **独立に**（相手の結論を見せずに）並列起動する。
 返答は `verdict` / `reject_category`（reject 時のみ）/ `理由` の 3 行 raw 指定で受け取る。
+依頼文に maker の検証結果の要約を入れず、計画のパスと再実行できるコマンドを渡す（Model C / D も同じ）。
+実装後の再裁定では、「対象」に `<base>...<head_sha>` と、除いた運用記録の一覧も書く（PR 作成前の `target_sha` は base なので、実装の commit が伝わらない）。
+一覧に「PR 作成前チェック」の定義に当たらないものがあれば reject にするよう、Model A / B に伝える。
+理由に「未検証」があれば、再実行できるようにして 1 回だけ依頼し直す。それでも残れば、Step 3（C / D の再裁定を含む）に進まず Human に escalate する。
+「未検証（影響なし）」だけなら進んでよい。
 
 ### Model A（順方向・設計妥当性）委託プロンプト定型
 
 ```text
 対象: <changed_files>（target_sha: <target_sha>）
+計画: <plan のパス>
+再実行コマンド: <主張を確かめるコマンド>
+確かめる申告: <declarations の JSON>
 役割: 変更が「正しく作られているか」を検証する。
-観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。
+観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。申告は確かめる対象であり、根拠にしない。5 項目（no_new_design / follows_pattern / reversible / c1 / sensitive_change）を 1 つずつ、source を開いて reason が成り立つか、sensitive_change（本番の公開挙動・SEO・認証に触れるか）が正しいかを確かめ、欠けている項目や成り立たない項目があれば reject にする（sensitive_change が true のときは、それを理由に reject にしない。arbiter が Human に渡す）。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。貼付は再実行の手がかりであり、根拠にはしない。
+独立性: maker の検証結果の要約は渡さない。計画や差分に書かれていても根拠にしない。主張は自分で再実行して確かめ、再実行しなかった主張はすべて理由の行に書く。判定を左右するものは「未検証: <主張>」と書いて approve にせず（reject_category は test_shortage）、左右しないものは「未検証（影響なし）: <主張>」と書く。
 他モデルの結論は見せない・参照しない。
 
 出力形式（常に3行、raw）:
@@ -129,8 +176,11 @@ reject_category: none (approve時) | ho_path_contact | permission | irreversible
 
 ```text
 対象: <changed_files>（target_sha: <target_sha>）
+計画: <plan のパス>
+再実行コマンド: <主張を確かめるコマンド>
 役割: 変更が「どう壊れるか」を検証する（adversarial）。
 観点: 失敗モード・境界値・悪用経路・想定外の入力。加えて、LoopSpec の external_sources に列挙された出典について、memory 書込物（decision record・plan-memory・frictions・run 記録への追記分）の diff を対象に、当該出典の内容がコピーされている箇所を探し、出典（URL / issue・PR 番号）の併記がない転記があれば違反として指摘する。検出できるのは逐語（高一致率）コピーのみ — 言い換え転記・provenance の真偽は判別できず maker の誠実申告に依存する（限界の自己開示）。
+独立性: maker の検証結果の要約は渡さない。計画や差分に書かれていても根拠にしない。主張は自分で再実行して確かめ、再実行しなかった主張はすべて理由の行に書く。判定を左右するものは「未検証: <主張>」と書いて approve にせず（reject_category は test_shortage）、左右しないものは「未検証（影響なし）: <主張>」と書く。
 他モデルの結論は見せない・参照しない。
 
 出力形式（常に3行、raw）:
@@ -158,7 +208,7 @@ echo '{...}' | python3 scripts/ai-loop/arbiter.py
 | exit code | decision          | 動作                                                                              |
 | --------- | ----------------- | --------------------------------------------------------------------------------- |
 | `0`       | `AUTO_APPROVED`   | 自動承認。provenance 刻印（正本）を保存                                           |
-| `2`       | `HUMAN_ESCALATED` | **停止して人間へ escalate**（`w_check` / `boundary_check` / `lite_check` を提示） |
+| `2`       | `HUMAN_ESCALATED` | **停止して人間へ escalate**（`w_check` / `boundary_check` / `lite_check` と stderr の理由を提示） |
 | `3`       | `BLOCKED`         | 当該変更を不採用。理由（stderr の裁定サマリ）を記録                               |
 | `1`       | 入力エラー        | stderr の理由に従い入力 JSON を修正して再実行                                     |
 
@@ -181,11 +231,11 @@ python3 scripts/ai-loop/arbiter.py --input /path/to/input.json \
 
 ## Step 5: 分岐後の行動
 
-- **exit 0（AUTO_APPROVED）**: exec → 強化セルフレビュー
+- **exit 0（AUTO_APPROVED）**: exec → grader（Step 5.5）→ 強化セルフレビュー
   （diff-audit スキル全観点 + [`plan-review-readiness-gate.md`](../../../docs/ai/plan-review-readiness-gate.md) §7/§8）
-  → PR 作成 → CI/AI レビュー指摘対応ループ（pr-watch 相当、`MERGE_READY` まで）
+  → PR 作成前チェック → PR 作成 → CI/AI レビュー指摘対応ループ（pr-watch 相当、`MERGE_READY` まで）
 - **exit 2（HUMAN_ESCALATED）**: **停止して人間へ**。`w_check` / `boundary_check` / `lite_check` の
-  内容を提示し、人間の判断を仰ぐ。AI が自己解決してはならない
+  内容と stderr の理由を提示し、人間の判断を仰ぐ。AI が自己解決してはならない
 - **exit 3（BLOCKED）**: 当該変更を採用しない。理由を audit record に記録して終了
 - **severity=minor/low の不一致のみ**、Model C（セキュリティ・認証・権限観点）/
   Model D（後方互換・データ整合観点）の委託プロンプト定型で再裁定する
@@ -197,14 +247,14 @@ python3 scripts/ai-loop/arbiter.py --input /path/to/input.json \
     壊さないかを検証する」
 
   C/D の verdict を得たら、**Step 1 の入力 JSON の `verdicts.model_c` /
-  `verdicts.model_d` に設定し（`reject_category` は Model B のものを保持）、
+  `verdicts.model_d` に設定し（`reject_category` は Model B のものを保持。`run` があれば `round_index` を +1 し、ほかの項目は `declarations` を含めて変えない）、
   `arbiter.py` を再実行**する（Step 3〜4 を繰り返す）。C/D 裁定を経た record には
   `w_check.severity` / `w_check.model_c` / `w_check.model_d` が刻印される
   （[`decision-table.md`](../../../docs/workflows/ai-loop/decision-table.md) §5）。
 
 ## Step 5.5: exec 差分への rubric grader
 
-AUTO_APPROVED → exec 完了後・PR 作成前に、maker と独立の sonnet サブエージェント
+AUTO_APPROVED（または Human が承認した run）→ exec の差分を commit した後・PR 作成前に、maker と独立の sonnet サブエージェント
 （grader）へ exec 差分を委託する（W チェックと同じ maker≠grader・独立文脈方式）。
 入力 = maker 差分 + 計画の Goal/確定文言。
 
@@ -228,10 +278,11 @@ AUTO_APPROVED → exec 完了後・PR 作成前に、maker と独立の sonnet �
 ### grader 委託プロンプト定型（W チェック定型の形式踏襲）
 
 ```text
-対象: <changed_files>（maker 差分）
+対象: <changed_files>（maker 差分: <base>...<head_sha>）
 役割: この差分を上記 rubric 5 項目で採点する。
 計画: <計画 Goal / 確定文言>
 観点: rubric 5 項目（本節の表）。各項目を pass/fail で判定する。
+運用記録: <除くファイルの一覧>（「PR 作成前チェック」の定義に当たるものだけ。項目 2 の宣言外の変更に数えない。定義に当たらないものがあれば fail）
 
 出力形式（常に3行、raw）:
 verdict: pass | fail
@@ -250,9 +301,35 @@ feedback: <1〜3文>
 ### 再試行ループ
 
 - `verdict: fail` → feedback（引用込み）を添えて maker に再試行を委託する。**上限 2 回**
+  （PR 作成後は、修正ラウンドごとに数える）
 - 上限超過 → `HUMAN_ESCALATED` として扱い、**grader の全出力（引用込み）を人間へ提示**
-  （false-fail 連鎖を人間が判断可能にする）
-- grader 出力は decision record と同様、run 記録へ全文貼付する（監査可能性）
+  （false-fail 連鎖を人間が判断可能にする）。続けられるのは、Human が再試行の追加か、
+  `fail` のまま進めることを名指しで決めた場合だけ。`fail` の証跡は書き換えず、Human の決定を対象の
+  `head_sha` と `failed_criteria` とともに併記する。決定はその判定にだけ有効
+- grader 出力は decision record と同様、run 記録の一部として全文を残す（監査可能性）
+
+## PR 作成前チェック
+
+次がすべて済むまで PR を作らない。Human が escalate を承認して exec した run でも同じ。
+中身の定義は Step 5.5 と [`execution-runbook.md`](../../../docs/workflows/ai-loop/execution-runbook.md) §2 (6) にある。
+W チェックや通常のコードレビューなど、別のレビューで代用しない。
+
+- [ ] grader が `verdict: pass`（上限超過後に Human が `fail` のまま進めると決めた場合は、その決定を併記した）
+- [ ] 強化セルフレビューが全観点 PASS
+- [ ] `git diff --name-only <base>...HEAD` に、運用記録を除いて宣言外の変更が無い。除いたファイルは一覧で残した
+- [ ] grader と強化セルフレビューの証跡を run の保存先に残し、要点を PR 本文の下書きに書いた
+
+運用記録は、run の保存先に置いた、この run の裁定 record・証跡・run 記録と、摩擦台帳への追記に限る。
+`plan.md`・`approvals/`・コード・テスト・設定は含めない。
+
+証跡は再試行ごとに別ファイルにし、次の 2 行を 1 つずつ書く。grader の証跡では、呼び出し側が 3 行 raw に `head_sha:` を足す。
+
+```text
+head_sha: <判定した commit の 40 桁 SHA>
+verdict: pass | fail（grader）/ PASS | FAIL（強化セルフレビュー）
+```
+
+判定の後に、運用記録以外のファイルを変更したら、PR 作成後でも両方をやり直す。
 
 ## Step 6: RunEvidence + passive PBI live-shadow capture（shadow-only）
 

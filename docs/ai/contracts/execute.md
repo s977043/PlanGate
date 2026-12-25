@@ -1,5 +1,10 @@
 # Phase Contract: execute
 
+> **種別**: 規範
+> **効力**: 一部（hook の機械強制は上流で配線したときのみ。EH-1 / EH-2 は既定で警告）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: 承認済みの plan / todo / test-cases に従って実装する段の契約。exec 前プリフライトの正本は core-contract.md §5-bis-1。
+>
 > [`prompt-assembly.md`](../prompt-assembly.md) の phase_contract / 7 phase の 1 つ
 
 ## Goal
@@ -27,7 +32,7 @@ exec 開始時の実行者決定・委譲 commit 境界・認証整合の検証�
 - scope 外作業が必要と判明 → 即停止、ユーザー確認
 - test FAIL の root cause が不明 → 停止（Iron Law #6: NO FIXES WITHOUT ROOT CAUSE INVESTIGATION）
 - plan_hash 改竄検知 → block（[`hook-enforcement.md`](../hook-enforcement.md) EH-3）
-- 承認なし production code 編集要求 → block（EH-1）
+- plan.md なし / C-3 承認なしで production code を編集しようとした → 停止。EH-1（plan.md なし）/ EH-2（承認なし）が Edit / Write を検知する。既定は警告のみで、block するのは `PLANGATE_HOOK_STRICT=1` のとき
 - 委譲境界 `no-commit` 違反 / 認証三点不整合 / 委譲不可 → §5-bis-1 に従い停止 or direct-implementer-mode 降格
 
 ## Output discipline

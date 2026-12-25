@@ -1,5 +1,10 @@
 # Plan Normalization Gate
 
+> **種別**: ガイド（概要・入口。規範の正本は skill 側）
+> **効力**: あり（正本は `.agents/skills/plan-normalization/SKILL.md`。checker は上流リポジトリの clone 時のみ）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: C-2 反映後・C-3 前に `plan.md` から途中案や会話依存を除き、Canonical Plan にする Gate の概要と入口。
+>
 > Issue #1220 — レビュー済み Plan を Current Canonical State へ正規化する。
 
 ## 正本の所在（このページは概要）
@@ -34,7 +39,7 @@ PlanGate では新しい `canonical-plan.md` を作らない。**正規化後の
 
 ## Gate の位置
 
-Normalization は **C-3 承認前**に行う。
+Normalization は **C-3 承認前**に行う。plan フェーズの他のゲート（事前メトリクス検証・Readiness Gate・Plan Quality Check）との位置関係は [`plan-design-principles.md`](./plan-design-principles.md) の「plan フェーズのゲート全体図」を参照。
 
 ```text
 C-2 external review

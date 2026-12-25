@@ -77,8 +77,11 @@ COMMON_ACCEPTED_KEYS = {
 }
 
 
+VALIDATOR_REF = "run-event-validator/1"
+
+
 class EventContractError(ValueError):
-    pass
+    stage = "per_event"
 
 
 def canonical_bytes(value: Any) -> bytes:
@@ -409,71 +412,192 @@ def validate_stream(events: list[dict]) -> list[dict]:
     if not isinstance(events, list) or not events:
         raise EventContractError("events")
     clean = [validate_event(event) for event in events]
-    refs = {}
-    verification_ids = set()
-    terminal_seen = False
-    base = clean[0]
-    segment_binding = (base["plan_hash"], base["source_sha"])
-    bound = None
-    segment = []
-    last_decision_seq = None
-    for expected_seq, event in enumerate(clean, start=1):
+    _replay(clean)
+    return clean
+
+
+class StreamState:
+    """Ephemeral stream cursor. Only resume_stream creates a usable cursor."""
+
+    def __init__(self, base, *, incremental):
+        self._incremental = incremental
+        self._refs = {}
+        self._verification_ids = set()
+        self._terminal_seen = False
+        self._base = {key: base[key] for key in ("run_id", "harness_manifest_ref")}
+        self._segment_binding = (base["plan_hash"], base["source_sha"])
+        self._bound = None
+        self._segment = []
+        self._last_decision_seq = None
+        self._count = 0
+
+    @property
+    def event_count(self):
+        return self._count
+
+    def _accept(self, event):
+        expected_seq = self._count + 1
         event_type = event["event_type"]
         if event["event_seq"] != expected_seq:
             raise EventContractError("event_seq must be contiguous from 1")
-        if any(event[key] != base[key] for key in ("run_id", "harness_manifest_ref")):
+        if any(event[key] != self._base[key] for key in ("run_id", "harness_manifest_ref")):
             raise EventContractError("binding drift")
         if event_type == "plan_contract_bound":
-            segment_binding = (event["plan_hash"], event["source_sha"])
-        elif (event["plan_hash"], event["source_sha"]) != segment_binding:
+            self._segment_binding = (event["plan_hash"], event["source_sha"])
+        elif (event["plan_hash"], event["source_sha"]) != self._segment_binding:
             raise EventContractError("binding drift")
-        if event["event_ref"] in refs:
+        if event["event_ref"] in self._refs:
             raise EventContractError("duplicate event_ref")
-        if terminal_seen:
+        if self._terminal_seen:
             raise EventContractError("event after terminal")
         if event_type == "failure_recorded":
             failure = event["payload"]["failure"]
             for ref in failure["evidence_refs"]:
-                if ref not in refs:
+                if ref not in self._refs:
                     raise EventContractError(f"failure evidence missing/future: {ref}")
-            if failure["verification_ref"] not in verification_ids:
+            if failure["verification_ref"] not in self._verification_ids:
                 raise EventContractError(
                     "failure verification_ref missing/future: " + failure["verification_ref"]
                 )
         if event_type == "decision_made":
             decision = event["payload"]["decision"]
             for ref in decision["inputs"]:
-                if ref not in refs:
+                if ref not in self._refs:
                     raise EventContractError(f"decision input missing/future: {ref}")
             if decision["input_last_event_seq"] != event["event_seq"] - 1:
                 raise EventContractError("input_last_event_seq must be event_seq - 1")
-            if bound is not None and decision["contract_bound_seq"] != bound["event_seq"]:
+            if self._bound is not None and decision["contract_bound_seq"] != self._bound["event_seq"]:
                 raise EventContractError("contract_bound_seq must be the latest bound")
-            if last_decision_seq is not None and not any(
-                refs[ref] > last_decision_seq for ref in decision["inputs"]
+            if self._last_decision_seq is not None and not any(
+                self._refs[ref] > self._last_decision_seq for ref in decision["inputs"]
             ):
                 raise EventContractError("decision inputs predate the previous decision")
-            last_decision_seq = event["event_seq"]
+            self._last_decision_seq = event["event_seq"]
             if decision["outcome"] is not None:
-                terminal_seen = True
+                self._terminal_seen = True
             if decision["outcome"] == "MERGE_READY":
-                _validate_merge_ready(bound, segment, decision)
+                if self._incremental and any(
+                    isinstance(e["payload"]["verification"]["verifier_id"], (list, dict))
+                    for e in self._segment if e["event_type"] == "verification_recorded"
+                ):
+                    raise EventContractError("verifier_id")
+                _validate_merge_ready(self._bound, self._segment, decision)
         for ref in _registered_refs(event):
-            if not isinstance(ref, str) or not ref or ref in refs:
+            if not isinstance(ref, str) or not ref or ref in self._refs:
                 raise EventContractError("duplicate/empty evidence ref")
-            refs[ref] = event["event_seq"]
-        refs[event["event_ref"]] = event["event_seq"]
+            self._refs[ref] = event["event_seq"]
+        self._refs[event["event_ref"]] = event["event_seq"]
         if event_type == "verification_recorded":
-            verification_ids.add(event["payload"]["verification"]["id"])
+            self._verification_ids.add(event["payload"]["verification"]["id"])
         if event_type == "plan_contract_bound":
-            bound = event
-            segment = []
-        else:
-            segment.append(event)
-    return clean
+            self._bound = copy.deepcopy(event)
+            self._segment = []
+        elif event_type in ("verification_recorded", "pr_convergence_recorded",
+                             "policy_verdict_recorded", "blockers_observed"):
+            self._segment.append(copy.deepcopy(event))
+        self._count = expected_seq
 
 
-def _validate_append_only(candidate: dict) -> None:
+def _replay(clean, *, incremental=False):
+    state = StreamState(clean[0], incremental=incremental)
+    for event in clean:
+        state._accept(event)
+    return state
+
+
+def _checked_shape(event):
+    # JSON containers must never reach set membership as enum values.
+    if not isinstance(event, dict) or set(event) != COMMON_ACCEPTED_KEYS:
+        raise EventContractError("accepted event keys")
+    kind = event["event_type"]
+    if not isinstance(kind, str) or kind not in EVENT_PAYLOAD_KEYS:
+        raise EventContractError("event_type")
+    payload = event["payload"]
+    if not isinstance(payload, dict) or set(payload) - EVENT_PAYLOAD_KEYS[kind]:
+        raise EventContractError("payload")
+    # Stored numeric SHAs were accepted by validate_event via str().
+    if COMMIT_RE.fullmatch(str(event["source_sha"])) is None:
+        raise EventContractError("source_sha")
+    for key in ("event_ref", "plan_hash", "run_id", "harness_manifest_ref"):
+        _validate_non_empty_string(event[key], key)
+    if event["revision"] is not None and type(event["revision"]) is not int:
+        raise EventContractError("revision")
+    if not isinstance(event["schema_version"], str):
+        raise EventContractError("schema_version")
+    if type(event["event_seq"]) is not int:
+        raise EventContractError("event_seq")
+    if kind == "verification_recorded":
+        v = payload.get("verification")
+        if not isinstance(v, dict):
+            raise EventContractError("verification")
+        for key in ("kind", "status"):
+            _validate_non_empty_string(v.get(key), key)
+    elif kind == "failure_recorded":
+        failure = payload.get("failure")
+        if not isinstance(failure, dict) or not isinstance(failure.get("evidence_refs"), list):
+            raise EventContractError("failure")
+        for ref in failure["evidence_refs"]:
+            _validate_non_empty_string(ref, "failure evidence")
+    elif kind == "decision_made":
+        d = payload.get("decision")
+        if not isinstance(d, dict):
+            raise EventContractError("decision")
+        for key in ("action", "decided_in_state", "outcome"):
+            if d.get(key) is not None:
+                _validate_non_empty_string(d[key], key)
+        reasons, verdicts = d.get("stop_reasons"), d.get("verdicts")
+        if not isinstance(reasons, list) or not isinstance(verdicts, dict):
+            raise EventContractError("decision")
+        if not all(isinstance(x, str) for x in (*reasons, *verdicts.values())):
+            raise EventContractError("decision enum")
+    elif kind == "pr_convergence_recorded":
+        c = payload.get("convergence")
+        if not isinstance(c, dict) or not all(isinstance(c.get(k), str) for k in CONVERGENCE_DOMAINS):
+            raise EventContractError("convergence")
+    elif kind == "policy_verdict_recorded":
+        _validate_non_empty_string(payload.get("verdict"), "verdict")
+
+
+def _prepare(event, *, prefix=False, append=False):
+    try:
+        _checked_shape(event)
+        if prefix:
+            _validate_payload(event["event_type"], event["payload"])
+            return copy.deepcopy(event)
+        return _validate_append_only(event) if append else validate_event(event)
+    except (UnicodeError, RecursionError) as error:
+        raise EventContractError("invalid event encoding or depth") from error
+
+
+def resume_stream(events: list[dict], *, verified_prefix: int) -> tuple[list[dict], StreamState]:
+    """Caller must authenticate the exact prefix and validator version before reuse."""
+    if not isinstance(events, list) or not events:
+        raise EventContractError("events")
+    if type(verified_prefix) is not int or not 0 <= verified_prefix <= len(events):
+        raise EventContractError("verified_prefix")
+    clean = [_prepare(event, prefix=index < verified_prefix)
+             for index, event in enumerate(events)]
+    try:
+        return clean, _replay(clean, incremental=True)
+    except EventContractError as error:
+        error.stage = "stream_rule"
+        raise
+
+
+def append_event(state: StreamState, candidate: dict) -> dict:
+    """Discard the cursor after rejection. No history copy or revalidation."""
+    if not isinstance(state, StreamState) or not state.event_count:
+        raise EventContractError("state")
+    event = _prepare(candidate, append=True)
+    try:
+        state._accept(event)
+    except EventContractError as error:
+        error.stage = "stream_rule"
+        raise
+    return event
+
+
+def _validate_append_only(candidate: dict) -> dict:
     event = validate_event(candidate)
     if event["event_type"] == "decision_made":
         decision = event["payload"]["decision"]
@@ -483,6 +607,7 @@ def _validate_append_only(candidate: dict) -> None:
             raise EventContractError("decision event exceeds MAX_DECISION_EVENT_BYTES")
         if decision["input_last_event_seq"] != event["event_seq"] - 1:
             raise EventContractError("input_last_event_seq must be event_seq - 1")
+    return event
 
 
 def validate_append(current_stream: list[dict], candidate: dict) -> list[dict]:

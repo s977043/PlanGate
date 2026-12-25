@@ -8,19 +8,15 @@
 
 ### Q. PlanGate は何ですか？
 
-PlanGate は、AI コーディングエージェントをプロダクト開発に安全に組み込むためのゲート型ワークフローハーネスである。
-
-AI が本番コードを書く前に、PBI、計画、TODO、受入条件、人間承認を必須化する。
+PlanGate は、担当者と AI が実装前に「何を変えるか」「何を変えないか」「どう確かめるか」を決め、実装後にその条件を満たしたかを検証するための OSS です。計画や進捗、判断の根拠をファイルに残すので、作業を中断しても Claude Code と Codex の間で引き継げます。
 
 > 詳細は [Product Overview](../explanation/product/overview.md) を参照。
 
 ### Q. 一言で言うと？
 
-```text
-No approved plan, no code.
-```
+**AI駆動開発の品質を、計画からつくる。**
 
-AI がコードを書く前に、計画と受入条件を通す仕組みである。
+承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。Marketplace 版には承認を強制する Hook は同梱されません。
 
 ### Q. Phase 0 では plan や C-3 をスキップできます。No approved plan, no code と矛盾しませんか？
 
@@ -127,7 +123,7 @@ PlanGate はプロンプトではなく、AI エージェントをチーム開�
 
 C-3 は実装前の計画承認である。
 
-AI が作った plan、todo、test-cases を人間が確認し、承認する。承認前は本番コードを書けない。
+AI が作った plan、todo、test-cases を人間が確認し、承認する。承認付きの標準フローでは、承認を得てから本番コードの実装に進む。未承認の編集が自動で止まるかは導入経路と Hook の設定で異なる（[導入経路別の保護範囲](hook-coverage.md)）。
 
 C-4 は実装後のレビュー承認である。
 
@@ -203,7 +199,7 @@ PlanGate では code だけでなく、plan、test-cases、handoff も対象に�
 
 できます。既存コードへの変更は不要です。導入方法は 3 通り（最推奨は Marketplace）:
 
-- **Marketplace（最推奨）**: `/plugin marketplace add s977043/PlanGate` → `/plugin install plangate`（Claude Code セッション内）。Codex は `codex plugin marketplace add s977043/PlanGate`。
+- **Marketplace（最推奨）**: Claude Code は `claude plugin marketplace add s977043/PlanGate` → `claude plugin install plangate@plangate --scope local`。Codex は `codex plugin marketplace add s977043/PlanGate` → `codex plugin add plangate@plangate`。
 - **ワンコマンド**: `git clone https://github.com/s977043/plangate.git ~/plangate` 後に `sh ~/plangate/install.sh`（`.claude/` と `.codex/` を自動検出）。
 - **手動コピー**: `.claude/` をプロジェクトへコピー（補足手段）。
 
