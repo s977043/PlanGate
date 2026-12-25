@@ -128,6 +128,21 @@ PR の外部レビュー（Copilot）は、依頼者の利用枠不足で実行�
 | R-061 | info | ゼロ幅文字だけの `reason` が通る | 見送り | 「中身の無い `reason` は検出できない」の範囲 |
 | R-062 | info | JSON の重複キーは後勝ちで、record に跡が残らない / `gates.breakdown` に根拠を求めない | 採用 | docstring と decision-table §5 に明記 |
 
+## V-3: PR-2 の差分レビュー ラウンド 2（2026-12-25、対象 `562ba447`）
+
+- 焦点: ラウンド 1 の是正そのもの。件数: critical 0 / major 1 / minor 4 / info 2。新しいクラスが 3 つ（R-063・R-066・R-067）
+- 正常な run（計画時 → C/D の再裁定 → PR 作成前の再裁定）は、`plan_package` の有無とも `AUTO_APPROVED` に到達（実測）
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-063 | major | C/D の再裁定で「ほかの項目は変えない」とした（R-050）ため、`round_index` も固定され、`cost_cap` の超過を見逃す（実測） | 採用 | `round_index` は +1 すると明記 |
+| R-064 | minor | 申告の作り直しと `source_sha` の合わせ方が PR 作成後に無い（R-050・R-051 の漏れ）。空の差分で止まる決まりが SKILL.md に無い | 採用 | 「実装後の再裁定（PR 作成の前後とも）」に広げ、SKILL.md と decision-table にも書く |
+| R-065 | minor | `sensitive_change` を判断できず省略すると、Model A の reject で `BLOCKED` になり Human に渡らない（R-052 の漏れ） | 採用 | 判断できなければ `true` |
+| R-066 | minor | stdin は端末の文字コードのまま。latin-1 では `declarations` が化けたまま承認される（stdout だけ直した R-058 による退行。実測） | 採用 | stdin も UTF-8 に固定し、復号できなければ入力エラー（exit 1）。`--input` は以前から UTF-8 だけ。cp932 の端末で cp932 の JSON を stdin に渡す使い方は通らなくなる |
+| R-067 | minor | PR 作成前の再裁定で、run の record を commit しただけで scope や件数の条件に触れ escalate する（実測） | 採用 | 「PR 作成前チェック」の定義に当たる運用記録を除き、一覧で残す |
+| R-068 | info | base を指す `c3.json` は、`delivery.py assess` に実装の HEAD を渡すと一致しない | 見送り | 計画時の record でも同じで、以前からの挙動。`delivery.py` は変更対象外。PR 本文に書く |
+| R-069 | info | `main()` を import して呼ぶと、呼び出し後も stdout の設定が残る | 見送り | 直接呼ぶのはテストだけ |
+
 ### PR-2 の回避クラス台帳（追記専用）
 
 | クラス | 代表例（最小再現） | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
@@ -136,6 +151,9 @@ PR の外部レビュー（Copilot）は、依頼者の利用枠不足で実行�
 | 記録の項目を足したことによる出力の失敗 | `PYTHONIOENCODING=ascii` で日本語の `reason` | R1 | stdout を UTF-8 に固定（R-058・R-059） | テストが stdout を `StringIO` に差し替え、文字コードを通らなかった |
 | 同じ語の指すものが手順の段階で変わる | PR 作成前に `target_sha` = base、`source_sha` = 実装 commit | R1 | 段階ごとに定義（R-051） | 計画は「1 文足す」とだけ書き、`plan_package` の照合への影響を見ていなかった |
 | 不変であることのテスト漏れ | `BLOCKED` を escalate に変える変異が通る | R1 | テストを追加（R-060） | 既定の入力が有効な `declarations` を持ち、「なし」の組み合わせが priority 1 だけだった |
+| 固定する範囲が広すぎて、進めるべき値まで止まる | C/D の再裁定で `round_index` を 1 のままにし、`cost_cap=1` を超えても承認 | R2 | `round_index` だけ +1（R-063） | R1 の是正で初めて入った文だった |
+| 入力側の文字コード | UTF-8 の JSON を latin-1 の stdin に渡し、化けたまま承認 | R2 | stdin も UTF-8 に固定（R-066） | テストの JSON は非 ASCII をエスケープしており、復号の違いが出なかった |
+| 手順の間で対象から除くものが違う | run の record を commit した後の再裁定が escalate | R2 | 同じ定義で除く（R-067） | 記録を commit した後の再裁定を試していなかった |
 
 ## 監査表
 

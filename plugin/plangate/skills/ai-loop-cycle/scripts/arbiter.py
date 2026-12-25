@@ -28,7 +28,7 @@ __doc__ = """arbiter.py — ai-loop L2 裁定エンジン PoC（決定論のみ�
 L2（本裁定器）は「決定論のみ」を担う。LLM 判断（W チェック: Model A/B/C/D）は
 L1（呼び出し側）が別途取得し、その verdict を本モジュールへ入力として渡す。
 
-入力（JSON、stdin または --input <file>）:
+入力（UTF-8 の JSON、stdin または --input <file>）:
     {
       "changed_files": [str, ...],
       "allowed_paths": [str, ...],
@@ -1231,9 +1231,11 @@ def main(argv: list[str] | None = None) -> int:
             with open(args.input_path, encoding="utf-8") as f:
                 raw = f.read()
         else:
+            if hasattr(sys.stdin, "reconfigure"):
+                sys.stdin.reconfigure(encoding="utf-8", errors="strict")
             raw = sys.stdin.read()
-    except OSError as exc:
-        print(f"[arbiter] 入力エラー: 入力ファイルを読み込めません: {exc}", file=sys.stderr)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"[arbiter] 入力エラー: 入力を読み込めません（UTF-8 の JSON が必要）: {exc}", file=sys.stderr)
         return 1
 
     try:

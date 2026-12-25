@@ -314,11 +314,12 @@ declarations:
   計画」を固定する意味であり、実装コミットの代用ではない。計画時の
   差し替え検知は base 粒度に留まる（plan 粒度ではない）点に注意
   （C/D の再裁定も同じ）
-- **PR 作成前の再裁定**: 計画時と同じ base を指し、`changed_files` に base からの実差分を
-  入れる。`plan_package` を使う run は `source_sha` も同じ base にする（違うと priority 1.65 で
+- **PR 作成前の再裁定**: 計画時と同じ base を指し、`changed_files` に base からの実差分
+  （運用記録を除く。SKILL.md Step 1）を入れる。`plan_package` を使う run は `source_sha` も同じ base にする（違うと priority 1.65 で
   blocked になる）。この record は実装の差し替えを検知しないので、実装の commit は grader と
   強化セルフレビューの証跡の `head_sha` で押さえる
-- **PR 作成後の再裁定**: `target_sha` = 裁定対象の実装 commit
+- **PR 作成後の再裁定**: `target_sha` = 裁定対象の実装 commit。`plan_package` を使う run は
+  `source_sha` も同じ commit にする
 - **値の制約**: null / 空は不可（`validate_input` の既存挙動は不変。
   コード変更は本項のスコープ外）
 

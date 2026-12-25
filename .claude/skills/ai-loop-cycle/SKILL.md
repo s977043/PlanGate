@@ -58,7 +58,8 @@ Step 0 に入る前に、次をこの順で TODO に登録し、`MERGE_READY` �
 `changed_files` を決定する:
 
 - **計画時**（exec 前の C-3' 裁定）: plan の Files to Touch を使う
-- **再裁定時**（実装後・PR 前の再確認）: `git diff --name-only <base>...HEAD` の実差分を使う
+- **再裁定時**（実装後・PR 前の再確認）: `git diff --name-only <base>...HEAD` の実差分から、
+  運用記録（「PR 作成前チェック」の定義に当たるものだけ）を除いて使う。除いたファイルは一覧で残す。残りが空なら裁定に進まない
 
 lite 4 軸（[`lite-criteria.md`](../../../docs/workflows/ai-loop/lite-criteria.md) §2）を
 それぞれ根拠つきで宣言する。**いずれかの軸が判定不能なら false**（AC-8 安全側、虚偽宣言禁止）。
@@ -80,11 +81,11 @@ lite 4 軸（[`lite-criteria.md`](../../../docs/workflows/ai-loop/lite-criteria.
 
 - `no_new_design` / `follows_pattern` / `reversible` / `c1`: それぞれ `reason`（そう判断した理由）と
   `source`（それを確かめられる資料のパス。plan や C-1 の結果など）を書く。`reason` に「問題なし」のような結論だけを書かない
-- `sensitive_change`: 本番の公開挙動・SEO・認証に触れるなら `true`、触れないと言い切れるときだけ `false`。`true` なら `AUTO_APPROVED` にならない
+- `sensitive_change`: 本番の公開挙動・SEO・認証に触れるなら `true`、触れないと言い切れるときだけ `false`。判断できなければ省略せず `true` にする。`true` なら `AUTO_APPROVED` にならない
 - 根拠を示せない項目は埋めず、その軸の `lite` も `false` にする（`c1` なら `gates.c1` を `"PASS"` にしない）
 - arbiter には、Step 2 で Model A に渡した `declarations` をそのまま入れる。Model A が申告を理由に reject しても、
   申告の不備で exit 2 になっても、書き直してやり直さず Step 5 に従う
-- PR 作成前の再裁定では、申告を実差分で作り直し、Step 2 からやり直す（計画時の申告と verdict を使い回さない）
+- 実装後の再裁定（PR 作成の前後とも）では、申告を実差分で作り直し、Step 2 からやり直す（計画時の申告と verdict を使い回さない）
 - arbiter が見るのは形だけで、`source` の実在や虚偽は検出できない
   （[`decision-table.md`](../../../docs/workflows/ai-loop/decision-table.md) §3）。中身は Model A が確かめる
 
@@ -146,7 +147,7 @@ gates を両方 `"PASS"`/`"pass"` で渡す必要がある）。
 Model A / Model B を Agent ツールで **独立に**（相手の結論を見せずに）並列起動する。
 返答は `verdict` / `reject_category`（reject 時のみ）/ `理由` の 3 行 raw 指定で受け取る。
 依頼文に maker の検証結果の要約を入れず、計画のパスと再実行できるコマンドを渡す（Model C / D も同じ）。
-PR 作成前の再裁定では、「対象」に `<base>...<head_sha>` も書く（`target_sha` は base なので、実装の commit が伝わらない）。
+実装後の再裁定では、「対象」に `<base>...<head_sha>` も書く（PR 作成前の `target_sha` は base なので、実装の commit が伝わらない）。
 理由に「未検証」があれば、再実行できるようにして 1 回だけ依頼し直す。それでも残れば、Step 3（C / D の再裁定を含む）に進まず Human に escalate する。
 「未検証（影響なし）」だけなら進んでよい。
 
@@ -245,7 +246,7 @@ python3 scripts/ai-loop/arbiter.py --input /path/to/input.json \
     壊さないかを検証する」
 
   C/D の verdict を得たら、**Step 1 の入力 JSON の `verdicts.model_c` /
-  `verdicts.model_d` に設定し（`reject_category` は Model B のものを保持。ほかの項目は `declarations` を含めて変えない）、
+  `verdicts.model_d` に設定し（`reject_category` は Model B のものを保持。`run` があれば `round_index` を +1 し、ほかの項目は `declarations` を含めて変えない）、
   `arbiter.py` を再実行**する（Step 3〜4 を繰り返す）。C/D 裁定を経た record には
   `w_check.severity` / `w_check.model_c` / `w_check.model_d` が刻印される
   （[`decision-table.md`](../../../docs/workflows/ai-loop/decision-table.md) §5）。

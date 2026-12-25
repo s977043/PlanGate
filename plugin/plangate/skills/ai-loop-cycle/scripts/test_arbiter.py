@@ -26,6 +26,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
@@ -3067,6 +3068,23 @@ class DeclarationsGateTests(unittest.TestCase):
                 code, _out, err = self._run_cli(_base_input(verdicts=verdicts, declarations=None))
                 self.assertEqual(code, 3, err)
                 self.assertNotIn("declarations", err)
+
+    def test_stdin_is_utf8_regardless_of_terminal_encoding(self):
+        text = json.dumps(_base_input(), ensure_ascii=False).replace('"reason": "', '"reason": "根拠: ')
+        for terminal in ("ascii", "latin-1", "cp932"):
+            for encoding, expected in (("utf-8", 0), ("cp932", 1)):
+                with self.subTest(terminal=terminal, encoding=encoding):
+                    stdin = io.TextIOWrapper(io.BytesIO(text.encode(encoding)), encoding=terminal)
+                    out, err = io.StringIO(), io.StringIO()
+                    with mock.patch.object(sys, "stdin", stdin):
+                        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                            code = arbiter.main(["--ho-paths", str(HO_PATHS_MD)])
+                    self.assertEqual(code, expected, err.getvalue())
+                    if expected == 0:
+                        reason = json.loads(out.getvalue())["declarations"]["c1"]["reason"]
+                        self.assertTrue(reason.startswith("根拠: "), reason)
+                    else:
+                        self.assertIn("[arbiter] 入力エラー", err.getvalue())
 
     def test_record_is_utf8_regardless_of_stdout_encoding(self):
         for encoding in ("ascii", "cp932"):
