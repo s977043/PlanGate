@@ -150,7 +150,7 @@ golden fixture 8 件（`corpus_hash` がプレースホルダ `sha256:0…0`）�
 
 - **計画時**（exec 前の C-3' 裁定）: plan の Files to Touch を使う
 - **再裁定時**（実装後。PR 作成の前後とも）: `git diff --name-only <base>...HEAD` の実差分から、
-  運用記録（「PR 作成前チェック」の定義に当たるものだけ）を除いて使う。除いたファイルは一覧で残す。残りが空なら裁定に進まない
+  運用記録（「PR 作成前チェック」の定義に当たるものだけ）を除いて使う。除いたファイルは一覧で残す。残りが空なら裁定に進まず、停止して Human に報告する
 
 lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで宣言する。**いずれかの軸が
 判定不能なら false**（AC-8 安全側、虚偽宣言禁止）。
@@ -187,7 +187,7 @@ lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで�
 安全側。以前の auto-approve 経路を壊さないためには gates を両方
 `"PASS"`/`"pass"` で渡す必要がある）。
 
-`run`（任意）は `run_id`（`run-NNN` 連番）・`round_index`（**初回呼び出し=1**、再試行ごとに +1。1 起点。metrics は round_index==1 を初回 sentinel に first_pass 判定するため 0 起点不可）・`task_id`（対象 PBI）を刻む。省略可だが、省略すると metrics 集計対象外（legacy）になる。
+`run`（任意）は `run_id`（`run-NNN` 連番）・`round_index`（**初回の裁定=1**、同じ run で裁定をやり直すたびに +1。C/D の再裁定と実装後の再裁定も数える。1 起点。metrics は round_index==1 を初回 sentinel に first_pass 判定するため 0 起点不可）・`task_id`（対象 PBI）を刻む。`cost_cap`（任意）はこの裁定の回数の上限で、超えると Human に escalate する。省略可だが、省略すると metrics 集計対象外（legacy）になる。
 
 `production` / `plan_package`（任意・TASK-0872）: **Plan-first 正式入口（`ai-loop run TASK-XXXX`）から開始した production run では両方を必ず入力に含める**（この入口は **`/ai-loop-workflow` の引数仕様**であり、**PlanGate CLI のサブコマンドではない** — 上記「CLI 依存の分離」を参照）。`scripts/plan_package.py`（`arbiter.py` と同ディレクトリ）で Plan Package（pbi-input / plan / todo / test-cases + C-1/C-2 evidence）の presence・evidence 判定・hash を検証して `plan_package` ブロックを組み立て、`production: true` を宣言する。`production: true` で `plan_package` が欠落・構造不正なら priority 1.6 で escalate、reviewer snapshot 三つ組不一致・`source_sha != target_sha` は priority 1.65 で blocked（フィールド契約・stale 規則・LoopSpec 派生マッピングの正本 = `references/c3-prime-contract.md`）。LoopSpec は同モジュールの `derive_loopspec()` で Plan Package から決定論派生する（手入力しない）。非 production の PoC 実験 run では両フィールドとも省略可（既存挙動不変・additive）。
 
