@@ -1,58 +1,31 @@
 # TASK-1393 Current State
 
-> 更新: 2026-11-05 01:58（前回 2026-11-03、main `0d8d9468b815ed7068b31b1a5742667d745ad202` を照合）
-> 本ファイルは状態の投影であり、承認artifact・実行許可・独立レビューではない。
+> 更新: 2026-12-26（前回 2026-11-05。それ以前の内容は git 履歴と status.md）
+> 本ファイルは状態の投影であり、承認 artifact・実行許可・独立レビューではない。
 
-## フェーズ: exec
+## フェーズ: verify（L-0 / V-1〜V-4）
 
 ## 進捗
 
-Plan の最新改訂は Revision 2.10。`INDEX.md` には C-3 APPROVED（2026-10-29T10:09:18Z、plan_hash `sha256:ed637f48…`）と記録されている。
-`limits.py` の件数・文字数3定数は #1622、TA-118 のCI配線は #1624 でmainに入った。
-**exec は定数部分のみ着手済みであり、Decision core本体・caller migration・owner-backed Delivery E2Eは未完了。**
-
-C-3実物は承認worktreeのuntrackedファイルにあるとの記録で、今回のGitHub経由確認では取得・照合していない。
-上記の記録だけを実行許可に使わず、着手環境で現行Planと実物を照合する。承認artifactはAIが新規発行・変更しない。
-
-## 直近の完了タスク
-
-- #1619: Planのref形式と文字数制限を改訂。現行PlanにはRevision 2.10までの履歴がある。
-- #1622: `MAX_INPUT_REFS=256` / `MAX_REQUIRED_VERIFIERS=16` / `MAX_REF_CHARS=71` を葉moduleに配置。
-- #1624: `test_limits.py` をTA-118から実行する配線を追加。
-- #1626: INDEXへ実装着手と承認記録を反映。本更新は残っていたcurrent-stateの古いRevision 2.6表示を同期する。
-- 今回: Git blob SHAを照合した4ファイルの局所コピーで単体5件とTA-118を実行。変異6種類をAssertionErrorで検出。全体CI／Delivery E2Eの代替ではない。
-
-検証範囲・生ログ・制約: [2026-11-03 検証記録](evidence/verification-2026-11-03.md)。
-
-## 現在のタスク
-
-正式runtimeの着手前提と、#1623のbyte上限供給順序の整合。新しいGateや第二のDecision/Event storeは作らない。
+Human が Revision 2.11 の C-3 を承認した（2026-12-25T06:53:22Z、plan_hash `sha256:293863f5…`）。
+S1（判断 core、テストと CI の配線、TA-102 の更新）をブランチ `feat/task-1393-s1-decision-engine` に実装した。S1 の判定は条件付き PASS（[handoff.md](handoff.md) §1）。PR は #1786。CI の「pages」の lint の失敗を直した（R-191）。ビルドとリンクの検査は CI で確かめる。
+S2（byte 検査）、S3（adapter）、S4（ratchet の移行）は未着手。
 
 ## ブロッカーと解除条件
 
-| 対象 | 残る条件 | Owner / 解除条件 |
+| 対象 | 残る条件 | Owner |
 |---|---|---|
-| 承認実物 | 記録はあるが今回の環境からc3.jsonは未確認 | 実行環境で現行Planと実物を照合。不一致ならHumanへ |
-| #1391 | Phase 1Bの必要契約、#1329 preflight、reviewed_at_sha | #1391。API・binding・語彙を機械検証しconsumableにする |
-| #1392 | RunState入力形状・遷移契約 | #1392。契約が固定されれば#1393はCAS本体の完成を待たず並行実装可能 |
-| #1422 | B-8/B-13等の語彙・適用時点とruntime実証の照合 | #1391/#1395。Plan承認だけでbinding invariantをPASS扱いしない |
-| #1623 | byte系3定数・I-11 byte検査・terminal reserve | Event構造の固定→最大byte算出→各ownerへ接続。別follow-upの承認境界を確認 |
-| #1393 | PF-1〜PF-8、records/progress/decision/adapterと全caller移行 | 承認済みPlanと依存を照合してRED/GREEN。Ratchet/TA-92も対象 |
-| #1395 | budgetと正式owner統合 | budgetとMAX_INPUT_REFSを整合し、Path A/Bをruntimeから導出 |
+| S1 の V-1 の完了 | `sh scripts/apply-claude-settings.sh` の実行（この worktree に settings が無く、`doctor --check-settings` が FAIL） | Human |
+| DC-20 / PF-6 | S1 の PR の CI で、TA-1393 が 0 件でない PASS になること。PR #1786 の CI で確かめる | AI |
+| R-174 | P-1 が `failure_ref` の集合だけを比べる。計画を改訂して直すかの判断（S1 は止めない） | Human |
+| delivery 側の移行 | #1395 S4 の作業。#1393 S1・S3・S4、PR #1672 の merge、#1395 S2・S3 と C-3 を待つ | #1395 |
+| #1422 B-8 / B-13 | 未凍結。S1〜S4 は止めないが、第一リリースの条件で、PASS と報告しない | #1391 / #1395 |
+| `LOOSE-1`〜`LOOSE-7` | Human は未選択。#1395 S2〜S5 の C-3 で 1 件ずつ聞く | Human |
 
 ## 次のアクション
 
-1. 承認実物・正確なbase SHA・レビュー水準を確認する。#1329全体のcloseを待つのではなく、対象差分のpreflightを実施する。
-2. #1391/#1623の順序を既存Planと照合する。構造確定とruntime完成を分離する案を優先するが、承認済みscopeの変更はHuman判断へ戻す。
-3. #1623では`test_no_byte_constants`を単に削除せず、最大Eventの導出・上限超過拒否・reserveの検査へ置き換える。
-4. #1391がconsumableになったら#1392と#1393を可能な範囲で並行実装する。Decisionは純関数を維持する。
-5. #1395でproducerを接続し、#1391 D-12のPlan改訂・再C-3後にEV-28b/EV-28fを有効化する。
-6. #1383の修復収束／NO_PROGRESS停止を実証し、その後#1381 AC-6へ進む。
+1. Human が settings を適用する。
+2. PR #1786 の CI で「pages」、DC-20、PF-6 を確かめて C-4 に渡す。merge の後に S2 / S3 へ進む。
+3. TASK-1395 の計画の「#1393 と共通の選択」を、選択済みの内容にそろえる（#1395 側の作業）。
 
-この順序は対応提案であり、新しいC-3/C-4・preflight免除・Production昇格の記録ではない。
-TA-92 simulation、局所PASS、Issueのチェック数をowner-backed E2Eやlive-shadow実績に読み替えない。
-
-## 計画からの乖離
-
-本更新でPlanを変更していない。過去の設計変更は`plan.md`のRevision履歴と`review-external.md`を参照する。
-R-083（scope導出・RT-04）/ R-084（注入方法・例外のERROR写像）は引き続きexec時要件である。
+TA-92 の simulation、局所の PASS、Issue のチェック数を、owner-backed E2E や live-shadow の実績に読み替えない。

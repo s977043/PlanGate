@@ -168,3 +168,71 @@ C-3 結果（2026-10-21 18:15 JST）: Human が Revision 2.6 を **APPROVED**（
 | C1-PLAN-07 | 動作検証自動化 | PASS | DI-46 / DI-47 は fixture で機械検査できる |
 
 判定: **PASS（Unknowns / 依存 WARN）**。Revision 2.6 の c3.json の `plan_hash`（`ec2a0db8…`）は改訂後 plan（`404c432a…`）と一致しないため、Human の c3.json 再発行待ち。
+
+## C-1 全項目（2026-12-25 / Revision 2.11、C-2 の前）
+
+対象: plan Revision 2.11、test-cases Revision 2.10、todo。項目の正本は `docs/working/templates/review-self.md`（25 項目）。文書の確認だけで、リポジトリのテストは実行していない。
+
+| check_id | 判定 | 根拠 |
+|---|---|---|
+| C1-PLAN-01 受入基準網羅性 | PASS | pbi-input の Required 5 件: repair = DD-01、model PASS = DV-03 / DP-09、NO_PROGRESS = DD-04 / DD-05、MERGE_READY = DP-01、unavailable = DV-04 / DP-05。判定の手順 1〜8 は Revision 2.10 から不変 |
+| C1-PLAN-02 Unknowns 処理 | WARN | 未確定: #1422 B-8 / B-13（未凍結）、#1395 の budget と `MAX_INPUT_REFS` の照合、`LOOSE-2`〜`5`・`7`（未選択）。どれも担当と時期を書いてあり、S1〜S4 は止めない。`LOOSE-n` が認められなければ S1 に手戻りが出る |
+| C1-PLAN-03 スコープ制御 | PASS | S1〜S4 だけ。delivery 側は #1395 S4 と明記。触らないファイルを列挙 |
+| C1-PLAN-04 テスト戦略 | PASS | スライスごとの完了条件を test-cases「Slice assignment」に割り当て。変異の一覧あり |
+| C1-PLAN-05 Work Breakdown Output | PASS | スライス表に成果物、todo にファイル名 |
+| C1-PLAN-06 依存関係 | PASS | スライス表の "Waits for" と条件表の "Met before"。循環なし（S2 と S3 は互いに待たない） |
+| C1-PLAN-07 動作検証自動化 | PASS | TA-1393 を `tests/run-tests.sh` から実行（DC-20）。TA-92 / TA-102 / TA-70 は既存 |
+| C1-PLAN-08-AEE Stop Condition（C1-LOOP-01） | PASS | 当初は未記入で、high-risk では FAIL。節を追加した |
+| C1-PLAN-09-AEE Replan Triggers（C1-LOOP-02） | PASS | 当初は未記入で、high-risk では FAIL。機械値つきの表を追加した |
+| C1-SUP-PLAN-01 No Placeholders | PASS | `TBD` / `TODO` / 後で実装 / 必要に応じて / 適切に を grep し、該当は todo.md の題名だけ |
+| C1-SUP-PLAN-02 Task Sizing | PASS | スライスごとに PR・テスト・戻し方が分かれる |
+| C1-TODO-08 タスク粒度 | WARN | 「S1: decision」などは 2〜5 分の粒度ではない。スライス内の順序は records → progress → decision。exec の開始時に分ける |
+| C1-TODO-09 depends_on | PASS | 前提になる選択とスライスを各項目に記載 |
+| C1-TODO-10 チェックポイント | PASS | スライスの merge ごと |
+| C1-TODO-11 Iron Law | PASS | C-3 の再発行を Human の未完了項目として置き、それまで BLOCKED が続くと明記 |
+| C1-TODO-12 完了条件 | PASS | test-cases「Slice assignment」 |
+| C1-TODO-RB rollback | PASS | S1〜S4 の実装項目に記載。TA-102 の変更は S1 の revert で戻る |
+| C1-TEST-13 AC→TC 網羅 | PASS | C1-PLAN-01 と同じ |
+| C1-TEST-14 具体性 | PASS | 期待値は値で書いてある。DC-14 と DI-46 は変更前でも満たすので、回帰と明記し、証拠に数えない |
+| C1-TEST-15 エッジケース | PASS | 256 / 257 件、27042 / 27043 byte、71 / 72 文字、空、非 ASCII、seq の重複 |
+| C1-B1B2-16 確認質問 | PASS | 11 件を Human が選択（decision-log） |
+| C1-B1B2-17 アプローチ比較 | PASS | 選択ごとに 2〜3 案と代償を decision-log に記録 |
+| C1-SEC-01 秘密情報 非接触 | PASS | 秘密情報を扱わない。4 文書に作業者の PC の絶対パスが無いことを grep で確認 |
+| C1-SCOPE-DISC-01 発見事項の分離 | PASS | B-8 / B-13、Mode B（#1467）、delivery 側（#1395）を別の担当に分離 |
+| C1-UI-01 | N/A | UI なし |
+
+件数: PASS 22 / WARN 2 / FAIL 0 / N/A 1。判定: **PASS（WARN 2 件）**。
+
+自動修正: Stop Condition と Replan Triggers を追加（C1-PLAN-08 / 09）。Mode判定の変更ファイル数を 3-5 から 8 件の見込みに直した（最終判定は high-risk のまま）。
+
+## 簡易 C-1（2026-12-25 / Revision 2.11、C-2 R1〜R3 の反映後）
+
+対象: plan sha256 `fb598e8bc9943efdb4cae5b324dc95f9cd0d5c82849c9f334876c60e89f9e038`。R-126〜R-157 の反映で変わった項目だけを見直した。残りは上の結果のまま。文書の確認だけで、作成者自身の照合である。
+
+| check_id | 判定 | 根拠 |
+|---|---|---|
+| C1-PLAN-01 受入基準網羅性 | PASS | 判定の手順 1〜8 と pbi-input は不変 |
+| C1-PLAN-02 Unknowns 処理 | WARN | 上の未確定に、保護対象の外から評価器を変える経路（R-145 / R-154、`READ-5`）と、S4 と #1672 の順序（R-144）が加わった。担当と時期は書いてある |
+| C1-PLAN-03 スコープ制御 | PASS | S1 に正本 1 件と docstring 1 件、S4 に canon 1 件が加わり、変更ファイルは 11 件の見込み。Mode判定と一致 |
+| C1-PLAN-04 テスト戦略 | PASS | 追加した DV-24・DD-19・DP-23 は S1、RT-06 の変更は S4、IT-19・IT-20 は #1395。「Slice assignment」の範囲に入る |
+| C1-PLAN-06 依存関係 | PASS | ★ 8 件と読み方 6 件の数が plan・todo・status・INDEX・current-state で一致（grep） |
+| C1-PLAN-08-AEE / 09-AEE | PASS | 開始前の条件と成果物の条件を分け、作業文書を件数から除いた（R-143 / R-151） |
+| C1-TODO-08 タスク粒度 | WARN | 変わらず。exec の開始時に分ける |
+| C1-TODO-RB rollback | PASS | S1 を戻す前に S2〜S4 を戻すと明記（R-133） |
+
+判定: **PASS（WARN 2 件、FAIL 0 件）**。R-150〜R-157 の是正は独立レビューを受けていない（review-external.md「収束判定と残存脅威」）。
+
+## 簡易 C-1（2026-12-25 / Revision 2.11、R-158〜R-173 の反映後）
+
+対象: plan sha256 `293863f5bf8eb3317334723e188fd00e270f17e75dd6f9760d5e898f667f22ba`。変わった項目だけを見直した。作成者自身の照合である。
+
+| check_id | 判定 | 根拠 |
+|---|---|---|
+| C1-PLAN-01 受入基準網羅性 | PASS | 判定の手順 1〜8・I-*・P-*・選択 11 件の表・decision-log・pbi-input は `c6afde1c` から不変（diff） |
+| C1-PLAN-02 Unknowns 処理 | WARN | 前回と同じ。R-166〜R-173 の是正は独立レビューを受けていない |
+| C1-PLAN-04 テスト戦略 | PASS | RT-09 は S4、IT-19 (d)・(e) は #1395 に割り当て済み |
+| C1-PLAN-06 依存関係 | PASS | `READ-6` の 4 つの場合が plan 2 か所・todo 2 か所・IT-19 で一致。読み方は 6 件のまま |
+| C1-PLAN-08-AEE | PASS | Stop Condition の最後の項目を、merge しようとする時点の条件に書き直した（R-161） |
+| C1-TODO-08 タスク粒度 | WARN | 変わらず。exec の開始時に分ける |
+
+判定: **PASS（WARN 2 件、FAIL 0 件）**。
