@@ -137,7 +137,7 @@ This example uses the approval route that requires Human C-3. The [workflow walk
 5. **Execute**: Once the approval record is `APPROVED`, run `/ai-dev-workflow TASK-0001 exec`. The AI implements with TDD, runs L-0, V-1, and V-3, and opens a PR.
 6. **Review the PR at C-4 (human)**: Review on GitHub and merge.
 
-For how to issue the approval record, see the [C-3 approval command (Japanese)](docs/c3-approval-command.md).
+For how to issue the approval record, see the [C-3 approval command (Japanese)](docs/c3-approval-command.md). For re-issuing a record, and for environments that only have the plugin installed, see the workflow section of the [PlanGate guide (Japanese)](docs/plangate.md).
 
 ### Install (other methods)
 

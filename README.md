@@ -137,7 +137,7 @@ Human C-3 が必要な承認経路の例です。詳しい説明は [PlanGate �
 5. **実行する**: 承認記録が `APPROVED` になってから `/ai-dev-workflow TASK-0001 exec` を実行します。AI が TDD で実装し、L-0・V-1・V-3 を経て PR を作ります。
 6. **C-4 で PR をレビューする（人間）**: GitHub 上でレビューし、マージします。
 
-承認記録の発行手順は [C-3 承認コマンド](docs/c3-approval-command.md)を参照してください。
+承認記録の発行手順は [C-3 承認コマンド](docs/c3-approval-command.md)を参照してください。発行し直す場合と、Plugin だけを導入した環境での注意は [PlanGate ガイド](docs/plangate.md)の「運用の流れ」にあります。
 
 ### インストール（その他の方法）
 
