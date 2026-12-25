@@ -1,0 +1,76 @@
+# PR-2 の検証記録
+
+## TC-05 の比較元（変更前）
+
+- commit: `4dfecc6727f4227fa4ade5bb3af5dd8ba5a4f77f`
+- `scripts/ai-loop/arbiter.py` の sha256: `58a0dc27f9913984a0bf5345d7661f2fe45bc682ba6849a35a345ceec84175fd`
+- 入力: `tc05_inputs.py` の 22 件（`--timestamp` は `2026-12-25T00:00:00Z` で固定）
+- `python3 scripts/ai-loop/test_arbiter.py`: `Ran 277 tests` / `OK`
+
+| 入力 | 終了値 | 裁定 | 理由 |
+|---|---|---|---|
+| p0_ho_paths_unresolved | 2 | HUMAN_ESCALATED | priority 0: ho-paths unresolved (fail-closed)。探索パス: nonexistent/ho-paths.md |
+| p1.5_scope_violation | 2 | HUMAN_ESCALATED | priority 1.5: boundary=clean だが scope_violation（allowed_paths 逸脱パス: docs/other/outside.md） |
+| p1.65_source_sha_mismatch | 3 | BLOCKED | priority 1.65: plan_package 整合検証 NG（plan_package.source_sha (fff9999) と target_sha (abc1234) が不一致（R-011）） |
+| p1.6_production_without_package | 2 | HUMAN_ESCALATED | priority 1.6: production run だが plan_package が未指定（Plan-first 入口以外からの production run は不可 / AC-1・AC-4） |
+| p1.7_c1_fail | 2 | HUMAN_ESCALATED | priority 1.7: plan-quality gate 未充足（c1=FAIL breakdown=pass） |
+| p1.7_gates_missing | 2 | HUMAN_ESCALATED | priority 1.7: plan-quality gate 未充足（gates が dict でない・型: NoneType） |
+| p1.95_cost_cap | 2 | HUMAN_ESCALATED | priority 1.95: run.round_index=3 が run.cost_cap=2 を超過（run 予算超過・単位=round 数） |
+| p1.9_size_mismatch | 2 | HUMAN_ESCALATED | priority 1.9: size_ok 申告=true だが実ファイル数 3 が閾値 2 を超過（申告と blast-radius 不一致） |
+| p1_touches_ho | 2 | HUMAN_ESCALATED | priority 1: boundary=touches-HO（絶対条件・固定）。一致パス: bin/plangate (bin/plangate / HO-core) |
+| p2_lite_false | 2 | HUMAN_ESCALATED | priority 2: boundary=clean だが lite=false（低リスク要件未充足） |
+| p3_class_merge | 2 | HUMAN_ESCALATED | priority 3: class=merge（Human-owned 固定） |
+| p4_reject_approve | 3 | BLOCKED | priority 4: verdict=reject-approve（A が設計妥当性で NG、または両者合意で NG） |
+| p4_reject_reject | 3 | BLOCKED | priority 4: verdict=reject-reject（A が設計妥当性で NG、または両者合意で NG） |
+| p5_critical | 2 | HUMAN_ESCALATED | priority 5: verdict=approve-reject, severity=critical（reject_category='security_break'）→ human escalate 固定 |
+| p5_major | 2 | HUMAN_ESCALATED | priority 5: verdict=approve-reject, severity=major（reject_category='public_api'）→ human escalate 固定 |
+| p5_minor_cd_approve | 0 | AUTO_APPROVED | priority 5: severity=low, C/D 裁定=approve-approve → AUTO_APPROVED |
+| p5_minor_cd_missing | 2 | HUMAN_ESCALATED | priority 5: severity=low だが model_c/model_d のいずれかが欠落 → human escalate（安全側） |
+| p5_minor_cd_reject | 3 | BLOCKED | priority 5: severity=low, C/D 裁定=reject-reject → BLOCKED |
+| p5_minor_cd_split | 2 | HUMAN_ESCALATED | priority 5: severity=low, C/D 裁定=approve-reject → HUMAN_ESCALATED |
+| p6_approve_approve | 0 | AUTO_APPROVED | priority 6: verdict=approve-approve（合意） |
+| p6_production | 0 | AUTO_APPROVED | priority 6: verdict=approve-approve（合意） |
+| p6_with_run | 0 | AUTO_APPROVED | priority 6: verdict=approve-approve（合意） |
+
+裁定と理由は、PR-1 の `baseline.md` の表と 22 件すべて一致した。
+
+## T-7: 実装前の FAIL
+
+`DeclarationsGateTests` の 8 件（TC-04a〜e・TC-08・TC-E01・TC-E02）を変更前の `arbiter.py`（`4dfecc67`）で
+実行すると、8 件すべてが FAIL した。TC-E02 は裁定と理由は変更前でも同じで、
+`changed_files` が record に無いために FAIL する。
+
+## 影響を受けた既存テスト（数え直し）
+
+実装だけを入れて fixture を直す前に失敗した既存テストは **43 件**（subTest は親でまとめて 1 件）。
+
+| 区分 | 件数 | 直し方 |
+|---|---|---|
+| record の全体を照合する characterization | 15 | 期待値に `@v5`・`changed_files`・`declarations` を足した |
+| `AUTO_APPROVED` を期待する、または `policy_ref` を見るもの | 28（うち `@v5` だけが原因は 5） | 既定の入力に有効な `declarations` を足した。`@v4` を `@v5` にした |
+
+期待する `decision` と理由は 1 件も変えていない。直した後は `Ran 285 tests` / `OK`。
+
+## TC-05: 前後比較
+
+| 入力 | 結果 |
+|---|---|
+| `declarations` なし | 変更前に `AUTO_APPROVED` だった 4 件（`p5_minor_cd_approve` / `p6_approve_approve` / `p6_production` / `p6_with_run`）だけが `HUMAN_ESCALATED` になった。残り 18 件は裁定も理由も一致 |
+| 有効な `declarations` あり | 22 件とも裁定と理由が一致 |
+
+## 変異確認
+
+判定を 1 つずつ外した写し 20 種で `test_arbiter.py` を実行し、すべて FAIL した。変異なしの対照は PASS。
+
+| 外したもの | FAIL した新テスト |
+|---|---|
+| dict でない `declarations` の検査 | TC-04a・b、TC-E01 |
+| object でない項目の検査 | TC-04c |
+| 文字列以外 / 空白だけの検査、`reason`、`source` | TC-04d |
+| 4 項目のそれぞれ | TC-04a〜d |
+| `sensitive_change` の検査（全体 / 欠落と `0` / `0` だけ） | TC-04e |
+| priority 6 での確認 | TC-04a〜e |
+| C/D 合意での確認 | TC-E01 |
+| `AUTO_APPROVED` に限る条件 | TC-E02 |
+| record の `declarations` / `changed_files` / `@v5` | TC-08 |
+| 入力エラーにしない扱い | TC-04a・b、TC-E01・E02 |

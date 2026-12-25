@@ -49,7 +49,7 @@ Arbiter L2 裁定層の判断ロジックを機械的に決定可能な形式で
 | 3 | `clean` | `true` | `merge` | `*` | **human escalate**（merge=Human-owned 固定） |
 | 4 | `clean` | `true` | `no-merge` | `reject-reject` / `reject-approve` | **blocked**（A が設計妥当性で NG） |
 | 5 | `clean` | `true` | `no-merge` | `approve-reject` | severity 分類 → C/D 裁定（§4 参照） |
-| 6 | `clean` | `true` | `no-merge` | `approve-approve` | **auto-approve** |
+| 6 | `clean` | `true` | `no-merge` | `approve-approve` | **auto-approve**（`declarations` が有効なとき。下記「auto-approve の最終条件」） |
 
 `*` はワイルドカード（どの値でも適用）。上から順に評価し、最初に一致した行を採用する。
 
@@ -121,6 +121,19 @@ Arbiter L2 裁定層の判断ロジックを機械的に決定可能な形式で
   auto-approve にする効果は一切持たない**（POLICY_REF を `@v3` → `@v4` へ
   改版した理由）。
 
+### auto-approve の最終条件: `declarations`（#1733）
+
+上の評価の結果が auto-approve になるとき（priority 6 と、priority 5 の C/D 合意の
+2 か所）だけ、最後に申告の根拠 `declarations`（§5「入力: declarations」）を確認する。
+有効でなければ **human escalate** とし、不備のある項目名を理由に出す。
+
+- auto-approve 以外の裁定では確認しないので、裁定も理由も変わらない。
+  以前 escalate / blocked だった経路が auto-approve になることはない
+  （POLICY_REF を `@v4` → `@v5` へ改版した理由）
+- **守れないこと**: 見るのは形だけである。中身の無い `reason`、実在しない `source`、
+  虚偽の `sensitive_change: false` は検出できない。中身は W チェックの Model A と、
+  record を読む人が確かめる
+
 ### 裁定ラベルと provenance 値の対応
 
 | Decision table の裁定ラベル | provenance `decision` 値 |
@@ -142,7 +155,7 @@ Arbiter L2 裁定層の判断ロジックを機械的に決定可能な形式で
 approve-reject
   ├── severity=critical/major → human escalate 固定
   └── severity=minor/low     → Model C/D 観点特化裁定
-        ├── C=approve, D=approve → auto-approve（provenance に C/D 裁定を記録）
+        ├── C=approve, D=approve → auto-approve（declarations が有効なとき。provenance に C/D 裁定を記録）
         ├── C/D 不一致           → human escalate
         └── C=reject, D=reject  → blocked
 ```
@@ -163,7 +176,7 @@ auto-approve 時（priority 6 または C/D 合意）に刻印する最低限の
 ```text
 decision:           AUTO_APPROVED / HUMAN_ESCALATED / BLOCKED
 issued_by:          arbiter-v0.1（判断エンジン識別子）
-policy_ref:         auto-approve-lite-clean@v4（適用 policy 名 + バージョン）
+policy_ref:         auto-approve-lite-clean@v5（適用 policy 名 + バージョン）
 w_check:
   model_a: approve
   model_b: approve
@@ -174,6 +187,8 @@ class_check:        no-merge
 scope_check:        in_scope
 ho_paths_source:    docs/ai/ai-loop/ho-paths.md（解決された ho-paths のパス。未解決時は null）
 ho_pattern_count:   18（解決した HO パターン抽出件数）
+changed_files:      [<裁定した変更ファイル>, ...]
+declarations:       <入力の declarations（下記「入力: declarations」）>
 timestamp:          <ISO 8601>
 ```
 
@@ -182,7 +197,8 @@ timestamp:          <ISO 8601>
 > 入力による plan 品質ゲート priority 1.7 の追加）→ `@v3`（#780 Slice C:
 > `lite.size_ok` 申告を `changed_files` 実ファイル数（`SIZE_OK_MAX_FILES`=2）で
 > 機械検証する priority 1.9 の追加）→ `@v4`（#749 C案(2)層: `run.cost_cap`
-> （単位=round 数）超過を検知する priority 1.95 の追加）。`@v0` 時点の PoC は
+> （単位=round 数）超過を検知する priority 1.95 の追加）→ `@v5`（#1733:
+> auto-approve の最終条件として `declarations` を必須化）。`@v0` 時点の PoC は
 > `HO_PATTERNS` ハードコード定数＋allowed_paths 未検証だったため、境界判定
 > ロジックが変わった本改版で policy バージョンを進めた。`@v2` は
 > auto-approve の新必要条件（`gates.c1 == "PASS"` かつ `gates.breakdown ==
@@ -238,6 +254,26 @@ gates:
 `gates` 省略・null・非 dict・キー欠落・値の表記違いは**すべて安全側で
 plan_quality_ok=false**（priority 1.7 で human escalate）に倒れる。
 
+### 入力: declarations（#1733 追加・auto-approve に必須）
+
+`lite` の自己申告 3 軸と C-1 の結果に付ける根拠と、本番への影響の申告。
+
+```text
+declarations:
+  no_new_design:    {reason: <そう判断した理由>, source: <確かめられる資料のパス>}
+  follows_pattern:  {reason, source}
+  reversible:       {reason, source}
+  c1:               {reason, source}
+  sensitive_change: false（本番の公開挙動・SEO・認証に触れるか）
+```
+
+- **有効の条件**: 4 項目とも `reason` と `source` が空白だけでない文字列で、
+  `sensitive_change` が厳密に `false`（`"false"` や `0` は不可）
+- 省略・null・非 dict・欠落・型の違いは入力エラー（exit 1）にせず、
+  human escalate（exit 2）にする
+- `source` の実在は arbiter では見ない（同じ入力なら同じ裁定、を保つため）
+- `size_ok` は arbiter が機械検証するので、根拠は求めない
+
 ### フィールド定義
 
 | フィールド | 必須 | 説明 |
@@ -266,6 +302,8 @@ plan_quality_ok=false**（priority 1.7 で human escalate）に倒れる。
 | `run.task_id` | run 提供時のみ | string（対象 PBI 識別子） |
 | `run.repair_action` | run 提供時のみ・任意 | string（再試行時の修正内容の要約。初回 round には無いことが多い） |
 | `gates` | 任意（#780 follow-up 追加・additive） | 呼び出し側入力の gates（priority 1.7 の plan-quality 判定に使う `{c1, breakdown}` 相当）を**生値のまま**刻む（dict でも非 dict でも判定せず記録のみ）。**省略時はキー自体を刻まない**（`null` も出力しない・`run` と同じ規約）。plan-quality gate で escalate した理由を provenance から監査・集計可能にする（Trust Ledger 強化）。判定ロジック（`plan_quality_check`）・`POLICY_REF` は変えない純粋な additive 拡張 |
+| `changed_files` | ✅（#1733 追加） | 裁定した変更ファイルの一覧。入力の値をそのまま、全裁定経路で刻む |
+| `declarations` | auto-approve 時は必須（#1733 追加） | 入力の `declarations` をそのまま刻む。省略・null のときはキー自体を刻まない（`run` / `gates` と同じ規約） |
 
 ### `target_sha` の計画時 vs 実装後の意味論（issue #782 P3）
 
@@ -273,7 +311,8 @@ plan_quality_ok=false**（priority 1.7 で human escalate）に倒れる。
   base commit（分岐元。通常は `origin/main` の HEAD）。「この基準点に対する
   計画」を固定する意味であり、実装コミットの代用ではない。計画時の
   差し替え検知は base 粒度に留まる（plan 粒度ではない）点に注意
-- **再裁定・実装後**: `target_sha` = 裁定対象の実装 commit
+- **再裁定・実装後**: `target_sha` = 裁定対象の実装 commit。ただし
+  **PR 作成前の再裁定は、計画時と同じ base を指す**（`changed_files` は base からの実差分）
 - **値の制約**: null / 空は不可（`validate_input` の既存挙動は不変。
   コード変更は本項のスコープ外）
 

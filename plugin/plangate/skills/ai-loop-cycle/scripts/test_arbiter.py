@@ -16,7 +16,9 @@ __doc__ = """test_arbiter.py — arbiter.py の unittest カバレッジ（外�
 実行: python3 scripts/ai-loop/test_arbiter.py
 """
 
+import contextlib
 import fnmatch
+import io
 import json
 import os
 import pathlib
@@ -38,6 +40,15 @@ _HO_PATHS_CANDIDATES = (
     pathlib.Path(__file__).resolve().parent.parent / "references" / "ho-paths.md",
 )
 HO_PATHS_MD = next((p for p in _HO_PATHS_CANDIDATES if p.exists()), _HO_PATHS_CANDIDATES[0])
+
+
+def _valid_declarations():
+    items = ("no_new_design", "follows_pattern", "reversible", "c1")
+    declarations = {
+        item: {"reason": f"{item} の理由", "source": "docs/working/TASK-9999/plan.md"} for item in items
+    }
+    declarations["sensitive_change"] = False
+    return declarations
 
 
 def _base_input(**overrides):
@@ -64,6 +75,7 @@ def _base_input(**overrides):
         # 群は、gates 未対応時代の裁定と同一の結果を維持する（gates 完備は
         # escalate を追加しないための前提条件・後方互換のための既定値）。
         "gates": {"c1": "PASS", "breakdown": "pass"},
+        "declarations": _valid_declarations(),
     }
     data.update(overrides)
     return data
@@ -901,7 +913,7 @@ class ProvenanceSchemaTests(unittest.TestCase):
         ):
             self.assertIn(field, provenance)
         self.assertEqual(provenance["issued_by"], "arbiter-v0.1")
-        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v4")
+        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v5")
         self.assertEqual(provenance["scope_check"], "in_scope")
         self.assertEqual(provenance["w_check"]["model_a"], "approve")
         self.assertEqual(provenance["w_check"]["model_b"], "approve")
@@ -1101,15 +1113,16 @@ class PolicyRefVersionTests(unittest.TestCase):
 
     #780 Slice B で @v1 → @v2 へ再改版（gates 必須化・priority 1.7 追加）。
     #780 Slice C で @v2 → @v3 へ再改版（size_ok 機械検証・priority 1.9 追加）。
+    TASK-1733 で @v4 → @v5 へ再改版（declarations 必須化）。
     """
 
     def test_tc11_policy_ref_is_v3(self):
-        self.assertEqual(arbiter.POLICY_REF, "auto-approve-lite-clean@v4")
+        self.assertEqual(arbiter.POLICY_REF, "auto-approve-lite-clean@v5")
 
     def test_tc11_provenance_policy_ref_is_v3(self):
         data = _base_input()
         provenance, _ = arbiter.arbitrate(data)
-        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v4")
+        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v5")
 
 
 class PathNormalizationSecurityTests(unittest.TestCase):
@@ -1834,7 +1847,7 @@ class RunMetaProvenanceTests(unittest.TestCase):
         現行ベースラインは #780 Slice C の size_ok 機械検証で @v3 — run 起因の改版ではない）。"""
         data = _base_input(run=self.RUN_META)
         provenance, _ = arbiter.arbitrate(data)
-        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v4")
+        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v5")
 
 
 class GatesProvenanceTests(unittest.TestCase):
@@ -1951,7 +1964,7 @@ class GatesProvenanceTests(unittest.TestCase):
         （POLICY_REF は現行ベースライン @v3 据え置き。gates 追加自体が原因の改版ではない）。"""
         data = _base_input(gates=self.GATES_META)
         provenance, _ = arbiter.arbitrate(data)
-        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v4")
+        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v5")
 
 
 class ArbiterMetricsIntegrationTests(unittest.TestCase):
@@ -2191,6 +2204,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "unresolved",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2198,7 +2213,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 0,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "unresolved",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2228,6 +2243,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "touches-HO",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2235,7 +2252,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": False,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "not_evaluated",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "reject", "model_b": "reject"},
@@ -2254,6 +2271,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2261,7 +2280,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "scope_violation",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2280,6 +2299,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2287,7 +2308,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": False,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2303,6 +2324,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2310,7 +2333,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2328,6 +2351,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "BLOCKED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2335,7 +2360,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "reject", "model_b": "reject"},
@@ -2356,6 +2381,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "BLOCKED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2363,7 +2390,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "reject", "model_b": "approve"},
@@ -2382,6 +2409,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "AUTO_APPROVED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2389,7 +2418,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2408,6 +2437,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2415,7 +2446,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2442,6 +2473,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2449,7 +2482,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2478,6 +2511,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2485,7 +2520,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2515,6 +2550,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "AUTO_APPROVED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2522,7 +2559,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2553,6 +2590,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "BLOCKED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2560,7 +2599,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2591,6 +2630,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2598,7 +2639,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2624,6 +2665,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "AUTO_APPROVED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2631,7 +2674,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "run": {
                     "repair_action": None,
                     "round_index": 0,
@@ -2897,6 +2940,118 @@ class PlanPackageGateTests(unittest.TestCase):
         self.assertEqual(
             json.dumps(p1, sort_keys=True), json.dumps(p2, sort_keys=True)
         )
+
+
+class DeclarationsGateTests(unittest.TestCase):
+    """TASK-1733: 根拠の無い申告では AUTO_APPROVED にしない（TC-04 / 08 / E01 / E02）。"""
+
+    ITEMS = ("no_new_design", "follows_pattern", "reversible", "c1")
+
+    def _run_cli(self, data):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "input.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = arbiter.main(
+                    ["--input", str(path), "--ho-paths", str(HO_PATHS_MD), "--timestamp", "2100-01-01T00:00:00Z"]
+                )
+        return code, out.getvalue(), err.getvalue()
+
+    def _assert_escalated(self, declarations, *names):
+        code, out, err = self._run_cli(_base_input(declarations=declarations))
+        self.assertEqual(code, 2, err)
+        self.assertEqual(json.loads(out)["decision"], "HUMAN_ESCALATED")
+        listed = err.split("declarations の不備: ", 1)[1].strip().split(", ")
+        self.assertEqual(listed, list(names))
+
+    def test_tc04a_omitted(self):
+        data = _base_input()
+        data.pop("declarations", None)
+        code, out, err = self._run_cli(data)
+        self.assertEqual(code, 2, err)
+        self.assertNotIn("declarations", json.loads(out))
+        for name in (*self.ITEMS, "sensitive_change"):
+            self.assertIn(name, err)
+
+    def test_tc04b_not_an_object(self):
+        for value in (None, "ok", [], ["c1"], 1, True):
+            with self.subTest(value=value):
+                self._assert_escalated(value, *self.ITEMS, "sensitive_change")
+
+    def test_tc04c_item_missing_or_not_an_object(self):
+        for item in self.ITEMS:
+            for value in ("absent", None, "根拠あり", True, []):
+                with self.subTest(item=item, value=value):
+                    declarations = _valid_declarations()
+                    if value == "absent":
+                        del declarations[item]
+                    else:
+                        declarations[item] = value
+                    self._assert_escalated(declarations, item)
+
+    def test_tc04d_reason_or_source_blank_or_not_string(self):
+        for item in self.ITEMS:
+            for field in ("reason", "source"):
+                for value in ("absent", None, "", " \t\n", "\u3000", 1, True, ["x"], {"x": 1}):
+                    with self.subTest(item=item, field=field, value=value):
+                        declarations = _valid_declarations()
+                        if value == "absent":
+                            del declarations[item][field]
+                        else:
+                            declarations[item][field] = value
+                        self._assert_escalated(declarations, f"{item}.{field}")
+
+    def test_tc04e_sensitive_change_must_be_strictly_false(self):
+        for value in ("absent", True, "false", 0, 0.0, None, "", []):
+            with self.subTest(value=value):
+                declarations = _valid_declarations()
+                if value == "absent":
+                    del declarations["sensitive_change"]
+                else:
+                    declarations["sensitive_change"] = value
+                self._assert_escalated(declarations, "sensitive_change")
+
+    def test_tc08_valid_declarations_are_recorded_and_deterministic(self):
+        declarations = _valid_declarations()
+        data = _base_input(declarations=declarations)
+        first = self._run_cli(data)
+        self.assertEqual(first, self._run_cli(data))
+        code, out, _err = first
+        record = json.loads(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(record["decision"], "AUTO_APPROVED")
+        self.assertEqual(record["declarations"], declarations)
+        self.assertEqual(record["changed_files"], data["changed_files"])
+        self.assertEqual(record["policy_ref"], "auto-approve-lite-clean@v5")
+
+    def test_e01_cd_agreement_also_requires_declarations(self):
+        verdicts = {
+            "model_a": "approve",
+            "model_b": "reject",
+            "reject_category": "naming",
+            "model_c": "approve",
+            "model_d": "approve",
+        }
+        code, _out, err = self._run_cli(_base_input(verdicts=verdicts, declarations=None))
+        self.assertEqual(code, 2, err)
+        self.assertIn("declarations の不備: ", err)
+        self.assertNotIn("AUTO_APPROVED", err)
+        code, _out, err = self._run_cli(_base_input(verdicts=verdicts, declarations=_valid_declarations()))
+        self.assertEqual(code, 0, err)
+
+    def test_e02_ho_contact_keeps_priority_1_reason(self):
+        for declarations in (_valid_declarations(), None):
+            with self.subTest(declarations=declarations):
+                code, out, err = self._run_cli(
+                    _base_input(
+                        changed_files=["bin/plangate"], allowed_paths=["bin/**"], declarations=declarations
+                    )
+                )
+                self.assertEqual(code, 2)
+                self.assertIn("priority 1: ", err)
+                self.assertNotIn("declarations", err)
+                self.assertEqual(json.loads(out)["changed_files"], ["bin/plangate"])
 
 
 # ---------------------------------------------------------------------------

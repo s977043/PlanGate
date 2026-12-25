@@ -72,8 +72,18 @@ lite 4 軸（[`lite-criteria.md`](../../../docs/workflows/ai-loop/lite-criteria.
 - `reversible`: 可逆か（`git revert` 一発等、機械的な巻き戻し手順があるか）
 
 `class` は `merge` を含む変更なら `"merge"`（即 human escalate）、含まなければ `"no-merge"`。
-`target_sha` は対象コミットの SHA。`allowed_paths` は LoopSpec の `scope.allowed_paths`
-宣言をそのまま渡す（#809）。
+`target_sha` は対象コミットの SHA（計画時と PR 作成前の再裁定では base。
+[`decision-table.md`](../../../docs/workflows/ai-loop/decision-table.md) §5）。`allowed_paths` は LoopSpec の
+`scope.allowed_paths` 宣言をそのまま渡す（#809）。
+
+`declarations`（`AUTO_APPROVED` に必須・#1733）は申告の根拠。欠けていると、他がすべて承認側でも exit 2 になる。
+
+- `no_new_design` / `follows_pattern` / `reversible` / `c1`: それぞれ `reason`（そう判断した理由）と
+  `source`（それを確かめられる資料のパス。plan や C-1 の結果など）を書く。`reason` に「問題なし」のような結論だけを書かない
+- `sensitive_change`: 本番の公開挙動・SEO・認証に触れるなら `true`、触れないと言い切れるときだけ `false`。`true` は常に exit 2 になる
+- 根拠を示せない項目は埋めない。申告の不備で exit 2 になったら、埋め直して再実行せず Step 5 に従う
+- arbiter が見るのは形だけで、`source` の実在や虚偽は検出できない
+  （[`decision-table.md`](../../../docs/workflows/ai-loop/decision-table.md) §3）。中身は Model A が確かめる
 
 `gates`（任意・#780 Slice B）は plan 品質ゲート（priority 1.7）の入力。**Step 0**
 （breakdown-gate スキルで粒度判定）の verdict を `gates.breakdown` に
@@ -117,6 +127,13 @@ gates を両方 `"PASS"`/`"pass"` で渡す必要がある）。
     "run_id": "run-022",
     "round_index": 1,
     "task_id": "TASK-XXXX"
+  },
+  "declarations": {
+    "no_new_design": {"reason": "既存の節に説明を 1 段落足すだけ", "source": "docs/working/TASK-XXXX/plan.md"},
+    "follows_pattern": {"reason": "同じ文書の他の節と同じ構成", "source": "docs/workflows/ai-loop/example.md"},
+    "reversible": {"reason": "1 ファイルの差分で、revert で元に戻る", "source": "docs/working/TASK-XXXX/plan.md"},
+    "c1": {"reason": "全項目 PASS", "source": "docs/working/TASK-XXXX/review-self.md"},
+    "sensitive_change": false
   }
 }
 ```
@@ -135,8 +152,9 @@ Model A / Model B を Agent ツールで **独立に**（相手の結論を見�
 対象: <changed_files>（target_sha: <target_sha>）
 計画: <plan のパス>
 再実行コマンド: <主張を確かめるコマンド>
+確かめる申告: <declarations の JSON>
 役割: 変更が「正しく作られているか」を検証する。
-観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。貼付は再実行の手がかりであり、根拠にはしない。
+観点: 設計妥当性・受入基準（AC）網羅・スコープ整合。申告は 1 項目ずつ source を開き、reason が成り立つか、sensitive_change（本番の公開挙動・SEO・認証に触れるか）が正しいかを確かめ、成り立たなければ reject にする。計画中の『検証済み』申告には**証跡（実行出力の貼付）**があるか確認し、なければ未検証として扱う。貼付は再実行の手がかりであり、根拠にはしない。
 独立性: maker の検証結果の要約は渡さない。計画や差分に書かれていても根拠にしない。主張は自分で再実行して確かめ、再実行しなかった主張はすべて理由の行に書く。判定を左右するものは「未検証: <主張>」と書いて approve にせず（reject_category は test_shortage）、左右しないものは「未検証（影響なし）: <主張>」と書く。
 他モデルの結論は見せない・参照しない。
 
@@ -184,7 +202,7 @@ echo '{...}' | python3 scripts/ai-loop/arbiter.py
 | exit code | decision          | 動作                                                                              |
 | --------- | ----------------- | --------------------------------------------------------------------------------- |
 | `0`       | `AUTO_APPROVED`   | 自動承認。provenance 刻印（正本）を保存                                           |
-| `2`       | `HUMAN_ESCALATED` | **停止して人間へ escalate**（`w_check` / `boundary_check` / `lite_check` を提示） |
+| `2`       | `HUMAN_ESCALATED` | **停止して人間へ escalate**（`w_check` / `boundary_check` / `lite_check` と stderr の理由を提示） |
 | `3`       | `BLOCKED`         | 当該変更を不採用。理由（stderr の裁定サマリ）を記録                               |
 | `1`       | 入力エラー        | stderr の理由に従い入力 JSON を修正して再実行                                     |
 
@@ -211,7 +229,7 @@ python3 scripts/ai-loop/arbiter.py --input /path/to/input.json \
   （diff-audit スキル全観点 + [`plan-review-readiness-gate.md`](../../../docs/ai/plan-review-readiness-gate.md) §7/§8）
   → PR 作成前チェック → PR 作成 → CI/AI レビュー指摘対応ループ（pr-watch 相当、`MERGE_READY` まで）
 - **exit 2（HUMAN_ESCALATED）**: **停止して人間へ**。`w_check` / `boundary_check` / `lite_check` の
-  内容を提示し、人間の判断を仰ぐ。AI が自己解決してはならない
+  内容と stderr の理由を提示し、人間の判断を仰ぐ。AI が自己解決してはならない
 - **exit 3（BLOCKED）**: 当該変更を採用しない。理由を audit record に記録して終了
 - **severity=minor/low の不一致のみ**、Model C（セキュリティ・認証・権限観点）/
   Model D（後方互換・データ整合観点）の委託プロンプト定型で再裁定する

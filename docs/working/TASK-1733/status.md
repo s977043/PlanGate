@@ -1,7 +1,7 @@
 # TASK-1733 作業ステータス
 
-> 最終更新: 2026-12-24 07:43
-> 現在フェーズ: PR 作成済（PR-1）
+> 最終更新: 2026-12-25 11:14
+> 現在フェーズ: exec（PR-2）
 > モード: critical
 
 ## C-3 Gate: APPROVED
@@ -16,7 +16,9 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。項
 | Q-2 `lite-criteria.md` の改版 | PR の差分を draft とし、Human の merge を発行とみなす（推奨どおり） |
 | Q-3 `declarations` の必須化 | すぐ有効（推奨どおり） |
 
-(1)(2) と Q-2・Q-3 は、「推奨どおりに承認されたものとして扱う。違えば教えてほしい」と伝えたうえで、Human が実装の開始を指示した。`c3.json` に個別の項目は無い。(1)(2) の明示の確認は PR-1 の C-4 で求める。
+(1)(2) と Q-2・Q-3 は、「推奨どおりに承認されたものとして扱う。違えば教えてほしい」と伝えたうえで、Human が実装の開始を指示した。`c3.json` に個別の項目は無い。
+
+(1)(2) は、2026-12-24 に Human が「2 件とも認める」と明示した。記録: <https://github.com/s977043/PlanGate/pull/1775#issuecomment-8012178279>（AI が Human の返答を転記したもの。C-4 の承認ではない）。
 
 ## フェーズ履歴
 
@@ -27,13 +29,16 @@ Human が `bin/plangate approve TASK-1733` で承認（2026-12-24 06:59）。項
 | 2026-12-24 07:31 | V-3（PR-1） | ラウンド 1: critical 0 / major 5。`review-external.md` の R-024〜R-033 を反映（R-034 は見送り） |
 | 2026-12-24 07:36 | V-3（PR-1） | ラウンド 2: critical 0 / major 2。R-035〜R-041 を反映（R-042 は PR-3 で対応） |
 | 2026-12-24 07:43 | V-3（PR-1） | 是正の確認と canon の再確認で critical 0 / major 0。R-043〜R-048 を反映し、PR-1 を作成 |
+| 2026-12-24 08:00 | C-3 の補足 | freeze 例外 (1)(2) を Human が明示して承認 |
+| 2026-12-24 18:25 | C-4（PR-1） | #1775 を merge（`61088e0b`） |
+| 2026-12-25 11:14 | D: exec（PR-2） | `4dfecc67` から開始 |
 
 ## 全体構成（PR 一覧）
 
 | PR | ブランチ | 状態 |
 |----|---------|------|
-| PR-1（手順） | `docs/task-1733-ai-loop-selfreport-plan` | C-4 待ち |
-| PR-2（`declarations`） | 未作成 | PR-1 の merge 待ち |
+| PR-1（手順） | `docs/task-1733-ai-loop-selfreport-plan` | merge 済み（#1775） |
+| PR-2（`declarations`） | `feat/task-1733-arbiter-declarations` | exec |
 | PR-3（`pre_pr_check.py`） | 未作成 | PR-2 の merge 待ち |
 
 ## 残タスク

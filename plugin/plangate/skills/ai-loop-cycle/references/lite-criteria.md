@@ -35,7 +35,8 @@ Human 決定（issue [#807](https://github.com/s977043/plangate/issues/807)・
 最小形で実現された（当初想定した可逆性・パターン踏襲度を含む複合リスク
 スコア化は見送り、申告制の保証を強化する最小の unlock に留めた。§2 の
 「変更規模」欄・arbiter.py の `machine_size_check()` 参照）。他 3 軸
-（新規設計の有無・既存パターン踏襲・可逆性）は引き続き申告制のまま。
+（新規設計の有無・既存パターン踏襲・可逆性）は申告制のままだが、
+auto-approve には根拠の申告も要る（§2「申告の根拠」）。
 AC-8 安全側（判定不能→false）・4 軸すべてを満たすことの要求は変更しない。
 
 ---
@@ -50,6 +51,16 @@ AC-8 安全側（判定不能→false）・4 軸すべてを満たすことの�
 | 新規設計の有無 | なし（既存構造の枠内） | `mode-classification.md` lite_eligible 判定軸 |
 | 既存パターン踏襲 | あり（新規設計ゼロ・ミラー実装） | `mode-classification.md` lite_eligible 判定軸 |
 | **可逆性** | 変更が可逆である（巻き戻し手順が機械的に実行可能。例: `git revert` 一発、ファイル単位の差し戻しで完全復元できる） | 本ドキュメントで新規追加（PoC 固有） |
+
+### 申告の根拠（`declarations` / #1733）
+
+変更規模以外の 3 軸と C-1 の結果には、理由（`reason`）と、それを確かめられる資料
+（`source`）を付ける。あわせて、本番の公開挙動・SEO・認証に触れるかを
+`sensitive_change` で申告する。根拠が欠けるか、`sensitive_change` を `false` と
+言い切れない変更は、`lite=true` でも auto-approve にならず human escalate になる。
+
+形式・判定の位置・守れないことの正本は [`decision-table.md`](./decision-table.md)
+§3「auto-approve の最終条件」と §5「入力: declarations」。
 
 ### 可逆性要件の根拠
 

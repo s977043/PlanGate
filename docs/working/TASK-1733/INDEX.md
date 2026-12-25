@@ -1,6 +1,6 @@
 # TASK-1733 INDEX
 
-> 最終更新: 2026-12-24
+> 最終更新: 2026-12-25
 > 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」
 
 ## チケット概要（1-2文）
@@ -9,13 +9,13 @@ ai-loop（V1）で、必須手順の飛ばし・根拠の無い申告・maker �
 
 ## 現在のフェーズ
 
-PR 作成済（PR-1。C-3 は 2026-12-24 に APPROVED、`approvals/c3.json` の `plan_hash` は `plan.md` と一致）
+exec（PR-2。PR-1 は #1775 で merge 済み。C-3 は 2026-12-24 に APPROVED、`approvals/c3.json` の `plan_hash` は `plan.md` と一致）
 
 > C-1 総合判定: WARN（`review-self.md` の判定語をそのまま転記）
 
 ## 次のアクション
 
-PR-1 の C-4 と merge（Human）→ PR-2（todo.md T-7 から。`PLANGATE_HOOK_TASK=TASK-1733` 付きのセッションが必要）
+PR-2 の T-7〜T-11（todo.md）→ PR-2 の C-4 と merge（Human）→ PR-3（T-12 から）
 
 ## ファイルマップ（読み込み優先度）
 

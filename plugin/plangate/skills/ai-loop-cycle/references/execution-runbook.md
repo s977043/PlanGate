@@ -140,6 +140,10 @@ echo '{...}' | python3 scripts/ai-loop/arbiter.py
 モジュール docstring および [`decision-table.md`](./decision-table.md) §2・§5 を
 正本とする。
 
+`AUTO_APPROVED` には申告の根拠 `declarations` が要る（#1733）。無いか不備があると、他の条件を
+すべて満たしていても exit 2 になる。形式と守れないことは `decision-table.md` §3・§5、作り方は
+[`ai-loop-cycle` SKILL.md](../SKILL.md) Step 1 に従う。
+
 **Plan-first production run（TASK-0872 / issue #872）**: `ai-loop run TASK-XXXX`
 は **`/ai-loop-workflow` の引数仕様**（`.claude/commands/ai-loop-workflow.md`。plugin
 導入先では `commands/ai-loop-workflow.md`）であり、**`bin/plangate` に `ai-loop`
@@ -186,7 +190,7 @@ python3 scripts/ai-loop/arbiter.py --input /path/to/input.json \
 | exit code | decision          | 動作                                                                                                                       |
 | --------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `0`       | `AUTO_APPROVED`   | 自動承認として扱う。provenance 刻印（正本）を保存して 1 サイクル完了                                                       |
-| `2`       | `HUMAN_ESCALATED` | **停止して人間へ escalate**。audit record（暫定）の `w_check` / `boundary_check` / `lite_check` を提示し、人間の判断を仰ぐ |
+| `2`       | `HUMAN_ESCALATED` | **停止して人間へ escalate**。audit record（暫定）の `w_check` / `boundary_check` / `lite_check` と stderr の理由を提示し、人間の判断を仰ぐ |
 | `3`       | `BLOCKED`         | ブロックとして扱う。当該変更を採用しない。audit record（暫定）を保存し、理由（stderr の裁定サマリ）を記録する              |
 | `1`       | （入力エラー）    | 入力 JSON の不備。stderr の理由メッセージに従い入力を修正して再実行する                                                    |
 
