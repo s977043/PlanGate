@@ -58,7 +58,8 @@ Step 0 に入る前に、次をこの順で TODO に登録し、`MERGE_READY` �
 `changed_files` を決定する:
 
 - **計画時**（exec 前の C-3' 裁定）: plan の Files to Touch を使う
-- **再裁定時**（実装後。PR 作成の前後とも）: `git diff --name-only <base>...HEAD` の実差分から、
+- **再裁定時**（実装後。PR 作成の前後とも）:
+  `git -c diff.renames=false -c core.quotePath=false diff --name-only <base>...HEAD` の実差分（rename は新旧両方の名前が出る）から、
   運用記録（「PR 作成前チェック」の定義に当たるものだけ）を除いて使う。除いたファイルは一覧で残す。残りが空なら裁定に進まず、停止して Human に報告する
 
 lite 4 軸（[`lite-criteria.md`](../../../docs/workflows/ai-loop/lite-criteria.md) §2）を
@@ -332,17 +333,17 @@ verdict: pass | fail（grader）/ PASS | FAIL（強化セルフレビュー）
 判定の後に、運用記録以外のファイルを変更したら、PR 作成後でも両方をやり直す。
 
 `AUTO_APPROVED` の run では、最後にリポジトリの直下で次を実行し、exit 0 になるまで PR を作らない。
-Human が escalate を承認して進めた run は対象外で、上のチェックだけを行う。
+Human が escalate を承認して進めた run と、grader が `fail` のまま進めると Human が決めた run は対象外で、上のチェックだけを行う。
 
 ```sh
-python3 scripts/ai-loop/pre_pr_check.py --record <裁定 record> \
-  --grader <grader の証跡> --self-review <強化セルフレビューの証跡> --base <PR の base>
+python3 scripts/ai-loop/pre_pr_check.py --record <最後の裁定 record> \
+  --grader <grader の証跡> --self-review <強化セルフレビューの証跡> --base origin/<PR の base ブランチ>
 ```
 
 - run の保存先が `docs/working/TASK-*/` と `docs/working/ai-loop-runs/` 以外なら、`--records <保存先>` を足す
+- 運用記録として除くのは、拡張子が `.md` `.json` `.jsonl` `.txt` `.log` `.csv` `.patch` `.diff` `.png` `.jpg` のファイルだけ
 - exit 2 は条件の不足。出た理由をすべて直す。裁定の `changed_files` に無い変更は、変更を外すか Step 1 から裁定をやり直す
-- rename は新旧両方の名前を裁定の `changed_files` に入れる。一覧は
-  `git -c diff.renames=false -c core.quotePath=false diff --name-only <base>...HEAD` で得る
+- rename は新旧両方の名前を裁定の `changed_files` に入れる（一覧の取り方は Step 1）
 - 飛ばし忘れと取り違えを見つけるためのもので、偽造は検出しない（守れない範囲は
   [`execution-runbook.md`](../../../docs/workflows/ai-loop/execution-runbook.md) §2 (6)）
 

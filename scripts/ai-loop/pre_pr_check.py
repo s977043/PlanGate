@@ -21,7 +21,8 @@ __doc__ = """pre_pr_check.py — ai-loop の PR 作成前チェック（TASK-173
 
 exit 0 の条件（すべて）:
   1. record が `AUTO_APPROVED` で、`policy_ref` が現行の版
-  2. `target_sha` が 7 桁以上で、HEAD と base の merge-base を指す
+  2. `target_sha` が 7 桁以上で、HEAD と base の merge-base を指す。ローカルの枝を base に
+     渡したときは、`origin/` の同じ名前の枝と merge-base が一致する
   3. 追跡ファイルに未 commit の変更が無く、merge-base からの差分が空でなく、
      運用記録を除いて record の `changed_files` に収まる
   4. grader とセルフレビューの証跡に `head_sha:` と `verdict:` が 1 行ずつあり、
@@ -40,6 +41,7 @@ exit 2 = 条件を満たさない（理由をすべて stderr に出す）/ exit
   - 実行しなければ止まらない。`gh pr create` は塞がない
   - 偽造は検出しない。record と証跡は maker も書け、`--base` と `--records` も選べる
   - 根拠・証跡の中身の正しさは見ない
+  - 渡された record が最後の裁定かは分からない（後の裁定が `BLOCKED` でも、前の record なら通る）
   - 運用記録がこの run のものかは見分けない。保存先の中の宣言外の変更は、一覧に出すだけで止めない
   - 未追跡のファイル（`git add` の忘れ）は見ない
 """
@@ -62,15 +64,18 @@ POLICY_REF = "auto-approve-lite-clean@v5"
 DECLARATION_KEYS = ("no_new_design", "follows_pattern", "reversible", "c1")
 
 DEFAULT_RECORDS_RE = re.compile(r"docs/working/(?:TASK-[^/]+|ai-loop-runs)/.")
-RECORD_SUFFIXES = frozenset({".md", ".json", ".jsonl", ".txt", ".log"})
+RECORD_SUFFIXES = frozenset({
+    ".md", ".json", ".jsonl", ".txt", ".log", ".csv", ".patch", ".diff", ".png", ".jpg"})
 PLAN_INPUTS = frozenset({"pbi-input.md", "plan.md", "todo.md", "test-cases.md"})
 
-#: rename の旧ファイル・日本語のファイル名・submodule の変更を、利用者の設定に関係なく出させる。
+#: rename の旧ファイルと submodule の変更を、利用者の設定に関係なく出させる。
+#: quotePath=true は出力を ASCII にし、端末の文字コードで復号が変わるのを防ぐ（unquote で戻す）。
 GIT_CONFIG = (
     ("diff.renames", "false"),
-    ("core.quotePath", "false"),
-    ("diff.ignoreSubmodules", "none"),
+    ("core.quotePath", "true"),
+    ("diff.ignoreSubmodules", "untracked"),
 )
+C_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
 
 
 class CheckError(Exception):
@@ -83,15 +88,28 @@ class _Parser(argparse.ArgumentParser):
         raise CheckError(f"使い方の誤り: {message}")
 
 
+def submodule_config() -> list[tuple[str, str]]:
+    """submodule ごとの ignore は diff.ignoreSubmodules より優先されるため、個別に上書きする。"""
+    try:
+        text = pathlib.Path(".gitmodules").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as exc:
+        raise CheckError(f".gitmodules を読めません: {exc}") from exc
+    return [(f"submodule.{name}.ignore", "untracked")
+            for name in re.findall(r'(?m)^[ \t]*\[submodule "(.+)"\]', text)]
+
+
 def pin_git_config() -> None:
     try:
         count = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
     except ValueError as exc:
         raise CheckError(f"GIT_CONFIG_COUNT が不正: {exc}") from exc
-    for index, (key, value) in enumerate(GIT_CONFIG, start=count):
+    config = [*GIT_CONFIG, *submodule_config()]
+    for index, (key, value) in enumerate(config, start=count):
         os.environ[f"GIT_CONFIG_KEY_{index}"] = key
         os.environ[f"GIT_CONFIG_VALUE_{index}"] = value
-    os.environ["GIT_CONFIG_COUNT"] = str(count + len(GIT_CONFIG))
+    os.environ["GIT_CONFIG_COUNT"] = str(count + len(config))
 
 
 def git(*args: str) -> str:
@@ -104,9 +122,31 @@ def git(*args: str) -> str:
     return proc.stdout
 
 
+def unquote(name: str) -> str:
+    """git が C 形式で引用したファイル名を戻す。"""
+    if not name.startswith('"'):
+        return name
+    raw = re.sub(
+        r'\\([0-7]{3}|.)',
+        lambda m: chr(int(m[1], 8) if len(m[1]) == 3 else C_ESCAPES[m[1]]),
+        name[1:-1])
+    return raw.encode("latin-1").decode("utf-8", errors="surrogateescape")
+
+
 def diff_names(old: str, new: str) -> list[str]:
-    # splitlines() はファイル名に含まれうる U+2028 などでも分割するので使わない
-    return [name for name in git("diff", "--name-only", old, new).split("\n") if name]
+    return [unquote(name) for name in git("diff", "--name-only", old, new).split("\n") if name]
+
+
+def base_problems(base: str, merge_base: str, head: str) -> list[str]:
+    """ローカルの枝を base に渡し、PR に入る未 push の commit を見落とすのを防ぐ。"""
+    remote = "origin/" + base.removeprefix("refs/heads/")
+    try:
+        remote_sha = git("rev-parse", "--verify", f"refs/remotes/{remote}").strip()
+    except CheckError:
+        return []
+    if git("merge-base", remote_sha, head).strip() == merge_base:
+        return []
+    return [f"--base {base} は {remote} と分岐元が違う。PR の差分と食い違うので --base {remote} を使う"]
 
 
 def require_repository_root() -> None:
@@ -211,13 +251,13 @@ def evidence_problems(label: str, path: str, expected: str, head: str, is_work) 
 def run(args: argparse.Namespace) -> int:
     extra = [normalize_records_path(path) for path in args.records]
     record = load_record(args.record)
-    pin_git_config()
     require_repository_root()
+    pin_git_config()
     head = git("rev-parse", "--verify", "HEAD").strip()
     base = git("rev-parse", "--verify", args.base).strip()
     merge_base = git("merge-base", base, head).strip()
     changed = diff_names(merge_base, head)
-    dirty = [line for line in git("status", "--porcelain").split("\n")
+    dirty = [unquote(line[3:]) for line in git("status", "--porcelain").split("\n")
              if line and not line.startswith("?? ")]
 
     declared = declared_files(record)
@@ -225,7 +265,7 @@ def run(args: argparse.Namespace) -> int:
     def is_work(path: str) -> bool:
         return path in declared or not is_record(path, extra)
 
-    problems = record_problems(record, merge_base)
+    problems = base_problems(args.base, merge_base, head) + record_problems(record, merge_base)
     if not declared:
         problems.append("record の changed_files が空か、ファイル名の一覧ではない")
     if dirty:

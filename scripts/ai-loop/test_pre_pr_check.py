@@ -40,6 +40,16 @@ HEAD = "a" * 40
 OLD = "c" * 40
 
 
+def quoted(names):
+    """core.quotePath=true の git と同じ形で一覧を返す。"""
+    lines = []
+    for name in names:
+        raw = "".join(chr(b) if 32 <= b < 127 and b not in (34, 92) else f"\\{b:03o}"
+                      for b in name.encode("utf-8"))
+        lines.append((raw if raw == name else f'"{raw}"') + "\n")
+    return "".join(lines)
+
+
 class FakeGit:
     """run_git の代わり。実物と同じ allowlist を通してから、決めた値を返す。"""
 
@@ -50,6 +60,8 @@ class FakeGit:
         self.since = {}
         self.status = ""
         self.fail = None
+        self.local_main = OLD
+        self.local_merge_base = BASE
 
     def __call__(self, args, *, cwd=None):
         gh_exec.authorize_git(args)
@@ -63,15 +75,20 @@ class FakeGit:
             return self.inside + "\n"
         if args == ["rev-parse", "--verify", "HEAD"]:
             return HEAD + "\n"
-        if args == ["rev-parse", "--verify", "origin/main"]:
+        if args[:2] == ["rev-parse", "--verify"] and args[2] in (
+                "origin/main", "refs/remotes/origin/main"):
             return OLD + "\n"
+        if args[:2] == ["rev-parse", "--verify"] and args[2] in ("main", "refs/heads/main"):
+            return self.local_main + "\n"
         if args == ["merge-base", OLD, HEAD]:
             return self.merge_base + "\n"
-        if args == ["diff", "--name-only", self.merge_base, HEAD]:
-            return "".join(f"{p}\n" for p in self.changed)
+        if args == ["merge-base", self.local_main, HEAD]:
+            return self.local_merge_base + "\n"
+        if args[:2] == ["diff", "--name-only"] and args[2] in (self.merge_base, self.local_merge_base):
+            return quoted(self.changed)
         if args[:2] == ["diff", "--name-only"] and args[3:] == [HEAD]:
             names = self.since.get(args[2])
-            return None if names is None else "".join(f"{p}\n" for p in names)
+            return None if names is None else quoted(names)
         if args == ["status", "--porcelain"]:
             return self.status
         return None
@@ -177,15 +194,25 @@ class HappyPathTests(PrePrCheckTestCase):
         self.git.since[OLD] = []
         self.assert_ok()
 
-    def test_japanese_file_name(self):
-        self.git.changed = ["docs/設計 メモ.md"]
-        self.record["changed_files"] = ["./docs/設計 メモ.md"]
-        self.assert_ok()
+    def test_quoted_file_names(self):
+        for name in ("docs/設計 メモ.md", 'docs/a"b.md', "docs/a\\101.md", "docs/a\tb.md"):
+            with self.subTest(name=name):
+                self.git.changed = [name]
+                self.record["changed_files"] = [f"./{name}"]
+                self.assert_ok()
+
+    def test_unquote_named_escapes(self):
+        self.assertEqual(pre_pr_check.unquote(r'"a\tb\"\\c\n"'), 'a\tb"\\c\n')
+
+    def test_local_base_with_same_merge_base(self):
+        self.git.local_main = "d" * 40
+        self.assert_ok("--base", "main")
 
     def test_additional_records_path(self):
         self.git.changed.append("work/runs/grader.md")
         self.assert_unmet("work/runs/grader.md")
         self.assert_ok("--records", "work/runs/")
+        self.assert_ok("--records", "work/runs/grader.md")
         self.assert_unmet("work/runs/grader.md", extra=("--records", "work/run"))
 
     def test_untracked_files_do_not_block(self):
@@ -200,6 +227,8 @@ class HappyPathTests(PrePrCheckTestCase):
         os.environ["GIT_CONFIG_COUNT"] = "1"
         os.environ["GIT_CONFIG_KEY_0"] = "safe.directory"
         os.environ["GIT_CONFIG_VALUE_0"] = "*"
+        (self.root / ".gitmodules").write_text(
+            '[submodule "libs/a b"]\n\tpath = x\n\tignore = all\n', encoding="utf-8")
         self.assert_ok()
         count = int(os.environ["GIT_CONFIG_COUNT"])
         config = {os.environ[f"GIT_CONFIG_KEY_{i}"]: os.environ[f"GIT_CONFIG_VALUE_{i}"]
@@ -207,8 +236,9 @@ class HappyPathTests(PrePrCheckTestCase):
         self.assertEqual(config, {
             "safe.directory": "*",
             "diff.renames": "false",
-            "core.quotePath": "false",
-            "diff.ignoreSubmodules": "none",
+            "core.quotePath": "true",
+            "diff.ignoreSubmodules": "untracked",
+            "submodule.libs/a b.ignore": "untracked",
         })
 
 
@@ -271,6 +301,13 @@ class RecordTests(PrePrCheckTestCase):
 
 
 class DiffTests(PrePrCheckTestCase):
+    def test_local_base_with_unpushed_commits(self):
+        self.git.local_main = self.git.local_merge_base = "d" * 40
+        self.record["target_sha"] = "d" * 40
+        for base in ("main", "refs/heads/main"):
+            with self.subTest(base=base):
+                self.assert_unmet("--base origin/main", extra=("--base", base))
+
     def test_empty_diff(self):
         self.git.changed = []
         self.assert_unmet("差分が空")
@@ -429,10 +466,12 @@ class ErrorTests(PrePrCheckTestCase):
                 self.assert_error("--records", f"--records={path}")
 
     def test_usage_error_is_exit_1(self):
-        for argv in ((), ("--record", "x"), ("--unknown",)):
+        for argv in ((), ("--record", "x"), ("--unknown",),
+                     ("--record", "x", "--grad", "x", "--self-review", "x")):
             with self.subTest(argv=argv):
-                rc, _out, _err = self.run_main(*argv)
+                rc, _out, err = self.run_main(*argv)
                 self.assertEqual(rc, 1)
+                self.assertIn("使い方の誤り", err)
 
 
 if __name__ == "__main__":

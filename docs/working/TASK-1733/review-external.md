@@ -191,6 +191,32 @@ R-078・R-079 の是正は、別エージェントの再レビューをしてい
 | 入力側の文字コード | UTF-8 の JSON を latin-1 の stdin に渡し、化けたまま承認 | R2 | stdin も UTF-8 に固定（R-066） | テストの JSON は非 ASCII をエスケープしており、復号の違いが出なかった |
 | 手順の間で対象から除くものが違う | run の record を commit した後の再裁定が escalate | R2 | 同じ定義で除く（R-067） | 記録を commit した後の再裁定を試していなかった |
 
+## V-3: PR-3 の差分レビュー ラウンド 1（2026-12-25、対象 `7522ef2c`）
+
+- 実装に関与していないサブエージェントによる敵対レビュー（一時リポジトリでの実測）。件数: critical 0 / major 3 / minor 4 / info 1
+
+| ID | severity | 指摘 | 採否 | 反映先 |
+|----|----------|------|------|-------|
+| R-080 | major | TASK 文書 4 つ（`plan.md`・`pbi-input.md`・`todo.md`・`test-cases.md`）を実装と同じ PR に入れる run が必ず exit 2 になる。R-013 の実例 #1014 も落ちる。SKILL.md の定義と、計画の条件 3・R-013 が両立しない | 保留（Human の判断待ち） | — |
+| R-081 | major | `--base <PR の base>` に `main` を渡すと、ローカルの `main` にある未 push の commit を見逃して exit 0 | 採用 | 手順を `--base origin/<base ブランチ>` に変更。`origin/` の同じ名前の枝と merge-base が違えば exit 2 |
+| R-082 | major | `.gitmodules` の `ignore = all` は `diff.ignoreSubmodules` より優先され、submodule の更新が見えない。逆に `none` では submodule 内の未追跡ファイルだけで exit 2 | 採用 | submodule ごとの `ignore` も上書きし、値は `untracked` |
+| R-083 | minor | 後の裁定が `BLOCKED` でも、前の `AUTO_APPROVED` の record で通る | 採用（文書） | 「守れないこと」に追加し、手順を「最後の裁定 record」にする |
+| R-084 | minor | 除外する拡張子が手順に無く、`.png`・`.patch` などの証跡が落ちる | 採用 | 5 種を追加し、SKILL.md 2 部に一覧を書く |
+| R-085 | minor | git の出力を端末の文字コードで復号するため、UTF-8 以外の端末で日本語名が一致しない。`"` を含む名前も落ちる | 採用 | `core.quotePath=true` にして自分で戻す（計画の `false` から変更） |
+| R-086 | minor | Human が `fail` のまま進めると決めた run が対象外か読み取れない | 採用 | SKILL.md 2 部に対象外と明記 |
+| R-087 | info | Step 1 の差分コマンドでは、日本語名が引用され、rename の旧ファイルも出ない | 採用 | SKILL.md 2 部の Step 1 と runbook §2 (1) のコマンドを変更 |
+
+### PR-3 の回避クラス台帳（追記専用）
+
+| クラス | 代表例（最小再現） | 検出ラウンド | 是正 | 前ラウンドが見つけられなかった理由 |
+|---|---|---|---|---|
+| 除外も宣言もできないファイル | #1014 の差分で exit 2 | R1 | 保留（R-080） | 最初のラウンド。正常系のテストに TASK 文書が無かった |
+| ローカルの ref と PR の base の取り違え | 未 push の commit がある `main` を `--base` に渡す | R1 | R-081 | 同上。テストは `origin/main` だけを使っていた |
+| 全体の設定が個別の設定に負ける | `submodule.<name>.ignore = all` | R1 | R-082 | 同上。渡した設定の値だけを見て、効果を見ていなかった |
+| 裁定の新旧を区別しない | `BLOCKED` の前の record を渡す | R1 | 限界として明記（R-083） | 同上。record が 1 つの run しか試していなかった |
+| 文書と実装の定義のずれ | `evidence/` の `.png`、`fail` のまま進める run、Step 1 のコマンド | R1 | R-084・R-086・R-087 | 同上。手順を文書どおりに通していなかった |
+| 文字コードの環境依存 | `LC_ALL=en_US.ISO8859-1` | R1 | R-085 | 同上。UTF-8 の端末でしか試していなかった |
+
 ## 監査表
 
 | R-NNN | status | reflected_in(commit) | notes |

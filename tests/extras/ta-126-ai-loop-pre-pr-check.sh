@@ -124,10 +124,14 @@ cat >"$_t126_tmp/gitconfig" <<'EOF'
 EOF
 
 mkdir -p "$_t126_repo/$_T126_RUNS" "$_t126_repo/docs/working/TASK-0001" "$_t126_repo/src"
-_t126_env git init -q "$_t126_repo"
+_t126_env git init -q -b work "$_t126_repo"
 printf 'plan\n' >"$_t126_repo/docs/working/TASK-0001/plan.md"
 printf 'one\ntwo\nthree\n' >"$_t126_repo/src/keep.txt"
 printf 'before\n' >"$_t126_repo/src/設計 メモ.md"
+# clone せずに submodule の状態だけを作る。ignore = all は diff.ignoreSubmodules より優先される
+mkdir "$_t126_repo/sub"
+printf '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n' >"$_t126_repo/.gitmodules"
+_t126_git update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,sub
 _t126_commit base
 _t126_git update-ref refs/remotes/origin/main HEAD
 _t126_base=$(_t126_git rev-parse HEAD)
@@ -182,6 +186,24 @@ _t126_evidence "$(_t126_git rev-parse HEAD)"
 _t126_commit records
 _t126_check "宣言外のファイルの rename" 2 "src/keep.txt, src/moved.txt"
 _t126_reset
+
+_t126_git update-index --cacheinfo 160000,2222222222222222222222222222222222222222,sub
+_t126_git commit -q -m submodule
+_t126_evidence "$(_t126_git rev-parse HEAD)"
+_t126_git commit -q -m records -- "$_T126_RUNS"
+_t126_check "ignore = all の submodule の更新" 2 "無い変更がある: sub"
+_t126_reset
+
+# locale が無い環境では C になり、同じ結果になる
+_t126_saved_lc=${LC_ALL-unset}
+LC_ALL=en_US.ISO8859-1
+export LC_ALL
+_t126_check "UTF-8 以外の端末" 0 "OK"
+if [ "$_t126_saved_lc" = unset ]; then unset LC_ALL; else LC_ALL=$_t126_saved_lc; fi
+
+_t126_git update-ref refs/heads/main "$_t126_impl"
+_t126_check "未 push の commit があるローカルの base" 2 "--base origin/main" --base main
+_t126_git update-ref refs/heads/main "$_t126_good"
 
 printf 'again\n' >"$_t126_repo/src/設計 メモ.md"
 _t126_check "未 commit の変更" 2 "未 commit"

@@ -99,7 +99,7 @@ PR を作成する（F-34: 同日 2 回の採番衝突 — Run-013→014→015 �
 ### (1) 変更ファイルリスト取得
 
 ```sh
-git diff --name-only <base>...<head>
+git -c diff.renames=false -c core.quotePath=false diff --name-only <base>...<head>
 ```
 
 base から head までの変更ファイル一覧を取得し、運用記録を除く（SKILL.md Step 1）。空なら裁定に進まず、停止して Human に報告する。
@@ -248,6 +248,7 @@ Step 5.5 を正本とし、本節では再定義しない）。
 - 実行しなければ止まらない。`gh pr create` は塞がない
 - 偽造は検出しない。record と証跡は maker も書け、`--base` と `--records` も選べる
 - 根拠・証跡の中身の正しさは見ない
+- 渡された record が最後の裁定かは分からない。後の裁定が `BLOCKED` でも、前の `AUTO_APPROVED` の record を渡すと通る
 - 運用記録は保存先・拡張子・ファイル名で見分けるだけで、この run のものかは分からない。
   保存先の中の宣言外の変更は、一覧に出すだけで止めない
 - 未追跡のファイル（`git add` の忘れ）は見ない
