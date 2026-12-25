@@ -173,7 +173,7 @@ PR #1267 が `.claude/settings.example.json` の `Bash` matcher へ `check-plan-
 | EH-3 no-task 経路 | A / `Edit\|Write` | `PLANGATE_HOOK_TASK` 未設定 | plan.md は **block**（初回作成の例外は下記 EH-3 節）。非 plan は doc-light / メンテ窓 / `PLANGATE_SKIP_REASON` のいずれかが無ければ **block**（exit 2）| 一律 block | 常時 allow |
 | EH-3 plan_hash 照合 | A / `Edit\|Write` | TASK 文脈あり・c3.json に `plan_hash` あり | **warn**（不一致でも exit 0）| exit 1（注）| 常時 allow |
 | EH-3b | A / `Bash` | — | 何も守らない（`BASH_LANE_NOOP`。§0.1「#1267 の実測」）| — | — |
-| EH-6 forbidden_files | A / `Edit\|Write` | 子 PBI YAML あり | **warn** | block（`continue:false`）| 常時 allow |
+| EH-6 forbidden_files | A / `Edit\|Write` | 対象 TASK（`PLANGATE_HOOK_TASK` か第 1 引数）と対象ファイル（`PLANGATE_HOOK_FILE` か第 2 引数）の両方が渡り、子 PBI YAML があるとき。stdin は読まない。`settings.example.json` の呼び出しは引数なしのため、配線しただけで env が無ければ SKIP | **warn** | block（`continue:false`。`forbidden_files` に一致したときだけ。`allowed_files` の外は allow のまま）| 常時 allow |
 | EH-9 委譲境界 | A / `Bash` | `PLANGATE_DELEGATION_NOCOMMIT=1` の文脈のみ | **block** | block | 常時 allow |
 | EH-12 破壊的 git | A / `Bash` | current branch が `main` / `master` のときのみ | **block** | block | 常時 allow |
 | EH-13 承認トークン | A / `Edit\|Write` + `Bash` | 承認トークンのパスへの書込み | **block**（exit 2）| block | **効かない**（BYPASS を参照しない）|
@@ -464,7 +464,7 @@ PlanGate の **Iron Law のうち runtime 強制可能な不変条件**（現状
 ### EH-7: 2 段階レビューなしマージブロック（推奨）
 
 - **トリガー**: C-3 + C-4 のいずれかが APPROVED でない状態で main へマージ試行
-- **対応**: GitHub branch protection / Hook で block
+- **対応**: hook は自動では block しない。PreToolUse には配線されず、`bin/plangate doctor` が手動実行を案内するだけ。手動実行（`sh scripts/hooks/check-merge-approvals.sh <TASK-XXXX>`）は既定 warning（exit 0）で、`PLANGATE_HOOK_STRICT=1` なら違反時に exit 1。マージ操作の保護は GitHub branch protection の設定次第（§0 層 D）
 - **基盤**: Iron Law #7（2 段階レビューなしマージ禁止）
 
 ### EH-9: 委譲 commit/push 境界検知（F2 / TASK-0073）
