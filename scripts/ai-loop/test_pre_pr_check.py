@@ -241,7 +241,8 @@ class HappyPathTests(PrePrCheckTestCase):
         os.environ["GIT_CONFIG_KEY_0"] = "safe.directory"
         os.environ["GIT_CONFIG_VALUE_0"] = "*"
         (self.root / ".gitmodules").write_text(
-            '[submodule "libs/a b"]\n\tpath = x\n\tignore = all\n', encoding="utf-8")
+            '\ufeff[submodule "libs/a b"]\n\tpath = x\n\tignore = all\n'
+            '[Submodule  "q\\"x"] # "]\n\tpath = y\n', encoding="utf-8")
         self.assert_ok()
         count = int(os.environ["GIT_CONFIG_COUNT"])
         config = {os.environ[f"GIT_CONFIG_KEY_{i}"]: os.environ[f"GIT_CONFIG_VALUE_{i}"]
@@ -252,7 +253,12 @@ class HappyPathTests(PrePrCheckTestCase):
             "core.quotePath": "true",
             "diff.ignoreSubmodules": "untracked",
             "submodule.libs/a b.ignore": "untracked",
+            'submodule.q"x.ignore': "untracked",
         })
+
+    def test_unreadable_submodule_section(self):
+        (self.root / ".gitmodules").write_text("[submodule.lib]\n\tignore = all\n", encoding="utf-8")
+        self.assert_error(".gitmodules")
 
 
 class RecordTests(PrePrCheckTestCase):
@@ -319,7 +325,7 @@ class DiffTests(PrePrCheckTestCase):
         self.record["target_sha"] = "d" * 40
         for base in ("main", "refs/heads/main"):
             with self.subTest(base=base):
-                self.assert_unmet("--base origin/main", extra=("--base", base))
+                self.assert_unmet("origin/main と分岐元が違う", extra=("--base", base))
 
     def test_empty_diff(self):
         self.git.changed = []

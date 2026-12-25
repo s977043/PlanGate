@@ -210,8 +210,15 @@ _t126_check "UTF-8 以外の端末" 0 "OK"
 if [ "$_t126_saved_lc" = unset ]; then unset LC_ALL; else LC_ALL=$_t126_saved_lc; fi
 
 _t126_git update-ref refs/heads/main "$_t126_impl"
-_t126_check "未 push の commit があるローカルの base" 2 "--base origin/main" --base main
+_t126_check "未 push の commit があるローカルの base" 2 "origin/main と分岐元が違う" --base main
 _t126_git update-ref refs/heads/main "$_t126_good"
+
+# fork からの PR: origin（fork）が古くても、PR 先の upstream を渡せば通る
+_t126_origin=$(_t126_git rev-parse refs/remotes/origin/main)
+_t126_git update-ref refs/remotes/upstream/main "$_t126_origin"
+_t126_git update-ref -d refs/remotes/origin/main
+_t126_check "PR 先が origin ではない" 0 "OK" --base upstream/main
+_t126_git update-ref refs/remotes/origin/main "$_t126_origin"
 
 printf 'again\n' >"$_t126_repo/src/設計 メモ.md"
 _t126_check "未 commit の変更" 2 "未 commit"

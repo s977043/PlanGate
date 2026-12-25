@@ -46,6 +46,8 @@ exit 2 = 条件を満たさない（理由をすべて stderr に出す）/ exit
   - 渡された record が最後の裁定かは分からない（後の裁定が `BLOCKED` でも、前の record なら通る）
   - 運用記録がこの run のものかは見分けない。保存先の中の宣言外の変更は、一覧に出すだけで止めない
   - 裁定の後に TASK 文書を書き換えても、証跡より前なら一覧に出すだけで止めない
+  - `--base` にローカルの枝を渡した取り違えは、`origin/` に同じ名前の枝があるときだけ見つける
+  - sparse checkout などで `.gitmodules` が作業ツリーに無いと、`ignore = all` の submodule の更新は見えない
   - 未追跡のファイル（`git add` の忘れ）は見ない
 """
 
@@ -94,13 +96,16 @@ class _Parser(argparse.ArgumentParser):
 def submodule_config() -> list[tuple[str, str]]:
     """submodule ごとの ignore は diff.ignoreSubmodules より優先されるため、個別に上書きする。"""
     try:
-        text = pathlib.Path(".gitmodules").read_text(encoding="utf-8")
+        text = pathlib.Path(".gitmodules").read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return []
     except (OSError, ValueError) as exc:
         raise CheckError(f".gitmodules を読めません: {exc}") from exc
-    return [(f"submodule.{name}.ignore", "untracked")
-            for name in re.findall(r'(?m)^[ \t]*\[submodule "(.+)"\]', text)]
+    names = re.findall(r'(?im)^[ \t]*\[submodule[ \t]+"((?:[^"\\\n]|\\.)+)"\]', text)
+    if len(names) != len(re.findall(r"(?im)^[ \t]*\[submodule", text)):
+        raise CheckError('.gitmodules に `[submodule "名前"]` の形ではない節があり、ignore を上書きできません')
+    names = [re.sub(r"\\(.)", r"\1", name) for name in names]
+    return [(f"submodule.{name}.ignore", "untracked") for name in names]
 
 
 def pin_git_config() -> None:
@@ -149,7 +154,8 @@ def base_problems(base: str, merge_base: str, head: str) -> list[str]:
         return []
     if git("merge-base", remote_sha, head).strip() == merge_base:
         return []
-    return [f"--base {base} は {remote} と分岐元が違う。PR の差分と食い違うので --base {remote} を使う"]
+    return [f"--base {base} は {remote} と分岐元が違う。PR 先の remote の追跡枝を渡す"
+            f"（{remote}。fork からの PR では upstream/ など）"]
 
 
 def require_repository_root() -> None:
@@ -207,7 +213,7 @@ def record_problems(record: dict, merge_base: str) -> list[str]:
     if not (isinstance(target, str) and len(target) >= 7 and merge_base.startswith(target)):
         problems.append(
             f"record の target_sha が base との merge-base（{merge_base}）と一致しない: {target!r}。"
-            "裁定の後に base を取り込んだ場合は裁定からやり直す")
+            "target_sha は分岐元の commit。--base が PR 先か確かめ、合っていれば裁定からやり直す")
     declarations = record.get("declarations")
     for key in DECLARATION_KEYS:
         entry = declarations.get(key) if isinstance(declarations, dict) else None

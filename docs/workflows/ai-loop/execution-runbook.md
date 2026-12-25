@@ -102,7 +102,7 @@ PR を作成する（F-34: 同日 2 回の採番衝突 — Run-013→014→015 �
 git -c diff.renames=false -c core.quotePath=false diff --name-only <base>...<head>
 ```
 
-base から head までの変更ファイル一覧を取得し、運用記録を除く（SKILL.md Step 1）。空なら裁定に進まず、停止して Human に報告する。
+base から head までの変更ファイル一覧を取得し、運用記録と TASK 文書を除く（SKILL.md Step 1）。空なら裁定に進まず、停止して Human に報告する。
 計画時の裁定では、差分がまだ無いので plan の Files to Touch を使う。
 
 ### (2) Model A / Model B による W チェック（サブエージェント 2 体・独立実行）
@@ -219,8 +219,8 @@ Step 5.5 を正本とし、本節では再定義しない）。
 [`00_concept.md`](./00_concept.md) §3.4 参照）:
 
 1. **宣言↔実差分の整合検証**: plan の Files to Touch と
-   `git diff --name-only <base>...HEAD` を突合し、宣言外の変更がゼロであることを確認する。
-   運用記録の扱いは SKILL.md「PR 作成前チェック」に従う
+   §2 (1) のコマンドの結果を突合し、宣言外の変更がゼロであることを確認する。
+   運用記録と TASK 文書の扱いは SKILL.md「PR 作成前チェック」に従う
    （宣言外変更あり → exec 差し戻し or C-3' 再裁定）
 2. diff-audit スキル（旧 self-review、Phase 1〜13 全観点）を実行する
 3. [`plan-review-readiness-gate.md`](../../ai/plan-review-readiness-gate.md)
@@ -252,6 +252,8 @@ Step 5.5 を正本とし、本節では再定義しない）。
 - 運用記録は保存先・拡張子・ファイル名で見分けるだけで、この run のものかは分からない。
   保存先の中の宣言外の変更は、一覧に出すだけで止めない
 - 裁定の後に TASK 文書（`plan.md` など 4 つ）を書き換えても、証跡より前なら一覧に出すだけで止めない
+- `--base` にローカルの枝を渡した取り違えは、`origin/` に同じ名前の枝があるときだけ見つける
+- sparse checkout などで `.gitmodules` が作業ツリーに無いと、`ignore = all` の submodule の更新は見えない
 - 未追跡のファイル（`git add` の忘れ）は見ない
 
 多層防御の 1 層にすぎない。残りは grader・強化セルフレビュー・C-4 の Human レビューで見る。
