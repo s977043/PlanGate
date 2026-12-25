@@ -593,9 +593,9 @@ A future runtime slice should reuse the contracts already being defined for Deli
 
 ### 13.1 Dependency maturity / preflight
 
-The current `main` contains a provisional `scripts/ai-loop-v2/decision_core.py`. The #1393 owner plan explicitly intends to rebuild/replace that provisional core and defines a richer `DecisionInput` / `artifact_verdicts(...)` contract.
+#1393 S1 adds the owner-backed core `scripts/ai-loop-v2/decision_engine.py`, with `DecisionInput` and a public `artifact_verdicts(...)`. The provisional `scripts/ai-loop-v2/decision_core.py` remains until its callers have moved.
 
-Therefore the first Certification implementation MUST NOT freeze a dependency on provisional private helpers or copy their current logic as a second implementation.
+The first Certification implementation MUST NOT freeze a dependency on provisional private helpers or copy their current logic as a second implementation.
 
 Preflight before a production-path implementation:
 
@@ -615,6 +615,17 @@ owner-backed Decision contract
 ```
 
 Certification must not become the reason an obsolete provisional Decision API survives.
+
+Result of the preflight, re-run in #1393 S1 (2026-12-25):
+
+| Item | Result |
+|------|--------|
+| owner-backed Decision contract | present: `decision_engine.py` |
+| stable public verdict derivation | present: `artifact_verdicts(...)`. TA-102 allows its definition only in that file |
+| caller / fixture migration | not done: `delivery_runtime.py` and `test_delivery_v2.py` still use `decision_core.py` (#1395 S4) |
+| static execution-boundary coverage | `scripts/ai-loop/check_exec_boundary.py` does not scan `scripts/ai-loop-v2/`. The import allowlist test of #1393 covers `decision_engine.py` and `limits.py` only, not a Certification module |
+
+Certification stays in **Mode A**: no runtime caller uses the owner-backed core yet, and no boundary check covers a Certification module. Mode B (live owner parity and shadow on/off equivalence) belongs to #1467, which re-runs this preflight at its start.
 
 ### 13.2 Placement and execution-boundary coverage
 
