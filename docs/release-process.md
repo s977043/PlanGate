@@ -240,7 +240,7 @@ v8.16.0 の README_en 漏れ（レビューで水際検出）が実害・ヒヤ�
 
 | 検査 | 正本として担うもの | 担わないもの |
 |---|---|---|
-| `scripts/check-version-bump.sh --parity`<br>（宣言表 = `scripts/version_sites.py` の `DECLARED_SITES`） | **version 値の同値**（宣言された全 manifest 横断）と、**宣言漏れの検出**（manifest の実走査との同値照合。新しい manifest を足して宣言し忘れたら落ちる） | `name` / `skills` の整合、tag との一致 |
+| `scripts/check-version-bump.sh --parity` （宣言表 = `scripts/version_sites.py` の `DECLARED_SITES`） | **version 値の同値**（宣言された全 manifest 横断）と、**宣言漏れの検出**（manifest の実走査との同値照合。新しい manifest を足して宣言し忘れたら落ちる） | `name` / `skills` の整合、tag との一致 |
 | `scripts/check-plugin-manifest-parity.sh`（#1085） | **`plugin/plangate` の 2 manifest（Claude / Codex）の `name` と `skills` の整合** | 3 つ目以降の manifest（対象は 2 本固定）、宣言漏れの検出 |
 | `tests/extras/ta-28-plugin-version.sh` | **最新 release tag との一致**、`v` プレフィックス不使用、ルート `README.md` の `Latest` 表記との一致 | manifest 横断の網羅性 |
 

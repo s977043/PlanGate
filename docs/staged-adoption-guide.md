@@ -59,6 +59,7 @@ high-risk / critical は **個々のタスクの risk / complexity を分類す�
 - **成果物**: 変更そのもの（pbi-input/plan は任意）
 
 ### 使わなくてよいもの（Phase 0）
+
 plan.md / C-1〜C-4 / V-1〜V-4 / 全エージェント / 全フック / metrics。
 
 ## Phase 1: 計画導入（Week 1）
@@ -73,6 +74,7 @@ plan.md / C-1〜C-4 / V-1〜V-4 / 全エージェント / 全フック / metrics
 - **成果物**: pbi-input.md / plan.md / handoff.md（簡易）
 
 ### 使わなくてよいもの（Phase 1）
+
 C-2 外部レビュー / C-3 ゲート / V-2〜V-4 / EH-2〜EH-9 / その他のエージェント /
 metrics 収集。
 
@@ -89,6 +91,7 @@ exec しない」運用を確立する。
 - **成果物**: + review-self.md / approvals/c3.json / test-cases.md
 
 ### 使わなくてよいもの（Phase 2）
+
 C-2 外部レビュー / V-4 / EHS-1〜3 / strict 配線 / 残りエージェント /
 Orchestrator Mode（親子 PBI）。
 
@@ -106,12 +109,16 @@ Orchestrator Mode（親子 PBI）。
   `EHS-1`（V-3 必須）/ `EHS-2`（handoff 6 要素）/ `EHS-3`（fix loop 上限
   escalation）は `validation_bias=strict` で `bin/plangate verify` /
   `handoff --verify` を実行したときに効く。`EH-3` の plan_hash 不一致は strict
-  でも編集が止まらない。`EH-6` は対象 TASK と対象ファイルが渡らないと SKIP
+  でも編集が止まらない。一方 `PLANGATE_HOOK_STRICT=1` は `EH-3` にも効き、
+  `PLANGATE_HOOK_TASK` 未設定のセッションでは doc-light / メンテ窓 /
+  `PLANGATE_SKIP_REASON` と plan.md 初回作成の例外が効かず一律 block になる。
+  `EH-6` は対象 TASK と対象ファイルが渡らないと SKIP
   する（[hook ごとの既定挙動](./ai/hook-enforcement.md) §0.2 が正本）
 - **外部レビュー**: C-2 / V-3 に river-reviewer 等を接続（#227 IF 参照）
 - **メトリクス**: `bin/plangate metrics <TASK> --collect`（[metrics.md](./ai/metrics.md)）
 
 ### 使わなくてよいもの（Phase 3）
+
 プロジェクトに不要なら Orchestrator Mode は任意（単一 PBI のみなら不要）。
 
 ## 1. フック有効化の推奨順序
