@@ -99,10 +99,10 @@ PR を作成する（F-34: 同日 2 回の採番衝突 — Run-013→014→015 �
 ### (1) 変更ファイルリスト取得
 
 ```sh
-git diff --name-only <base>...<head>
+git -c diff.renames=false -c core.quotePath=false diff --ignore-submodules=none --name-only <base>...<head>
 ```
 
-base から head までの変更ファイル一覧を取得し、運用記録を除く（SKILL.md Step 1）。空なら裁定に進まず、停止して Human に報告する。
+base から head までの変更ファイル一覧を取得し、運用記録と TASK 文書を除く（plan の Files to Touch にあるものは除かない。SKILL.md Step 1）。空なら裁定に進まず、停止して Human に報告する。
 計画時の裁定では、差分がまだ無いので plan の Files to Touch を使う。
 
 ### (2) Model A / Model B による W チェック（サブエージェント 2 体・独立実行）
@@ -219,8 +219,8 @@ Step 5.5 を正本とし、本節では再定義しない）。
 [`00_concept.md`](./00_concept.md) §3.4 参照）:
 
 1. **宣言↔実差分の整合検証**: plan の Files to Touch と
-   `git diff --name-only <base>...HEAD` を突合し、宣言外の変更がゼロであることを確認する。
-   運用記録の扱いは SKILL.md「PR 作成前チェック」に従う
+   §2 (1) のコマンドの結果を突合し、宣言外の変更がゼロであることを確認する。
+   運用記録と TASK 文書の扱いは SKILL.md「PR 作成前チェック」に従う
    （宣言外変更あり → exec 差し戻し or C-3' 再裁定）
 2. diff-audit スキル（旧 self-review、Phase 1〜13 全観点）を実行する
 3. `plan-review-readiness-gate.md`
@@ -233,6 +233,40 @@ Step 5.5 を正本とし、本節では再定義しない）。
 
 全観点 PASS を確認し、[`ai-loop-cycle` SKILL.md](../SKILL.md)
 「PR 作成前チェック」を済ませてから PR を作成する。FAIL がある場合は exec へ差し戻す。
+
+`AUTO_APPROVED` の run では、その最後に `pre_pr_check.py` を実行する
+（コマンドは SKILL.md、条件は同ファイルの docstring が正本）。`python3` と git 2.31 以上だけで動く。
+使うのは PR 作成前だけ。(7) で (6) を再実行するときは実行せず、SKILL.md のチェックリストで確かめる
+（PR 作成後の再裁定では `target_sha` が実装の commit になり、条件に合わない）。
+
+| exit code | 意味 | 動作 |
+| --- | --- | --- |
+| `0` | 条件をすべて満たす | PR 作成へ進む。除いた運用記録と、宣言外の TASK 文書の一覧を確かめる |
+| `2` | 条件の不足（証跡が読めない、証跡の `head_sha` を HEAD と比べられない場合を含む） | stderr の理由をすべて直して再実行する |
+| `1` | record が読めない、使い方の誤り、git の失敗 | 原因を直して再実行する。合格として扱わない |
+
+`--base` には、PR 先の remote の追跡枝（`origin/main` など）か 40 桁の SHA を渡す。ローカルの枝は、
+PR に入る未 push の commit を見落とすので exit 1 になる。枝の名前に `+` `#` `@` や日本語などがあると、
+追跡枝でも exit 1 になる（`gh_exec.py` が拒否する）。そのときは追跡枝の SHA を渡す:
+
+```sh
+--base "$(git rev-parse --verify 'refs/remotes/origin/<枝の名前>')"
+```
+
+このチェックで守れないこと:
+
+- 実行しなければ止まらない。`gh pr create` は塞がない
+- 偽造は検出しない。record と証跡は maker も書け、`--base` と `--records` も選べる
+- 根拠・証跡の中身の正しさは見ない
+- 渡された record が最後の裁定かは分からない。後の裁定が `BLOCKED` でも、前の `AUTO_APPROVED` の record を渡すと通る
+- 運用記録は保存先・拡張子・ファイル名で見分けるだけで、この run のものかは分からない。
+  保存先の中の宣言外の変更は、一覧に出すだけで止めない
+- 裁定の後に TASK 文書（`plan.md` など 4 つ）を書き換えても、証跡より前なら一覧に出すだけで止めない
+- `--base` が PR 先かは確かめない。SHA で渡すと、ローカルの枝の SHA でも通る
+- sparse checkout などで `.gitmodules` が作業ツリーに無いと、`ignore = all` の submodule の更新は見えない
+- 未追跡のファイル（`git add` の忘れ）は見ない
+
+多層防御の 1 層にすぎない。残りは grader・強化セルフレビュー・C-4 の Human レビューで見る。
 
 ### (7) PR 後の CI / AI レビュー指摘対応ループ（MERGE_READY まで）
 
