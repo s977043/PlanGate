@@ -12,7 +12,7 @@ exit 2
 # docs/working/TASK-1393/plan.md.
 #
 # Guaranteed: a Decision follows from its DecisionInput, and every rule that can be checked
-# on the DecisionInput alone holds.
+# on the DecisionInput alone holds, except the byte limit of I-11 (slice S2, #1623).
 # Not guaranteed: that the DecisionInput reflects the event stream. A result, FailureRecord
 # or DENIED verdict that the caller leaves out, or copies wrongly, is not detected here; that
 # is #1422 B-1 to B-13 and the #1395 audit. Loops are bounded by the #1395 budget, not here.
@@ -359,8 +359,9 @@ def assess_progress(
     _require(type(previous_decision) is PreviousDecision, "previous_decision")
     _require(
         type(current_records) in (list, tuple) and current_records
-        and all(type(record) is FailureRecord for record in current_records),
-        "current_records: non-empty list of FailureRecord",
+        and all(type(record) is FailureRecord and type(record.failure_ref) is str
+                and type(record.fingerprint) is str for record in current_records),
+        "current_records: non-empty list of FailureRecord with string refs",
     )
     verdicts = _verdict_pairs(current_verdicts, "current_verdicts")
     blockers = (

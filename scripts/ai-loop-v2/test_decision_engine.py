@@ -376,6 +376,14 @@ class DecisionInputTest(EngineCase):
                     len(decision.input_refs) + len(decision.failure_fingerprints), 256)
                 self.rejects("I-11: input refs", build, 257)
 
+    def test_DI_43_counts_distinct_effective_fingerprints(self):
+        failed = [result("fail", 2), result("fail", 3, E)]
+        records = [failure(2, 4 + i, fingerprint=f"old-{i}") for i in range(251)]
+        records += [failure(2, 300, fingerprint="same"), failure(3, 301, fingerprint="same")]
+        decision = decide(diagnosing(failed, records, required_verifiers={D, E}))
+        self.assertEqual(decision.failure_fingerprints, (ref("same"),))
+        self.assertEqual(len(decision.input_refs), 255)
+
     def test_DI_44_required_verifier_count(self):
         required = [(f"V{index}", "deterministic") for index in range(17)]
         verifying(required_verifiers=required[:16])
@@ -567,8 +575,9 @@ class DiagnosingTest(EngineCase):
         results = [self.failed[0], result("fail", 20)]
         records = [failure(20, 22)]
         base = previous(14)
-        self.decides(diagnosing(results, records, progress=progress(records, base)),
-                     "stop", ESCALATED, [STUCK])
+        for given in (results, results[::-1]):
+            self.decides(diagnosing(given, records, progress=progress(records, base)),
+                         "stop", ESCALATED, [STUCK])
         empty_commit = [self.failed[0], result("fail", 20, evidence_refs=["commit-c2"])]
         self.decides(diagnosing(empty_commit, records, progress=progress(records, base)),
                      "stop", ESCALATED, [STUCK])
@@ -702,6 +711,7 @@ class ProgressTest(EngineCase):
 
     def test_PR_01_to_PR_05_deltas(self):
         self.assertTrue(self.stuck())
+        self.assertTrue(self.stuck(base=previous(decided_in_state="PR_CONVERGING")))
         self.assertFalse(self.stuck(base=previous(artifact_ref=OLD_TREE)))
         self.assertFalse(self.stuck(base=previous(verdicts={"D": "pass"})))
         self.assertFalse(self.stuck(resolved={"b1"}))
@@ -726,7 +736,8 @@ class ProgressTest(EngineCase):
         assess_progress(**values)
         for name, bad_values in {
             "previous_decision": [None, FIRST_ITERATION, decision_object()],
-            "current_records": [[], None, [{}]],
+            "current_records": [[], None, [{}], [failure(10, 12, failure_ref=[])],
+                                [dataclasses.replace(failure(10, 12), fingerprint=[])]],
             "current_verdicts": [{}, None, {D: "inconclusive"}, {"D": "fail"}],
             "resolved_blockers": [None, "b1"], "introduced_blockers": [None, "b1"],
         }.items():
@@ -749,6 +760,9 @@ class ProgressTest(EngineCase):
         del without["artifact_ref"]
         self.rejects("artifact_ref", make_previous_decision,
                      decision=without, event_ref=ref("e"), observed_seq=5)
+        for empty in ("", None):
+            with self.subTest(artifact_ref=empty):
+                self.rejects("artifact_ref", previous, artifact_ref=empty)
 
     def test_PR_17_decision_object_not_its_payload(self):
         event = accepted_stream()[-1]

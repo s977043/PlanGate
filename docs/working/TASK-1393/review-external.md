@@ -427,6 +427,30 @@ R1・R2 とは別の独立エージェント 2 体。報告は major 3 / minor 8
 
 **収束と残り**: 新しいクラスが出ないので打ち切る。R4 の後に表の条件は変えていない。R-166〜R-173 の是正は簡易 C-1 で作成者が照合しただけで、独立レビューを受けていない。レビュアーは作成者と同じ系列のモデル（Claude）。
 
+## S1 の実装レビュー（V-3）
+
+### S1 R1（2026-12-25 / `e8357016`）
+
+実装していない独立エージェント 2 体（実装者と同じ系列のモデル、Claude）。**critical 0 / major 0 / minor 6 / info 6**（重複 1 件を統合した後の件数）。
+
+- fail-open の観点: 計画の規則から書いた参照モデルと比べ、乱数 182,683 件と列挙 104,844 件で不一致 0。参照モデルは実装を読んだ後に書かれた。値の型・ref の形・件数上限は、別に不正値を入れて確かめた。
+- 計画とテストの照合: S1 の 152 件で、期待値の違いや枝の欠けは無い。CI での実行（DC-20 の一部）は未確認。
+
+| ID | severity | 指摘 | 対応 |
+|---|---|---|---|
+| R-174 | minor | P-1 は `failure_ref` の集合だけを比べる。同じ `failure_ref` で fingerprint の違う FailureRecord から作った assessment が通り、NO_PROGRESS が repair になる | **直していない**。実装は P-1 の文のとおりで、直すには plan の改訂が要る。accepted event では、id の重複を #1391 が拒否するので起きない。呼び出し側の写し間違いで起きる |
+| R-175 | minor | `assess_progress` に文字列でない `failure_ref` / `fingerprint` を渡すと `TypeError` が漏れる | `DecisionInputError` にした |
+| R-176 | minor | 「最新の FAIL」が渡す順序に依存しないことを検査していない | DD-10 を逆順でも実行 |
+| R-177 | minor | fingerprint の「重複なし」と「有効な FR だけ数える」を検査していない | DI-43 に構成を 1 つ追加 |
+| R-178 | minor | `PR_CONVERGING` の decision を基準点にする正常系と、空の `artifact_ref` の拒否を検査していない | PR-01 / PR-16 に追加 |
+| R-179 | minor | §13.1 の移行状況に `ratchet.py` が無い | 追加 |
+| R-180 | info | module 先頭のコメントが、S2 の byte 検査まで成り立つと読める | S2 で入ると書いた |
+| R-181 | info | `make_previous_decision` は前の値の sha256 形を見ない | 直していない。計画が挙げる拒否の条件に無く、前の値は DecisionInput に載らない。形の違う値は一致しないので、NO_PROGRESS に届かず repair になる |
+| R-182 | info | `PreviousDecision` の直接の構築と `vars(obj)[...] =` で検査を迂回できる | 直していない。factory 専用の型は計画の 3 つで、意図的な迂回は脅威モデルの外 |
+| R-183 | info | 計画に明記の無い、厳しい側の検査が 3 つある（`evidence_refs` の型、`observed_seq >= 1`、Decision の stop reason の語彙） | 残す。handoff に開示 |
+| R-184 | info | TA-102 は `def` だけを見るので、`artifact_verdicts = lambda …` は見つからない | 直していない。以前からの範囲で、DC-23 の対象外 |
+| R-185 | info | `tests/test_certification_shadow_spec.py` のコメント「expected future #1393 …」が古い | 直していない。S1 で変えてよいのは docstring だけ |
+
 ## 監査表（追記専用）
 
 | R-ID | status | reflected_in(commit) | notes |
@@ -493,3 +517,6 @@ R1・R2 とは別の独立エージェント 2 体。報告は major 3 / minor 8
 | R-150〜R-157 | reflected（plan Revision 2.11、C-2 R3） | 本ブランチ | 簡易 C-1 で照合。独立レビューは受けていない。`READ-4` の文を改め、`READ-6` を追加 |
 | R-158〜R-165 | reflected（plan Revision 2.11、`c6afde1c` の独立確認） | 本ブランチ | R-150 の是正漏れ。C-2 R4 で表の箇所に major なし |
 | R-166〜R-173 | reflected（plan Revision 2.11、C-2 R4） | 本ブランチ | 簡易 C-1 で照合。独立レビューは受けていない |
+| R-175〜R-180 | reflected（S1 の実装レビュー R1） | `Refs: R-175` を持つ commit | 変異で検出を確認 |
+| R-174, R-181, R-182, R-184, R-185 | open（既知の制限として handoff に記載） | — | R-174 を直すには plan の改訂が要る。Human の判断 |
+| R-183 | accepted（開示） | — | 厳しくする側の追加 |

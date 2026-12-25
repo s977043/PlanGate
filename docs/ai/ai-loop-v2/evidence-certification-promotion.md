@@ -622,7 +622,7 @@ Result of the preflight, re-run in #1393 S1 (2026-12-25):
 |------|--------|
 | owner-backed Decision contract | present: `decision_engine.py` |
 | stable public verdict derivation | present: `artifact_verdicts(...)`. TA-102 allows its definition only in that file |
-| caller / fixture migration | not done: `delivery_runtime.py` and `test_delivery_v2.py` still use `decision_core.py` (#1395 S4) |
+| caller / fixture migration | not done: `delivery_runtime.py` and `test_delivery_v2.py` still use `decision_core.py` (#1395 S4), and so does `ratchet.py` (#1393 S4) |
 | static execution-boundary coverage | `scripts/ai-loop/check_exec_boundary.py` does not scan `scripts/ai-loop-v2/`. The import allowlist test of #1393 covers `decision_engine.py` and `limits.py` only, not a Certification module |
 
 Certification stays in **Mode A**: no runtime caller uses the owner-backed core yet, and no boundary check covers a Certification module. Mode B (live owner parity and shadow on/off equivalence) belongs to #1467, which re-runs this preflight at its start.
