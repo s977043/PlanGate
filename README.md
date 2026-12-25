@@ -122,8 +122,6 @@ flowchart LR
     style L5 fill:#ffd6a5
 ```
 
-> **画像更新について**: 既存の [`docs/assets/harness-plangate-readme-dark-v2.png`](docs/assets/harness-plangate-readme-dark-v2.png) は v7〜v8.6 期の overview で、現時点でも有効です。v8.7.0 でリリースした段階的導入レベルと自己進化フレームを反映した新画像は、デザイン作業として別途検討します（実装フェーズ外）。
-
 ## 最新状態
 
 PlanGate は **v8.26.0**（Latest）です。更新前に [CHANGELOG](CHANGELOG.md) で過去の変更と検証判定への影響を確認してください。
@@ -166,6 +164,8 @@ sh ~/plangate/install.sh --dry-run   # 変更内容を確認（実行しない�
 ```
 
 > **前提**: `install.sh` の manifest 生成・アンインストールには `python3` が必要です（未導入時は明示エラーで停止します）。
+>
+> Hook を配線する場合は、EH-13（承認トークン書き込みガード）のために **`jq` と `sed`** が PATH に必要です（v8.19.0 から fail-closed）。どちらかがないと Edit / Write と Bash が `exit 2` で止まります。プラグインを導入するだけなら不要です（Hook は同梱されません）。詳細は [段階的導入ガイド §1](docs/staged-adoption-guide.md) と [CHANGELOG](CHANGELOG.md) を参照してください。
 
 ### Option C: `.claude/` を直接コピー
 
@@ -205,7 +205,7 @@ Plugin 単体では編集を強制停止できません。PlanGate 本体のル�
 | ------------ | ----------------------------------------------------------------------------------------- |
 | 計画先行     | PBI から plan / todo / test-cases を作り、承認前の実装を禁止する                          |
 | ゲート制御   | C-3（計画承認）と C-4（PR レビュー）で人間の判断点を固定する                              |
-| Hook 強制    | v8.5 では plan / approval / evidence / scope / review の不変条件を hook と CLI で検査する |
+| Hook 強制    | 配線すると plan / approval / evidence / scope / review の不変条件を hook と CLI で検査する（block か警告かは hook ごとに異なる） |
 | 検証内蔵     | L-0 / V-1〜V-4 により、実装後の検証をワークフローに組み込む                               |
 | 状態の永続化 | `docs/working/TASK-XXXX/` に計画、レビュー、検証、handoff を残す                          |
 | 実行層の分離 | v7 では Workflow / Skill / Agent を分け、再利用性と拡張性を高める                         |
@@ -378,7 +378,7 @@ sh tests/hooks/run-tests.sh
 | スイート                   |               件数 | 主な検証対象                                                                                     |
 | -------------------------- | -----------------: | ------------------------------------------------------------------------------------------------ |
 | `tests/run-tests.sh`       | 全 PASS（CI 検証） | CLI、Workflow DSL、schema validate、eval、metrics v1、reporting、provider dispatch、fixture 検証 |
-| `tests/hooks/run-tests.sh` | 全 PASS（CI 検証） | EH-1〜EH-9 / EHS-1〜EHS-3、default / strict / bypass の 3 mode 挙動                              |
+| `tests/hooks/run-tests.sh` | 全 PASS（CI 検証） | Hook スクリプトの default / strict / bypass の 3 mode 挙動                                       |
 
 主な検証対象:
 
@@ -437,7 +437,7 @@ PlanGate のガバナンスワークフローはプロバイダに依存しな�
 | Provider    | 役割                                                                     | 状態                                                                                                                 |
 | ----------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | Claude Code | 計画生成、exec オーケストレーション                                      | 完全対応                                                                                                             |
-| Codex CLI   | 外部レビュー（既定、C-2 / V-3）、exec 実装エージェント（既定）、並列実行 | 完全対応 (**物理 hook parity 達成済**)                                                                               |
+| Codex CLI   | 外部レビュー（既定、C-2 / V-3）、exec 実装エージェント（既定）、並列実行 | 対応（ただし Codex 側の Hook は[登録 0 件で発火しない](docs/ai/settings-wiring-contract.md)、2026-08-13 実測） |
 | Gemini CLI  | 外部レビュー                                                             | 対応済み — `PLANGATE_EXTERNAL_REVIEWER=gemini plangate review`                                                       |
 | OpenCode    | 実装エージェント                                                         | 対応済み — `PLANGATE_IMPL_AGENT=opencode plangate exec`                                                              |
 | Cursor      | 実装エージェント                                                         | 部分対応 — [RFC](docs/rfc/provider-cursor.md) / [クイックスタート](docs/cursor/quickstart.md) / `.cursor/hooks.json` |
@@ -462,7 +462,7 @@ PlanGate のガバナンスワークフローはプロバイダに依存しな�
 | [docs/ai/eval-runner.md](docs/ai/eval-runner.md)                                                       | `bin/plangate eval` による機械評価 CLI 仕様                                                |
 | [docs/ai/responsibility-boundary.md](docs/ai/responsibility-boundary.md)                               | CLAUDE.md / Skill / Hook の責務境界                                                        |
 | [docs/ai/tool-policy.md](docs/ai/tool-policy.md)                                                       | phase 別 allowed_tools 定義                                                                |
-| [docs/ai/hook-enforcement.md](docs/ai/hook-enforcement.md)                                             | v8.5 の Hook enforcement 10/10 実装状態                                                    |
+| [docs/ai/hook-enforcement.md](docs/ai/hook-enforcement.md)                                             | Hook ごとの既定挙動（warn / block）と配線状態                                              |
 | [docs/cursor/quickstart.md](docs/cursor/quickstart.md)                                                 | Cursor 向け導入（Level 1–3）                                                               |
 | [docs/rfc/provider-cursor.md](docs/rfc/provider-cursor.md)                                             | Cursor Provider RFC                                                                        |
 | [docs/plangate-plugin-migration.md](docs/plangate-plugin-migration.md)                                 | Claude Code plugin としての利用・移行                                                      |

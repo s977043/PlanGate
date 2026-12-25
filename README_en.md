@@ -122,8 +122,6 @@ flowchart LR
     style L5 fill:#ffd6a5
 ```
 
-> **About image updates**: The existing [`docs/assets/harness-plangate-readme-dark-v2.png`](docs/assets/harness-plangate-readme-dark-v2.png) is a v7-v8.6-era overview and remains valid. A new image reflecting the staged adoption levels and self-evolution frame shipped in v8.7.0 will be considered separately as a design task (outside this implementation phase).
-
 ## Current Status
 
 As of **v8.26.0** (Latest), see the [CHANGELOG](CHANGELOG.md) for release history and changes to verification verdicts before upgrading.
@@ -135,7 +133,7 @@ As of **v8.26.0** (Latest), see the [CHANGELOG](CHANGELOG.md) for release histor
 | **Required**    | git / POSIX sh (bash/zsh) / python3                       | `bin/plangate` CLI and hook foundation                                                                     |
 | **Recommended** | [Claude Code](https://docs.claude.com/claude-code)        | Main path for plan generation and exec (via slash commands)                                                |
 | **Optional**    | [gh CLI](https://cli.github.com/)                         | PR/issue operations (C-4 gate via GitHub)                                                                  |
-| **Optional**    | [Codex CLI](https://github.com/openai/codex)              | exec implementation agent (default) / C-2 / V-3 external review                                            |
+| **Optional**    | [Codex CLI](https://github.com/openai/codex)              | exec implementation agent (default) / C-2 / V-3 external review (guarded execution via `scripts/codex-guarded.sh` recommended) |
 | **Optional**    | [Gemini CLI](https://github.com/google-gemini/gemini-cli) | Parallel external review                                                                                   |
 | **Optional**    | [Cursor](https://cursor.com/)                             | `PLANGATE_IMPL_AGENT=cursor` (partial support, [docs/rfc/provider-cursor.md](docs/rfc/provider-cursor.md)) |
 
@@ -167,7 +165,7 @@ sh ~/plangate/install.sh --dry-run   # preview changes without applying
 
 > Hook registration is project-specific. In the PlanGate repository, preview changes with `bin/plangate doctor --fix --dry-run`. This does not repair a separate project. Test both allowed and blocked edits in a disposable project before relying on enforcement.
 >
-> **Prerequisites**: EH-13 (approval-token write guard) requires **`jq` and `sed`** on PATH (fail-closed since v8.19.0). Without either, Edit / Write and Bash are blocked with `exit 2`. Not required if you only install the plugin (it ships no hooks). See [staged adoption guide §1](docs/staged-adoption-guide.md) and [CHANGELOG](CHANGELOG.md).
+> **Prerequisites**: `python3` is required for `install.sh` manifest generation and uninstall (it stops with an error if missing). If you wire the hooks, EH-13 (approval-token write guard) also requires **`jq` and `sed`** on PATH (fail-closed since v8.19.0). Without either, Edit / Write and Bash are blocked with `exit 2`. Not required if you only install the plugin (it ships no hooks). See [staged adoption guide §1](docs/staged-adoption-guide.md) and [CHANGELOG](CHANGELOG.md).
 
 ### Option C: Copy `.claude/` directly
 
@@ -202,7 +200,7 @@ Plan-first is the starting point; gate control, hook enforcement, and built-in v
 | ------------------------- | ---------------------------------------------------------------------------------------- |
 | Plan-first                | PBI → plan / todo / test-cases before any code                                           |
 | Gate control              | C-3 plan approval and C-4 PR review fix human decision points                            |
-| Hook enforcement          | v8.5 checks plan / approval / evidence / scope / review invariants through hooks and CLI |
+| Hook enforcement          | When wired, hooks and the CLI check plan / approval / evidence / scope / review invariants (block or warn depends on the hook) |
 | Built-in verification     | L-0 lint fix, V-1 acceptance check, V-3 external review                                  |
 | Persistent artifacts      | `docs/working/TASK-XXXX/` keeps plan, review, tests, handoff                             |
 | Separated execution layer | v7: Workflow / Skill / Agent separated for reusability                                   |
@@ -354,7 +352,7 @@ Test status (latest):
 | Suite                      |                  Count | Main coverage                                                                                          |
 | -------------------------- | ---------------------: | ------------------------------------------------------------------------------------------------------ |
 | `tests/run-tests.sh`       | all PASS (CI-verified) | CLI, Workflow DSL, schema validate, eval, metrics v1, reporting, provider dispatch, fixture validation |
-| `tests/hooks/run-tests.sh` | all PASS (CI-verified) | EH-1 to EH-9 / EHS-1 to EHS-3, default / strict / bypass mode behavior                                 |
+| `tests/hooks/run-tests.sh` | all PASS (CI-verified) | Hook script behavior in default / strict / bypass modes                                                |
 
 Main coverage:
 
@@ -413,7 +411,7 @@ The gate mechanism, artifact schemas, and `run.ndjson` log format work independe
 | Provider    | Role                                                                                     | Status                                                                                                        |
 | ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Claude Code | Plan generation, exec orchestration                                                      | Fully supported                                                                                               |
-| Codex CLI   | External review (default, C-2 / V-3), exec implementation agent (default), parallel exec | Fully supported                                                                                               |
+| Codex CLI   | External review (default, C-2 / V-3), exec implementation agent (default), parallel exec | Supported, but Codex-side hooks [are not registered and do not fire](docs/ai/settings-wiring-contract.md) (measured 2026-08-13) |
 | Gemini CLI  | External review                                                                          | Supported — `PLANGATE_EXTERNAL_REVIEWER=gemini plangate review`                                               |
 | OpenCode    | Implementation agent                                                                     | Supported — `PLANGATE_IMPL_AGENT=opencode plangate exec`                                                      |
 | Cursor      | Implementation agent                                                                     | Partial — [RFC](docs/rfc/provider-cursor.md) / [quickstart](docs/cursor/quickstart.md) / `.cursor/hooks.json` |
@@ -438,7 +436,7 @@ To contribute support for a new provider, see [CONTRIBUTING.md](CONTRIBUTING.md#
 | [docs/ai/eval-runner.md](docs/ai/eval-runner.md)                                                   | Machine evaluation CLI spec for `bin/plangate eval`                                         |
 | [docs/ai/responsibility-boundary.md](docs/ai/responsibility-boundary.md)                           | CLAUDE.md / Skill / Hook responsibility boundary                                            |
 | [docs/ai/tool-policy.md](docs/ai/tool-policy.md)                                                   | Phase-specific allowed_tools definition                                                     |
-| [docs/ai/hook-enforcement.md](docs/ai/hook-enforcement.md)                                         | v8.5 Hook enforcement 10/10 implementation status                                           |
+| [docs/ai/hook-enforcement.md](docs/ai/hook-enforcement.md)                                         | Default behavior (warn / block) and wiring status of each hook                              |
 | [docs/cursor/quickstart.md](docs/cursor/quickstart.md)                                             | Cursor setup (Level 1–3)                                                                    |
 | [docs/rfc/provider-cursor.md](docs/rfc/provider-cursor.md)                                         | Cursor Provider RFC                                                                         |
 | [docs/plangate-plugin-migration.md](docs/plangate-plugin-migration.md)                             | Using and migrating to Claude Code plugin                                                   |
