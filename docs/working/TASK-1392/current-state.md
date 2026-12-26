@@ -2,7 +2,7 @@
 
 > 更新: 2026-12-26
 
-> **2026-12-26 JST 現在**: exec。C-3 APPROVED。main `79a03f1f` を取り込み、第 1 便（Preflight と #1391 側の変更）を実施中。詳細は `status.md` の先頭の節。
+> **2026-12-26 JST 現在**: exec。C-3 APPROVED。main `79a03f1f` を取り込み、第 1 便（Preflight と #1391 側の変更）を commit 済み（push 前の差分照合待ち）。詳細は `status.md` の先頭の節。
 
 > **2026-12-24 JST 時点（4 回目の改訂、履歴）**: `77cfa65f` の独立レビューの指摘 6 件を R-220〜R-225 として plan 一式に反映。設計・上限・200 ms は不変。次は Human C-3（確認事項 9 件）。この改訂自体の独立レビューは未実施。
 
@@ -41,7 +41,7 @@
 
 ## 現在のタスク
 
-- 第 1 便: Preflight、`VALIDATOR_REF` /2、`resume_stream(adopt_prefix=)`、`TypeError` の明示的な拒否、ST-53a〜f
+- なし。第 1 便（Preflight、`VALIDATOR_REF` /2、`resume_stream(adopt_prefix=)`、ST-61、ST-53a〜f）は commit 済みで、push 前の差分照合待ち。ST-59b と ST-53c の schema 4 部分は第 2 便
 
 ## ブロッカー
 

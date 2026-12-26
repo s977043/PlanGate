@@ -20,6 +20,24 @@
 
 merge 後のテスト: `test_incremental` 14、`test_delivery_v2` 86、`test_decision_engine` 76、`test_ratchet` 49、`test_integration_shadow` 2 は OK。`test_run_store` は 80 件中 1 件 FAIL（ST-32a、同時 load の p95 0.252 秒 > 0.2 秒、ローカル）。store の変更前なので想定どおりの未達。
 
+### 第 1 便の結果（`984ffc4f` で測定）
+
+| 項目 | commit | 結果 |
+|---|---|---|
+| `VALIDATOR_REF` /2 と golden vector（ST-53a / 53b） | `cde47aac` | main `79a03f1f` の /1 を直接読み込み、同じ event で比較。遷移と 4 トークン conflict は /1 で拒否・/2 で受理、旧 conflict は逆。新旧混在は両方で拒否。既存 3 vector は不変。履歴検査の fixture は live の版から独立させた |
+| `resume_stream(adopt_prefix=)`（ST-59 / 59a） | `c39a6329` | `test_delivery_v2` が検証に渡す全 stream と golden vector で、結果・エラー・stage が既定と同じ。複製を省くのは prefix だけ |
+| ST-59b | `c39a6329` | **一部のみ**。返り値や draft を変えても再読込とファイルに影響しないこと、`StateConflict` が Snapshot を持たないことを確認。`run_store.py` から `True` を渡す部分と版不一致の部分は、schema 4 が前提なので第 2 便 |
+| 配列・オブジェクトの明示的な拒否（ST-61） | `33ea84d5` | 列挙された全フィールドで `EventContractError` / `ValidationRejected`。正しい値・未知の文字列・`null` の結果は /1 と同じ。拒否の vector を 10 件追加 |
+| ST-53c | `984ffc4f` | **一部のみ**。未対応の schema・余分なキーは拒否し、ファイルを置き換えない。schema 4 の部分（ST-52d / 52k）は第 2 便。棚卸しは未完了 |
+| ST-53d | — | `delivery_runtime.py` / `run_state.py` は `4350e420` と差分なし。4 トークンは `test_stale_cas_fails_closed` が確認。TA-87 / TA-93 PASS（期待値の変更なし） |
+| ST-53e / 53f | `984ffc4f` | PASS |
+
+- テスト: `test_run_store` 85、`test_incremental` 25、`test_delivery_v2` 86、`test_decision_engine` 76、`test_limits` 7、`test_ratchet` 49、`test_integration_shadow` 2 がすべて OK。TA-70 / 87 / 93 / 122 / 123 / 1393 は PASS。`validator_vectors.py`（base `79a03f1f`）は exit 0
+- 変異確認: 複製した作業ツリーで 41 件を注入し、すべて検出
+- ST-32a はこの時点のローカル計測では 0.154 秒で通ったが、同じ store のコードで直前に 0.252 秒で落ちている。**合格とはみなさない**（判定は CI の ST-32b）
+- plan との差: なし。plan.md の SHA-256 は `b785f5ff…` のまま
+- **残っている漏れ（ST-61 の一覧の外、未修正）**: `commit` で次の 2 つは今も生の `TypeError` になる。(1) `failure.evidence_refs` の要素が配列かオブジェクト (2) verification の `verifier_id` が配列かオブジェクトの Run で `MERGE_READY` を出す。`resume_stream` / `append_event` では (2) は契約エラーになる。承認された plan はフィールドを列挙しているので広げなかった。第 2 便で store が増分 API に移ると解消する見込みだが、未確認
+
 ## 2026-12-24 JST 4 回目の改訂（`77cfa65f` の独立レビューの反映）
 
 plan 一式だけを変更した。Human C-3 は未発行で、実装・main の取り込みは未実施。以下の過去記録に優先する。
@@ -135,6 +153,7 @@ Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。2026-12-23 の
 | 2026-12-24 09:50 | C-3 待ち | 200 ms の合否の範囲を狭める Human 決定と、両レーンの再レビューの指摘を反映（R-202〜R-219）。R-201 は完了。簡易 C-1 は **PASS with WARN**。Human の確認事項 9 件 |
 | 2026-12-24 15:02 | C-3 待ち | `77cfa65f` の独立レビューの指摘 6 件を反映（R-220〜R-225）。簡易 C-1 は **PASS with WARN**。Human の確認事項 9 件 |
 | 2026-12-26 12:21 | exec | C-3 APPROVED（Human、2026-12-25T06:43:57Z）を照合し、main `79a03f1f` を merge。第 1 便（#1391 側の変更）に着手 |
+| 2026-12-26 12:33 | exec | 第 1 便の実装とローカル検証が完了（`984ffc4f`）。push 前の差分照合待ち。ST-59b と ST-53c の schema 4 部分は第 2 便 |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 

@@ -54,7 +54,7 @@
 ## Preflight
 - [x] Human decisions R-017 (model B) / R-023 (#1402 run_state excluded) / R-029 (conflicts outside idempotency) / R-034 (Replan re-binding) / R-043 (ask #1391 for re-binding) / R-046 (no idempotency in the first slice) / R-049 (CAS on revision + position) — 2026-09-25
 - [x] Before execution recheck #1391 binding, segment rebind, projection and decision limits (#1393 PF-5). The branch-local state types are integration work after C-3.
-- [ ] After C-3 integrate main and prove ST-53a–f before non-test checkpoint reuse. Decouple test version fixtures from live version. Confirm /1 → /2 in the owner and vector file, including negative controls and a storage compatibility inventory.
+- [ ] (open: the schema "4" part of ST-53c and the storage inventory; the rest is done, see status.md) After C-3 integrate main and prove ST-53a–f before non-test checkpoint reuse. Decouple test version fixtures from live version. Confirm /1 → /2 in the owner and vector file, including negative controls and a storage compatibility inventory.
 - [x] Incremental API landed via #1735 at e987fec8. #1391 as a whole is not declared complete.
 - [x] exact base SHA: `79a03f1f7880f211c648110752ab9cc861986b5e`
 - [x] #1329 M-1/M-2/M-3 before/after scope (status.md; measure once more on the final diff)
@@ -84,8 +84,8 @@
 - [ ] Lock creation race: bounded retry on `ENOENT` (ST-55 / 55a; R-168) — rollback: revert this commit; no stored data
 - [ ] Node bound `MAX_SNAPSHOT_NODES` / `TERMINAL_RESERVE_NODES` on write and load (ST-56〜56e; R-162 / R-163) — rollback: revert this commit; removing the bound never makes a snapshot unreadable
 - [ ] `verified_prefix` passed as an event count, with the mutation control (ST-58; R-171) — rollback: reverted together with Replan B
-- [ ] #1391 `resume_stream(adopt_prefix=)`: skip the prefix copy in `_prepare` and `StreamState._accept`, default unchanged; `run_store.py` passes `True` (ST-59〜59b; R-176 / R-177) — rollback: stop passing `True` in `run_store.py`; no stored data and no `VALIDATOR_REF` change
-- [ ] #1391 explicit string check before set membership, with reject vectors at /2 (ST-61; R-178) — rollback: before merge, revert this commit; after merge keep it (the vectors stay, R-170)
+- [ ] #1391 `resume_stream(adopt_prefix=)`: skip the prefix copy in `_prepare` and `StreamState._accept`, default unchanged (done: ST-59 / 59a, `c39a6329`); `run_store.py` passes `True` (open: rest of ST-59b, with schema "4") (R-176 / R-177) — rollback: stop passing `True` in `run_store.py`; no stored data and no `VALIDATOR_REF` change
+- [x] #1391 explicit string check before set membership, with reject vectors at /2 (ST-61; R-178) — rollback: before merge, revert this commit; after merge keep it (the vectors stay, R-170)
 - [ ] Per-commit limits, nesting 12 and integer range on create / commit / conflict (ST-57, ST-64〜64d; R-186 / R-205) — rollback: revert this commit; the per-commit limits and the integer range are write-side only, and a snapshot written under nesting 12 loads under a higher limit
 - [ ] Closed outcomes for `transition`, `binding`, `rebinding`, `halt_run` reason and evidence (ST-65 / 65a, ST-66〜66b; R-193 / R-194 / R-206 / R-217) — rollback: revert this commit; existing halt markers stay valid
 - [ ] Reserve until termination for events, bytes and nodes, one step in `PR_CONVERGING` only (ST-60〜60g; R-175 / R-187 / R-216 / R-222) — rollback: revert this commit; stored snapshots stay readable (the reserve is a write-side check)
