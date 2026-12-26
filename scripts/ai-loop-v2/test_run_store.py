@@ -3100,6 +3100,70 @@ class PerformanceTests(StoreCase):
                     self.assertLessEqual(measured, RS.PERF_P95_SECONDS, times)
 
 
+class LatencyVerdictTests(unittest.TestCase):
+    """The verdict of perf_run_store.py (ST-32b) on made-up durations; nothing is measured here."""
+
+    def setUp(self):
+        import perf_run_store
+
+        self.perf = perf_run_store
+        self.durations = {key: [0.1] * 40 for key in perf_run_store.EXPECTED}
+        self.judged = next(key for key in perf_run_store.EXPECTED if key[0] == "judged")
+        self.recorded = next(key for key in perf_run_store.EXPECTED if key[0] == "recorded")
+
+    def code(self, errors=(), gate=True):
+        rows = [self.perf.group_row(*key, seconds) for key, seconds in self.durations.items()]
+        return self.perf.judge(rows, errors, gate)[0]
+
+    def test_expected_groups(self):
+        groups = [key[0] for key in self.perf.EXPECTED]
+        self.assertEqual((groups.count("judged"), groups.count("recorded")), (84, 40))
+        self.assertEqual(len(set(self.perf.EXPECTED)), 124)
+        self.assertEqual(self.code(), 0)
+
+    def test_a_missing_or_failed_group_is_incomplete(self):
+        for key in (self.judged, self.recorded):
+            with self.subTest(group=key[0]):
+                seconds = self.durations.pop(key)
+                self.assertEqual(self.code(), 2)
+                self.assertEqual(self.code(gate=False), 2)
+                self.durations[key] = seconds
+        self.assertEqual(self.code(errors=["fixture"]), 2)
+        self.durations["judged", "another shape", "load"] = [0.1] * 40
+        self.assertEqual(self.code(), 2)
+
+    def test_only_judged_groups_have_a_limit(self):
+        self.durations[self.judged] = [0.2] * 40
+        self.assertEqual(self.code(), 0)
+        self.durations[self.judged] = [0.2000001] * 40
+        self.assertEqual(self.code(), 1)
+        self.assertEqual(self.code(gate=False), 0)
+        del self.durations[self.recorded]
+        self.assertEqual(self.code(), 2)
+        self.durations[self.judged], self.durations[self.recorded] = [0.1] * 40, [0.9] * 40
+        self.assertEqual(self.code(), 0)
+
+    def test_the_38th_of_40_decides(self):
+        self.durations[self.judged] = [0.9, 0.8] + [0.1] * 38
+        self.assertEqual(self.code(), 0)
+        row = self.perf.group_row(*self.judged, self.durations[self.judged])
+        self.assertEqual((row["n"], row["p95"], row["max"]), (40, 0.1, 0.9))
+        self.durations[self.judged] = [0.9, 0.8, 0.7] + [0.1] * 37
+        self.assertEqual(self.code(), 1)
+
+    def test_forty_samples_when_judged(self):
+        self.durations[self.recorded] = [0.1] * 39
+        self.assertEqual(self.code(), 2)
+        self.assertEqual(self.code(gate=False), 0)
+        for gate in ({"RUN_STORE_PERF_GATE": "1"}, {}):
+            with self.subTest(gate=gate), mock.patch.dict(os.environ, gate), \
+                    mock.patch.object(self.perf, "fixtures") as fixtures, mock.patch("sys.stderr"):
+                if not gate:
+                    os.environ.pop("RUN_STORE_PERF_GATE", None)
+                self.assertEqual(self.perf.main(["--samples", "39", "--out", os.devnull]), 2)
+                fixtures.assert_not_called()
+
+
 class StaticBoundaryTests(unittest.TestCase):
     def test_run_store_has_no_event_logic_copy(self):
         source = (HERE / "run_store.py").read_text(encoding="utf-8")
