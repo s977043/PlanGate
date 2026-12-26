@@ -12,7 +12,9 @@ exit 2
 # docs/working/TASK-1393/plan.md.
 #
 # Guaranteed: a Decision follows from its DecisionInput, and every rule that can be checked
-# on the DecisionInput alone holds, except the byte limit of I-11 (slice S2, #1623).
+# on the DecisionInput alone holds. The byte limit of I-11 covers the whole event only while
+# run_id, event_seq and revision stay within what ENVELOPE_OVERHEAD was measured with (a run_id
+# of 68 ASCII characters that need no JSON escape, a seq and a revision of 4 digits).
 # Not guaranteed: that the DecisionInput reflects the event stream. A result, FailureRecord
 # or DENIED verdict that the caller leaves out, or copies wrongly, is not detected here; that
 # is #1422 B-1 to B-13 and the #1395 audit. Loops are bounded by the #1395 budget, not here.
@@ -25,7 +27,10 @@ from dataclasses import InitVar, dataclass, fields
 from enum import Enum
 from re import fullmatch
 
-from limits import MAX_INPUT_REFS, MAX_REF_CHARS, MAX_REQUIRED_VERIFIERS
+from limits import (
+    DECISION_FIXED_OVERHEAD, ENVELOPE_OVERHEAD, MAX_DECISION_EVENT_BYTES, MAX_INPUT_REFS,
+    MAX_REF_CHARS, MAX_REQUIRED_VERIFIERS,
+)
 
 KINDS = frozenset({"deterministic", "specification", "independent_model", "policy"})
 STATUSES = frozenset({"pass", "fail", "unavailable", "inconclusive"})
@@ -440,6 +445,23 @@ def _check_forms(refs, verifier_ids):
                  "I-11: verifier_id is not ASCII of 1 to MAX_REF_CHARS characters")
 
 
+def _encoded_size(value):
+    """Bytes of run_event.canonical_bytes(value) for ASCII strings, integers, lists and dicts."""
+    if type(value) is int:
+        try:
+            return len(str(value))
+        except ValueError:  # Python limits the digits of str(int); #1391 cannot encode it either.
+            return MAX_DECISION_EVENT_BYTES + 1
+    if type(value) is str:
+        return 2 + sum(
+            2 if char in '"\\\b\t\n\f\r' else 6 if char < " " else 1 for char in value)
+    if type(value) is dict:
+        items = [_encoded_size(key) + 1 + _encoded_size(item) for key, item in value.items()]
+    else:
+        items = [_encoded_size(item) for item in value]
+    return 2 + sum(items) + max(len(items) - 1, 0)
+
+
 def _check_sequences(events, contract_bound_seq, input_last_event_seq):
     sequences = [seq for _, seq in events]
     _require(type(input_last_event_seq) is int, "I-9: input_last_event_seq is not an integer")
@@ -537,18 +559,32 @@ def make_decision_input(
                  "PR_CONVERGING: no FailureRecord and no progress without a required FAIL")
 
     effective = _effective(records)
+    verdicts = artifact_verdicts(
+        required_verifiers=required, verification_results=results,
+        current_artifact_ref=current_artifact_ref, contract_bound_seq=contract_bound_seq)
     if type(progress) is ProgressAssessment:
         _require(progress.current_artifact_ref == current_artifact_ref,
                  "P-1: progress was assessed on another artifact")
         _require(progress.current_failure_refs == {record.failure_ref for record in effective},
                  "P-1: progress was assessed on other FailureRecords")
-        verdicts = artifact_verdicts(
-            required_verifiers=required, verification_results=results,
-            current_artifact_ref=current_artifact_ref, contract_bound_seq=contract_bound_seq)
         _require(progress.current_verdicts == frozenset(verdicts.items()),
                  "P-3: progress was assessed on other verdicts")
-    _require(len(events) + len({record.fingerprint for record in effective}) <= MAX_INPUT_REFS,
+    fingerprints = {record.fingerprint for record in effective}
+    _require(len(events) + len(fingerprints) <= MAX_INPUT_REFS,
              "I-11: input refs and fingerprints exceed MAX_INPUT_REFS")
+    # The keys of decision_made that the input fixes. The enclosing braces are part of
+    # ENVELOPE_OVERHEAD, and the comma before the other keys is part of DECISION_FIXED_OVERHEAD.
+    input_part = _encoded_size({
+        "decided_in_state": lifecycle_state,
+        "input_last_event_seq": input_last_event_seq,
+        "contract_bound_seq": contract_bound_seq,
+        "artifact_ref": current_artifact_ref,
+        "verdicts": {verifier_id: verdict for (verifier_id, _), verdict in verdicts.items()},
+        "failure_fingerprints": list(fingerprints),
+        "inputs": [event_ref for event_ref, _ in events],
+    }) - 2
+    _require(input_part + DECISION_FIXED_OVERHEAD + ENVELOPE_OVERHEAD <= MAX_DECISION_EVENT_BYTES,
+             "I-11: the decision_made event can exceed MAX_DECISION_EVENT_BYTES")
 
     return DecisionInput(
         _FACTORY, lifecycle_state=lifecycle_state, current_artifact_ref=current_artifact_ref,
