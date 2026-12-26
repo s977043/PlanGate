@@ -51,6 +51,8 @@ TERMINAL_RESERVE_BYTES = MAX_DECISION_EVENT_BYTES + len(
 )
 MAX_EVENT_DEPTH = 12  # nested containers, the RunEvent object counted as 1
 INTEGER_MIN, INTEGER_MAX = -2**63, 2**63 - 1
+MAX_COMMIT_NODES = 8192  # of one new envelope; checked on write only, as is the next
+MAX_COMMIT_BYTES = 2 * 1024 * 1024
 MAX_CONFLICTS_PER_POSITION = 8
 LOCK_WAIT_TIMEOUT = 5.0
 PERF_P95_SECONDS = 0.2
@@ -214,16 +216,21 @@ def _parse_json(raw: bytes):
     )
 
 
-def _check_depth(value, level):
-    """Reject containers nested beyond MAX_EVENT_DEPTH; `value` itself is at `level`."""
-    layer = [value]
+def _count_values(value, level):
+    """JSON values in the parsed `value`, itself included; object keys do not count.
+
+    Containers nested beyond MAX_EVENT_DEPTH are refused; `value` itself is at `level`.
+    """
+    count, layer = 0, [value]
     while layer:
+        count += len(layer)
         containers = [node for node in layer if type(node) in (dict, list)]
         if containers and level > MAX_EVENT_DEPTH:
             raise SnapshotInvalid("event nested beyond MAX_EVENT_DEPTH", "encoding")
         layer = [child for node in containers
                  for child in (node.values() if type(node) is dict else node)]
         level += 1
+    return count
 
 
 def _decode_snapshot(raw: bytes, run_id):
@@ -244,7 +251,7 @@ def _decode_snapshot(raw: bytes, run_id):
         raise SnapshotInvalid("snapshot_ref mismatch", "encoding")
     if raw != canonical_file:
         raise SnapshotInvalid("snapshot is not canonically encoded", "encoding")
-    _check_depth(doc["transactions"], -2)  # transactions > envelope > events > event at 1
+    _count_values(doc["transactions"], -2)  # transactions > envelope > events > event at 1
     try:
         return _derive(run_id, doc["transactions"], tx_bytes=tx_bytes, ref=ref)
     except (_FoldError, EventContractError) as exc:
@@ -688,12 +695,22 @@ def _check_capacity(transactions, data, terminal):
         raise SnapshotCapacityExceeded(f"{count} events / {len(data)} bytes")
 
 
+def _check_envelope(envelope):
+    """Per-commit limits on the new envelope as it is stored (R-186); returns its bytes."""
+    data = canonical_bytes(envelope)
+    count = _count_values(envelope, -1)
+    if count > MAX_COMMIT_NODES or len(data) > MAX_COMMIT_BYTES:
+        raise SnapshotCapacityExceeded(f"one commit: {count} values / {len(data)} bytes")
+    return data
+
+
 def _write_transactions(call, old_view, envelope, validated_stream=None):
+    envelope_bytes = _check_envelope(envelope)
     if old_view is None:
-        transactions, tx_bytes = [envelope], canonical_bytes([envelope])
+        transactions, tx_bytes = [envelope], b"[" + envelope_bytes + b"]"
     else:
         transactions = [*old_view["_stored"], envelope]
-        tx_bytes = old_view["_tx_bytes"][:-1] + b"," + canonical_bytes(envelope) + b"]"
+        tx_bytes = old_view["_tx_bytes"][:-1] + b"," + envelope_bytes + b"]"
     ref, data = _frame(call.run_id, tx_bytes)
     try:
         view = _derive(call.run_id, transactions, validated_stream, tx_bytes=tx_bytes, ref=ref)
@@ -730,28 +747,37 @@ def _check_drafts(drafts):
 
 
 def _members(node):
-    if type(node) is list:
-        yield from node
-        return
-    for key, value in node.items():
-        if type(key) is not str:
-            raise ValidationRejected("object key is not a string")
-        yield value
+    if type(node) is dict:
+        yield from node.items()
+    else:
+        for value in node:
+            yield "", value
 
 
-def _check_values(value):
-    """Accept only what JSON can hold and read back; `value` is at nesting level 1.
+def _check_values(*values):
+    """Accept only what JSON can hold and read back; each value is at nesting level 1.
 
-    Exact types: bool is not an integer here, and a tuple is not a list. Depth-first,
-    and a container is checked for depth on entry, so a list in itself ends the walk.
+    Exact types: bool is not an integer here, and a tuple is not a list. One budget
+    covers all `values`, and a shared object counts at every occurrence. `size` is a
+    lower bound of the encoded bytes, so nothing has to be encoded to stop early.
+    Depth-first, and a container is checked for depth on entry, before it is counted,
+    so a list in itself is a depth error (R-183 / R-210).
     """
-    stack = [iter((value,))]
+    count = size = 0
+    stack = [_members(values)]
     while stack:
-        for node in stack[-1]:
+        for key, node in stack[-1]:
+            if type(key) is not str:
+                raise ValidationRejected("object key is not a string")
             kind = type(node)
-            if kind is dict or kind is list:
-                if len(stack) > MAX_EVENT_DEPTH:
-                    raise ValidationRejected("nested beyond MAX_EVENT_DEPTH")
+            is_container = kind is dict or kind is list
+            if is_container and len(stack) > MAX_EVENT_DEPTH:
+                raise ValidationRejected("nested beyond MAX_EVENT_DEPTH")
+            count += 1
+            size += len(key) + (len(node) if kind is str else 0)
+            if count > MAX_COMMIT_NODES or size > MAX_COMMIT_BYTES:
+                raise SnapshotCapacityExceeded("request above MAX_COMMIT_NODES / MAX_COMMIT_BYTES")
+            if is_container:
                 stack.append(_members(node))
                 break
             if kind is int:
@@ -856,8 +882,7 @@ def commit(runtime_root, run_id, expected_revision, expected_position, event_dra
             ]:
                 raise ValidationRejected("harness_manifest_ref cannot change")
             binding.update(rebinding)
-        for value in event_drafts:
-            _check_values(value)
+        _check_values(*event_drafts)
         stream = list(view["events"])
         events = []
         context = {"run_id": run_id, "revision": revision, **binding}

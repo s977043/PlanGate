@@ -31,7 +31,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import run_store as RS  # noqa: E402
-from limits import MAX_DECISION_EVENT_BYTES  # noqa: E402
+from limits import MAX_DECISION_EVENT_BYTES, MAX_INPUT_REFS  # noqa: E402
 from run_event import canonical_bytes, digest, finalize_event, validate_stream  # noqa: E402
 from run_evidence import project_run_evidence  # noqa: E402
 
@@ -429,9 +429,7 @@ NOT_ROUND_TRIPPED = {"NaN": math.nan, "Infinity": math.inf, "integer keys": {2: 
 FREE_ITEM_LEVEL = 4  # event > payload > evidence_delta > item
 
 
-class WriteCheckTests(StoreCase):
-    """What a write accepts is what the next load reads (R-166 / R-167 / R-173)."""
-
+class WriteCheckBase(StoreCase):
     def assert_refused(self, outcome, call):
         before = self.files()
         with self.assertRaises(outcome) as caught:
@@ -441,6 +439,10 @@ class WriteCheckTests(StoreCase):
 
     def commit(self, *drafts):
         return RS.commit(self.root, RID, 0, 1, list(drafts))
+
+
+class WriteCheckTests(WriteCheckBase):
+    """What a write accepts is what the next load reads (R-166 / R-167 / R-173)."""
 
     def test_st54_values_that_do_not_round_trip(self):
         self.create()
@@ -551,6 +553,178 @@ class WriteCheckTests(StoreCase):
         stored = self.commit(rdraft([2**63 - 1, -2**63, True]), convergence(2**63 - 1))["snapshot"]
         self.assertEqual(stored, RS.load_run(self.root, RID))
         self.assertIs(stored["events"][1]["payload"]["evidence_delta"][2], True)
+
+
+def count_values(node):
+    children = node.values() if isinstance(node, dict) else node if isinstance(node, list) else ()
+    return 1 + sum(map(count_values, children))
+
+
+SHORT_IDS = [chr(code) for code in range(0x20, 0x80) if chr(code) not in '"\\']
+SHORT_IDS += [first + second for first in SHORT_IDS for second in SHORT_IDS]
+
+
+def densest_decision(context, last_seq, state):
+    """The terminal Decision draft with the most values within MAX_DECISION_EVENT_BYTES.
+
+    `inputs` is bounded by count, `failure_fingerprints` only by the bytes, so the most
+    values come from 1- and 2-character ids. The refs in `inputs` must be registered.
+    """
+    value = terminal(last_seq, SHORT_IDS[:MAX_INPUT_REFS], state)
+    decision = value["payload"]["decision"]
+    decision.update(stop_reasons=["OSCILLATION"], verdicts={})
+    room = MAX_DECISION_EVENT_BYTES + 1 - len(canonical_bytes(finalize_event(value, context, last_seq + 1)))
+    for item in SHORT_IDS:
+        room -= len(item) + 3
+        if room < 0:
+            break
+        decision["failure_fingerprints"].append(item)
+    return value
+
+
+class CommitLimitTests(WriteCheckBase):
+    """Per-commit limits (R-186) and the early stop of the value walk (R-183)."""
+
+    def envelope(self, drafts, kind="commit", first_seq=2):
+        context = {"run_id": RID, "revision": 0, **BIND}
+        return {"kind": kind, "events": [
+            finalize_event(value, context, seq) for seq, value in enumerate(drafts, first_seq)]}
+
+    def filled(self, events, measure, limit, fill):
+        """`events` drafts whose envelope measures exactly `limit`."""
+        drafts = [rdraft([], n) for n in range(events)]
+        for value in drafts[:-1]:
+            value["payload"]["evidence_delta"] = fill(limit // events)
+        for _ in range(2):  # the second pass absorbs the change made by a non-empty list
+            short = limit - measure(self.envelope(drafts))
+            last = drafts[-1]["payload"]["evidence_delta"]
+            size = short + (len(last[0]) if last and isinstance(last[0], str) else len(last))
+            drafts[-1]["payload"]["evidence_delta"] = fill(size)
+        self.assertEqual(measure(self.envelope(drafts)), limit)
+        return drafts
+
+    def test_st64_exact_limits_on_commit(self):
+        self.assertEqual((RS.MAX_COMMIT_NODES, RS.MAX_COMMIT_BYTES), (8192, 2097152))
+        for name, measure, limit, fill in (
+            ("nodes", count_values, RS.MAX_COMMIT_NODES, lambda size: [0] * size),
+            ("bytes", lambda tx: len(canonical_bytes(tx)), RS.MAX_COMMIT_BYTES, lambda size: ["x" * size]),
+        ):
+            for events in (1, 5):
+                with self.subTest(limit=name, events=events):
+                    self.tearDown()
+                    self.setUp()
+                    self.create()
+                    over = self.filled(events, measure, limit + 1, fill)
+                    self.assert_refused(RS.SnapshotCapacityExceeded, lambda: self.commit(*over))
+                    committed = self.commit(*self.filled(events, measure, limit, fill))["snapshot"]
+                    self.assertEqual(RS.load_run(self.root, RID), committed)
+
+    def test_st64d_limits_on_create(self):
+        def plan(size):
+            return pdraft("x" * size)
+
+        size = RS.MAX_COMMIT_BYTES + 1 - len(canonical_bytes(self.envelope([plan(1)], "create", 1)))
+        self.assert_refused(RS.SnapshotCapacityExceeded,
+                            lambda: RS.create_run(self.root, RID, dict(BIND), plan(size + 1)))
+        many = pdraft()
+        many["payload"]["required_verifiers"] = [f"v{n}" for n in range(RS.MAX_COMMIT_NODES + 1)]
+        with mock.patch.object(RS, "finalize_event") as finalize:
+            self.assert_refused(RS.SnapshotCapacityExceeded,
+                                lambda: RS.create_run(self.root, RID, dict(BIND), many))
+            finalize.assert_not_called()
+        created = RS.create_run(self.root, RID, dict(BIND), plan(size))["snapshot"]
+        self.assertEqual(RS.load_run(self.root, RID), created)
+
+    def test_st64b_largest_decisions_and_known_events_fit(self):
+        from fixtures.decision_event_worst_case import worst_case_event
+        from test_incremental import recorded_streams
+
+        context = {**BIND, "run_id": "RUN-A", "revision": 0, "source_sha": "3" * 7}
+        densest = finalize_event(densest_decision(context, 1, "VERIFYING"), context, 2)
+        self.assertEqual(count_values({"kind": "commit", "events": [densest]}), 5349)
+        largest = worst_case_event("HUMAN_ESCALATED", artifact=True, input_count=MAX_INPUT_REFS)
+        self.assertEqual(len(canonical_bytes(largest)), MAX_DECISION_EVENT_BYTES)
+        events = [densest, largest]
+        for stream in recorded_streams():
+            try:
+                events += validate_stream(stream)
+            except (ValueError, TypeError):
+                continue
+        self.assertGreater(len(events), 100)
+        for event in events:
+            RS._check_values(event)
+            RS._check_envelope({"kind": "commit", "events": [event]})
+
+    def test_st64b_densest_decision_commits(self):
+        self.to_verifying()
+        snap = RS.commit(self.root, RID, 2, 3, [draft("blockers_observed", {
+            "observed_artifact_ref": A, "blockers": [], "evidence_refs": SHORT_IDS[:MAX_INPUT_REFS],
+        })])["snapshot"]
+        context = {"run_id": RID, "revision": 2, **BIND}
+        value = densest_decision(context, self.last_seq(snap), "VERIFYING")
+        self.assertTrue(RS.commit(self.root, RID, 2, 4, [value])["snapshot"]["terminal"])
+
+    def test_st64c_limits_are_not_checked_on_load(self):
+        self.create()
+        stored = json.loads(self.path(".json").read_bytes())["transactions"]
+        for delta in ([0] * RS.MAX_COMMIT_NODES, ["x" * RS.MAX_COMMIT_BYTES]):
+            self.path(".json").write_bytes(
+                RS._encode_snapshot(RID, stored + [self.envelope([rdraft(delta)])]))
+            self.assertEqual(RS.load_run(self.root, RID)["position"], 2)
+
+    def test_st62a_walk_stops_early(self):
+        self.create()
+        shared = []
+        for _ in range(RS.MAX_EVENT_DEPTH - FREE_ITEM_LEVEL):
+            shared = [shared] * 8
+        text = "x" * 300_000
+        looped = []
+        looped.append(looped)
+        half = RS.MAX_COMMIT_NODES // 2
+        cases = {
+            "shared lists": (RS.SnapshotCapacityExceeded, [rdraft([shared])]),
+            "shared text": (RS.SnapshotCapacityExceeded, [rdraft([text] * 10)]),
+            "shared key": (RS.SnapshotCapacityExceeded, [rdraft([{text: 0}] * 10)]),
+            "values over two drafts": (RS.SnapshotCapacityExceeded, [rdraft([0] * half, n) for n in (1, 2)]),
+            "text over two drafts": (RS.SnapshotCapacityExceeded, [rdraft([text] * 4, n) for n in (1, 2)]),
+            "list in itself": (RS.ValidationRejected, [rdraft([looped])]),
+        }
+        for name, (outcome, drafts) in cases.items():
+            seen = {"values": 0, "calls": []}
+            real_enter, real_members = RS._enter, RS._members
+            spies = [mock.patch.object(RS, name_, side_effect=lambda *a, name_=name_, **k: seen["calls"].append(name_))
+                     for name_ in ("canonical_bytes", "finalize_event", "validate_append")]
+
+            def enter(*args, **kwargs):
+                view = real_enter(*args, **kwargs)
+                for spy in spies:  # the strict load itself encodes and validates
+                    spy.start()
+                return view
+
+            def members(node):
+                for member in real_members(node):
+                    seen["values"] += 1
+                    yield member
+
+            with self.subTest(case=name), mock.patch.object(RS, "_enter", side_effect=enter), \
+                    mock.patch.object(RS, "_members", side_effect=members):
+                try:
+                    error = self.assert_refused(outcome, lambda: self.commit(*drafts))
+                finally:
+                    for spy in spies:
+                        spy.stop()
+                self.assertEqual(seen["calls"], [])
+                self.assertLessEqual(seen["values"], RS.MAX_COMMIT_NODES + 1)
+                if outcome is RS.ValidationRejected:
+                    self.assertIn("MAX_EVENT_DEPTH", str(error))
+
+    def test_st62b_shared_object_within_the_limits(self):
+        self.create()
+        shared = {"a": [1]}
+        event = self.commit(rdraft([shared, shared]))["snapshot"]["events"][-1]
+        first, second = event["payload"]["evidence_delta"]
+        self.assertEqual((first, second), (shared, shared))
+        self.assertIsNot(first, second)
 
 
 class TransitionTests(StoreCase):
