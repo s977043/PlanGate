@@ -20,6 +20,7 @@ import math
 import multiprocessing
 import os
 import pathlib
+import random
 import sys
 import tempfile
 import threading
@@ -33,7 +34,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import run_store as RS  # noqa: E402
-from limits import MAX_DECISION_EVENT_BYTES, MAX_INPUT_REFS  # noqa: E402
+from limits import MAX_DECISION_EVENT_BYTES, MAX_INPUT_REFS, MAX_REF_CHARS  # noqa: E402
 from run_event import (  # noqa: E402
     VALIDATOR_REF, canonical_bytes, digest, finalize_event, validate_stream,
 )
@@ -647,12 +648,17 @@ def densest_decision(context, last_seq, state):
     value = terminal(last_seq, SHORT_IDS[:MAX_INPUT_REFS], state)
     decision = value["payload"]["decision"]
     decision.update(stop_reasons=["OSCILLATION"], verdicts={})
-    room = MAX_DECISION_EVENT_BYTES + 1 - len(canonical_bytes(finalize_event(value, context, last_seq + 1)))
-    for item in SHORT_IDS:
+    return fill_fingerprints(value, context, last_seq + 1)
+
+
+def fill_fingerprints(value, context, seq, one=False):
+    """Fill a Decision draft up to MAX_DECISION_EVENT_BYTES, with one long id or many short ones."""
+    room = MAX_DECISION_EVENT_BYTES + 1 - len(canonical_bytes(finalize_event(value, context, seq)))
+    for item in ["x" * (room - 3)] if one else SHORT_IDS:
         room -= len(item) + 3
         if room < 0:
             break
-        decision["failure_fingerprints"].append(item)
+        value["payload"]["decision"]["failure_fingerprints"].append(item)
     return value
 
 
@@ -2683,6 +2689,319 @@ class NodeBoundTests(WriteCheckBase):
         self.assertLessEqual(max(full.values()), self.bound)
         decision = ddraft(1, SHORT_IDS[:MAX_INPUT_REFS], "VERIFYING", "repair")
         self.assertEqual(count_values({"kind": "commit", "events": [new_event(decision, 2, 0)]}), 281)
+
+
+class ExitReserveTests(WriteCheckBase):
+    """At a bound, a Run in a Decision state can end and any other can be halted (ST-60 series)."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(RS, "_flush")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def reset(self):
+        for name in os.listdir(self.root):
+            os.unlink(os.path.join(self.root, name))
+        return self.create()
+
+    # --- writes on the current state ---
+    def write(self, drafts, to=None):
+        snap = RS.load_run(self.root, RID)
+        return RS.commit(self.root, RID, snap["revision"], snap["position"], drafts, to)["snapshot"]
+
+    def decision(self, action, outcome=None, cite=None):
+        snap = RS.load_run(self.root, RID)
+        last = snap["events"][-1]
+        value = ddraft(last["event_seq"], [cite or last["event_ref"]], snap["lifecycle_state"], action, outcome)
+        if outcome:
+            value["payload"]["decision"]["stop_reasons"] = ["BUDGET_EXHAUSTED"]
+        return value
+
+    def note(self):
+        return self.write([wdraft(f"n{self.last_seq(RS.load_run(self.root, RID))}")])
+
+    def execute(self):
+        return self.write([], "EXECUTING")
+
+    def verify(self):
+        return self.write([], "VERIFYING")
+
+    def diagnose(self):
+        return self.write([self.decision("repair")], "DIAGNOSING")
+
+    def repair(self):
+        return self.write([self.decision("repair")], "REPAIRING")
+
+    def replan(self):
+        return self.write([self.decision("replan")], "REPLANNING")
+
+    def converge(self):
+        return self.write([self.decision("continue")], "PR_CONVERGING")
+
+    def stay(self):
+        return self.write([self.decision("continue")])
+
+    def conflict(self):
+        snap = RS.load_run(self.root, RID)
+        with self.assertRaises(RS.StateConflict) as caught:
+            RS.commit(self.root, RID, snap["revision"], snap["position"] - 1, [wdraft("stale")])
+        return caught.exception.conflict_evidence
+
+    # Each row of plan "Reserve until termination": the writes that lead to it, and its steps.
+    ROWS = {
+        "PLAN_VERIFYING": (("note",), 0),
+        "EXECUTING": (("execute",), 0),
+        "REPAIRING": (("execute", "verify", "diagnose", "repair"), 0),
+        "REPLANNING": (("execute", "verify", "diagnose", "replan"), 0),
+        "VERIFYING": (("execute", "verify"), 0),
+        "DIAGNOSING": (("execute", "verify", "diagnose"), 0),
+        "PR_CONVERGING, entered": (("execute", "verify", "converge"), 0),
+        "PR_CONVERGING, continue": (("execute", "verify", "converge", "stay"), 1),
+        "PR_CONVERGING, evidence": (("execute", "verify", "converge", "stay", "note"), 0),
+    }
+    STOPPED = ("PLAN_VERIFYING", "EXECUTING", "REPAIRING", "REPLANNING")
+    BOUNDS = ("MAX_EVENTS_PER_RUN", "MAX_SNAPSHOT_BYTES", "MAX_SNAPSHOT_NODES")
+
+    def used(self, bound):
+        doc = self.stored()
+        if bound == "MAX_EVENTS_PER_RUN":
+            return sum(len(tx["events"]) for tx in doc["transactions"])
+        if bound == "MAX_SNAPSHOT_NODES":
+            return count_values(doc["transactions"])
+        return (len(self.path(".json").read_bytes()) + RS.CHECKPOINT_MAX_BYTES
+                - len(canonical_bytes(doc["checkpoint"])))
+
+    def left(self, bound, steps):
+        reserve, step = {
+            "MAX_EVENTS_PER_RUN": (1, 1), "MAX_SNAPSHOT_BYTES": (27_072, 4_096),
+            "MAX_SNAPSHOT_NODES": (5_376, 64)}[bound]
+        return reserve + steps * step
+
+    def at_each_bound(self, rows, then):
+        """`then(row, bound)` after the last write of a row left exactly the reserve of a bound."""
+        for row in rows:
+            writes, steps = self.ROWS[row]
+            for bound in self.BOUNDS:
+                with self.subTest(row=row, bound=bound):
+                    self.reset()
+                    for name in writes[:-1]:
+                        getattr(self, name)()
+                    before = self.path(".json").read_bytes()
+                    last = getattr(self, writes[-1])
+                    last()
+                    accepted = self.path(".json").read_bytes()
+                    limit = self.used(bound) + self.left(bound, steps)
+                    self.path(".json").write_bytes(before)
+                    with mock.patch.object(RS, bound, limit - 1):
+                        self.assert_refused(RS.SnapshotCapacityExceeded, last)
+                    with mock.patch.object(RS, bound, limit):
+                        last()
+                        self.assertEqual(self.path(".json").read_bytes(), accepted)
+                        then(row, bound)
+
+    # --- events of an exact size ---
+    def exact_evidence(self, nodes, size):
+        """An evidence draft whose envelope and separator hold `nodes` values in `size` bytes."""
+        snap = RS.load_run(self.root, RID)
+        seq = self.last_seq(snap) + 1
+
+        def envelope(delta):
+            value = rdraft(delta, seq)
+            return value, {"kind": "commit", "events": [new_event(value, seq, snap["revision"])]}
+
+        delta = [0] * (nodes - count_values(envelope([""])[1])) + [""]
+        delta[-1] = "x" * (size - 1 - len(canonical_bytes(envelope(delta)[1])))
+        value, measured = envelope(delta)
+        self.assertEqual((count_values(measured), len(canonical_bytes(measured)) + 1), (nodes, size))
+        return value
+
+    def terminal_decisions(self):
+        """The terminal Decisions with the most bytes and with the most values, citing the newest ref."""
+        snap = RS.load_run(self.root, RID)
+        seq = self.last_seq(snap) + 1
+        for most in ("bytes", "values"):
+            value = self.decision("stop", "HUMAN_ESCALATED")
+            fill_fingerprints(value, {"run_id": RID, "revision": snap["revision"], **BIND}, seq,
+                              one=most == "bytes")
+            size = len(canonical_bytes(new_event(value, seq, snap["revision"])))
+            self.assertLessEqual(MAX_DECISION_EVENT_BYTES - size, 0 if most == "bytes" else 5)
+            yield value
+
+    def assert_can_end(self):
+        raw = self.path(".json").read_bytes()
+        for value in list(self.terminal_decisions()):
+            self.path(".json").write_bytes(raw)
+            self.assertTrue(self.write([value])["terminal"])
+            self.assertTrue(RS.load_run(self.root, RID)["terminal"])
+        self.path(".json").write_bytes(raw)
+
+    def test_st60_st60a_st60b_decision_states_can_end(self):
+        self.assertEqual((RS.EXIT_STEP_EVENTS, RS.EXIT_STEP_BYTES, RS.EXIT_STEP_NODES), (1, 4096, 64))
+
+        def end(row, bound):
+            if self.ROWS[row][1]:
+                self.write([self.exact_evidence(64, 4096)])
+                self.assert_refused(RS.SnapshotCapacityExceeded, self.stay)  # ST-60b
+            self.assert_can_end()
+
+        self.at_each_bound([row for row in self.ROWS if row not in self.STOPPED], end)
+
+    def test_st60_st60e_other_states_can_be_halted(self):
+        def halt(row, bound):
+            self.assert_refused(RS.SnapshotCapacityExceeded, self.note)
+            raw = self.path(".json").read_bytes()
+            events = RS.load_run(self.root, RID)["events"]
+            RS.halt_run(self.root, RID, "CALLER_STOP", {"bound": bound})
+            with self.assertRaises(RS.RunHalted) as caught:
+                RS.load_run(self.root, RID)
+            self.assertEqual(caught.exception.reason, "CALLER_STOP")
+            self.assertEqual(self.path(".json").read_bytes(), raw)
+            evidence = project_run_evidence(events, H)
+            self.assertEqual((evidence["evidence_status"], evidence["outcome"]), ("partial", None))
+
+        self.at_each_bound(self.STOPPED, halt)
+
+    def test_st60c_conflicts_do_not_use_the_exit_step(self):
+        for bound in self.BOUNDS:
+            with self.subTest(bound=bound):
+                self.reset()
+                for name in self.ROWS["PR_CONVERGING, continue"][0]:
+                    getattr(self, name)()
+                before = self.path(".json").read_bytes()
+                self.conflict()
+                limit = self.used(bound) + self.left(bound, 1)
+                self.path(".json").write_bytes(before)
+                with mock.patch.object(RS, bound, limit):
+                    self.assertNotEqual(self.conflict(), "suppressed")
+                    self.assertEqual(self.stored()["transactions"][-1]["kind"], "conflict")
+                    self.assertEqual(self.conflict(), "suppressed")
+                    self.assert_can_end()
+                    self.write([self.exact_evidence(64, 4096)])
+                    self.assertEqual(self.conflict(), "suppressed")
+                    self.assert_can_end()
+
+    def test_st60g_larger_evidence_is_refused_then_the_minimal_form_ends_the_run(self):
+        def long_id(prefix):
+            return prefix + "x" * (MAX_REF_CHARS - len(prefix))
+
+        def minimal():
+            return draft("verification_recorded", {"verification": {
+                "id": long_id("id"), "verifier_id": long_id("by"), "kind": "deterministic", "status": "pass",
+                "bound_artifact_ref": A, "evidence_refs": [long_id("ref")]}})
+
+        def then(row, bound):
+            start = self.path(".json").read_bytes()
+            for conflict_at in (None, "before the minimal evidence", "after the Decision was built"):
+                with self.subTest(conflict=conflict_at):
+                    self.path(".json").write_bytes(start)
+                    larger = {
+                        "MAX_EVENTS_PER_RUN": lambda: [wdraft("a"), wdraft("b")],
+                        "MAX_SNAPSHOT_BYTES": lambda: [self.exact_evidence(64, 4097)],
+                        "MAX_SNAPSHOT_NODES": lambda: [self.exact_evidence(65, 4096)],
+                    }[bound]()
+                    self.assert_refused(RS.SnapshotCapacityExceeded, lambda: self.write(larger))
+                    if conflict_at == "before the minimal evidence":
+                        self.assertEqual(self.conflict(), "suppressed")
+                        self.assertEqual(self.path(".json").read_bytes(), start)
+                    self.write([minimal()])
+                    added = self.stored()["transactions"][-1]
+                    self.assertEqual(count_values(added), 22)
+                    self.assertLessEqual(len(canonical_bytes(added)) + 1, 1165)
+                    prepared = next(self.terminal_decisions())
+                    if conflict_at == "after the Decision was built":
+                        recorded = self.conflict() != "suppressed"
+                        self.assertEqual(recorded, bound != "MAX_EVENTS_PER_RUN")
+                        if recorded:
+                            self.assert_refused(RS.ValidationRejected, lambda: self.write([prepared]))
+                            prepared = next(self.terminal_decisions())
+                    self.assertTrue(self.write([prepared])["terminal"])
+
+        self.at_each_bound(["PR_CONVERGING, continue"], then)
+
+    def test_st60f_refs_registered_in_advance(self):
+        def register(ref):
+            self.write([draft("blockers_observed", {
+                "observed_artifact_ref": A, "blockers": [], "evidence_refs": [ref]})])
+
+        self.reset()
+        snap = self.execute()
+        register(new_event(draft("state_transitioned", {"from_state": "EXECUTING", "to_state": "VERIFYING"}),
+                           self.last_seq(snap) + 2, snap["revision"] + 1)["event_ref"])
+        error = self.assert_refused(RS.ValidationRejected, self.verify)
+        self.assertIn("duplicate event_ref", str(error))
+        RS.halt_run(self.root, RID, "CALLER_STOP", None)
+        with self.assertRaises(RS.RunHalted):
+            RS.load_run(self.root, RID)
+
+        self.reset()
+        self.execute()
+        snap = self.verify()
+        exact = self.decision("stop", "HUMAN_ESCALATED")
+        exact["payload"]["decision"]["input_last_event_seq"] += 1
+        register(new_event(exact, self.last_seq(snap) + 2, snap["revision"])["event_ref"])
+        error = self.assert_refused(RS.ValidationRejected, lambda: self.write([exact]))
+        self.assertIn("duplicate event_ref", str(error))
+        self.assertTrue(self.write([self.decision("stop", "HUMAN_ESCALATED")])["terminal"])
+
+    def random_write(self, rng, bound):
+        snap = RS.load_run(self.root, RID)
+        state, draw = snap["lifecycle_state"], rng.random()
+        if draw < 0.15 and snap["position"] > 1:
+            return self.conflict()
+        if draw < 0.7:
+            often = rng.random() < 0.85
+            return {
+                "PLAN_VERIFYING": self.execute, "EXECUTING": self.verify, "REPAIRING": self.verify,
+                "REPLANNING": self.note, "VERIFYING": self.converge if often else self.diagnose,
+                "DIAGNOSING": self.repair if often else self.replan,
+                "PR_CONVERGING": self.stay if often else self.repair,
+            }[state]()
+        if bound == "MAX_EVENTS_PER_RUN":
+            return self.write([wdraft(f"{n}-{self.last_seq(snap)}") for n in range(rng.randint(1, 2))])
+        return self.write([self.exact_evidence(rng.randint(21, 70), rng.randint(900, 4500))])
+
+    def end_or_halt(self, bound):
+        snap = RS.load_run(self.root, RID)
+        raw = self.path(".json").read_bytes()
+        if snap["lifecycle_state"] not in RS.DECISION_STATES:
+            RS.halt_run(self.root, RID, "CALLER_STOP", None)
+            self.path(".halt").unlink()
+            return
+        last = [tx for tx in snap["transactions"] if tx["kind"] != "conflict"][-1]
+        if snap["events"][last["last_event_seq"] - 1]["event_type"] == "decision_made":
+            self.write([self.exact_evidence(64, 4096)])
+        if bound == "MAX_EVENTS_PER_RUN":
+            self.write([self.decision("stop", "HUMAN_ESCALATED")])
+        else:
+            self.assert_can_end()
+        self.path(".json").write_bytes(raw)
+
+    def random_histories(self, bound, histories, room):
+        for seed in range(histories):
+            rng = random.Random(f"{bound} {seed}")
+            self.reset()
+            limit = self.used(bound) + self.left(bound, 0) + rng.randint(*room)
+            with self.subTest(seed=seed), mock.patch.object(RS, bound, limit):
+                for _ in range(20):
+                    before = self.path(".json").read_bytes()
+                    try:
+                        self.random_write(rng, bound)
+                    except (RS.SnapshotCapacityExceeded, RS.ValidationRejected) as exc:
+                        self.assertEqual(self.path(".json").read_bytes(), before)
+                        if isinstance(exc, RS.ValidationRejected):  # only a Decision without a newer ref
+                            self.assertIn("predate the previous decision", str(exc))
+                    if self.path(".json").read_bytes() != before:
+                        self.end_or_halt(bound)
+
+    def test_st60d_random_histories_events(self):
+        self.random_histories("MAX_EVENTS_PER_RUN", 300, (5, 14))
+
+    def test_st60d_random_histories_bytes(self):
+        self.random_histories("MAX_SNAPSHOT_BYTES", 40, (6_000, 20_000))
+
+    def test_st60d_random_histories_nodes(self):
+        self.random_histories("MAX_SNAPSHOT_NODES", 40, (100, 350))
 
 
 class OutcomeTests(unittest.TestCase):

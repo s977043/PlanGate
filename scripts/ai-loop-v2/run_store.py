@@ -53,6 +53,9 @@ TERMINAL_RESERVE_NODES = 5376
 TERMINAL_RESERVE_BYTES = MAX_DECISION_EVENT_BYTES + len(
     b',{"events":[],"kind":"commit"}'
 )
+# One evidence event, envelope and separator included, kept free on top of the reserve
+# while the next Decision still needs a ref newer than the previous one (R-175 / R-187).
+EXIT_STEP_EVENTS, EXIT_STEP_BYTES, EXIT_STEP_NODES = 1, 4096, 64
 MAX_EVENT_DEPTH = 12  # nested containers, the RunEvent object counted as 1
 INTEGER_MIN, INTEGER_MAX = -2**63, 2**63 - 1
 MAX_COMMIT_NODES = 8192  # of one new envelope; checked on write only, as is the next
@@ -832,13 +835,24 @@ def _replace(call, old_ref, data, new_ref):
         pass  # the commit is durable; a resurrected pending halts conservatively (R-085)
 
 
-def _check_capacity(events, size, nodes, terminal):
-    for used, bound, reserve in (
-        (events, MAX_EVENTS_PER_RUN, TERMINAL_RESERVE_EVENTS),
-        (size, MAX_SNAPSHOT_BYTES, TERMINAL_RESERVE_BYTES),
-        (nodes, MAX_SNAPSHOT_NODES, TERMINAL_RESERVE_NODES),
+def _exit_steps(state, transactions):
+    """Evidence events still needed before a terminal Decision is valid: 0 or 1 (R-187).
+
+    #1391 wants a ref newer than the previous Decision; a transition registers one.
+    """
+    if state != "PR_CONVERGING":
+        return 0
+    last = next(tx for tx in reversed(transactions) if tx["kind"] != "conflict")
+    return int(last["events"][-1]["event_type"] == "decision_made")
+
+
+def _check_capacity(events, size, nodes, terminal, steps):
+    for used, bound, reserve, step in (
+        (events, MAX_EVENTS_PER_RUN, TERMINAL_RESERVE_EVENTS, EXIT_STEP_EVENTS),
+        (size, MAX_SNAPSHOT_BYTES, TERMINAL_RESERVE_BYTES, EXIT_STEP_BYTES),
+        (nodes, MAX_SNAPSHOT_NODES, TERMINAL_RESERVE_NODES, EXIT_STEP_NODES),
     ):
-        if used > bound - (0 if terminal else reserve):
+        if used > bound - (0 if terminal else reserve + steps * step):
             raise SnapshotCapacityExceeded(f"{events} events / {size} bytes / {nodes} values")
 
 
@@ -873,7 +887,8 @@ def _write_transactions(call, old_view, envelope):
         raise ValidationRejected(str(exc)) from None
     # Counted at its maximum width, so advancing the checkpoint never uses up the reserve.
     widening = CHECKPOINT_MAX_BYTES - len(canonical_bytes(checkpoint))
-    _check_capacity(len(events), len(data) + widening, nodes, view["terminal"])
+    _check_capacity(len(events), len(data) + widening, nodes, view["terminal"],
+                    _exit_steps(view["lifecycle_state"], transactions))
     _replace(call, old_view["snapshot_ref"] if old_view else None, data, view["snapshot_ref"])
     return view
 
