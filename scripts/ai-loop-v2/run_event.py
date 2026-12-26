@@ -435,7 +435,7 @@ class StreamState:
     def event_count(self):
         return self._count
 
-    def _accept(self, event):
+    def _accept(self, event, *, adopt=False):
         expected_seq = self._count + 1
         event_type = event["event_type"]
         if event["event_seq"] != expected_seq:
@@ -490,18 +490,18 @@ class StreamState:
         if event_type == "verification_recorded":
             self._verification_ids.add(event["payload"]["verification"]["id"])
         if event_type == "plan_contract_bound":
-            self._bound = copy.deepcopy(event)
+            self._bound = event if adopt else copy.deepcopy(event)
             self._segment = []
         elif event_type in ("verification_recorded", "pr_convergence_recorded",
                              "policy_verdict_recorded", "blockers_observed"):
-            self._segment.append(copy.deepcopy(event))
+            self._segment.append(event if adopt else copy.deepcopy(event))
         self._count = expected_seq
 
 
-def _replay(clean, *, incremental=False):
+def _replay(clean, *, incremental=False, adopted=0):
     state = StreamState(clean[0], incremental=incremental)
-    for event in clean:
-        state._accept(event)
+    for index, event in enumerate(clean):
+        state._accept(event, adopt=index < adopted)
     return state
 
 
@@ -558,27 +558,36 @@ def _checked_shape(event):
         _validate_non_empty_string(payload.get("verdict"), "verdict")
 
 
-def _prepare(event, *, prefix=False, append=False):
+def _prepare(event, *, prefix=False, append=False, adopt=False):
     try:
         _checked_shape(event)
         if prefix:
             _validate_payload(event["event_type"], event["payload"])
-            return copy.deepcopy(event)
+            return event if adopt else copy.deepcopy(event)
         return _validate_append_only(event) if append else validate_event(event)
     except (UnicodeError, RecursionError) as error:
         raise EventContractError("invalid event encoding or depth") from error
 
 
-def resume_stream(events: list[dict], *, verified_prefix: int) -> tuple[list[dict], StreamState]:
-    """Caller must authenticate the exact prefix and validator version before reuse."""
+def resume_stream(
+    events: list[dict], *, verified_prefix: int, adopt_prefix: bool = False,
+) -> tuple[list[dict], StreamState]:
+    """Caller must authenticate the exact prefix and validator version before reuse.
+
+    With adopt_prefix, the prefix events are not copied: the returned list and the
+    cursor hold the caller's own objects. Until the cursor is discarded, nobody may
+    change them; other references may exist and may read them. Every check still runs,
+    and the tail and appended events are copied as usual.
+    """
     if not isinstance(events, list) or not events:
         raise EventContractError("events")
     if type(verified_prefix) is not int or not 0 <= verified_prefix <= len(events):
         raise EventContractError("verified_prefix")
-    clean = [_prepare(event, prefix=index < verified_prefix)
+    clean = [_prepare(event, prefix=index < verified_prefix, adopt=adopt_prefix)
              for index, event in enumerate(events)]
     try:
-        return clean, _replay(clean, incremental=True)
+        return clean, _replay(clean, incremental=True,
+                              adopted=verified_prefix if adopt_prefix else 0)
     except EventContractError as error:
         error.stage = "stream_rule"
         raise

@@ -221,6 +221,28 @@ class CreateAndCasTests(StoreCase):
         self.assertEqual((only_events["revision"], only_events["position"]), (1, 3))
         self.assertEqual(RS.load_run(self.root, RID), only_events)
 
+    def test_st59b_returned_objects_are_not_shared(self):
+        """The adopt_prefix=True spy of ST-59b needs the schema "4" checkpoint."""
+        def wipe(node):
+            for value in list(node.values() if isinstance(node, dict) else node):
+                if isinstance(value, (dict, list)):
+                    wipe(value)
+            node.clear()
+
+        self.create()
+        drafts = [wdraft(1), wdraft(2)]
+        committed = RS.commit(self.root, RID, 0, 1, drafts, "EXECUTING")
+        before, expected = self.files(), json.dumps(committed["snapshot"], sort_keys=True)
+        loaded = RS.load_run(self.root, RID)
+        for returned in (drafts, committed, loaded):
+            wipe(returned)
+            self.assertEqual(json.dumps(RS.load_run(self.root, RID), sort_keys=True), expected)
+            self.assert_unchanged(before)
+        with self.assertRaises(RS.StateConflict) as caught:
+            RS.commit(self.root, RID, 0, 1, [wdraft(3)])
+        self.assertEqual(list(vars(caught.exception)), ["conflict_evidence"])
+        self.assertIsInstance(caught.exception.conflict_evidence, str)
+
     def test_st21l_empty_commit(self):
         self.create()
         before = self.files()

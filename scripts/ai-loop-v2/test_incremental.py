@@ -16,6 +16,7 @@ import types
 import unittest
 from unittest.mock import patch
 import run_event as re
+import test_delivery_v2 as delivery
 from test_delivery_v2 import merge_ready_stream, raw_event, bound_payload, context, B
 
 # The last main revision that declares run-event-validator/1.
@@ -129,6 +130,96 @@ class ValidatorVersion(unittest.TestCase):
             with patch.object(re, "VALIDATOR_REF", ref):
                 with self.assertRaisesRegex(ValueError, "version mismatch"):
                     vectors.check()
+
+
+def recorded_streams():
+    """Every stream that test_delivery_v2 gives to the validator, plus the golden vectors."""
+    streams = []
+
+    def recording(fn, stream_of):
+        def call(*args):
+            stream = stream_of(*args)
+            if isinstance(stream, list) and stream:
+                streams.append(copy.deepcopy(stream))
+            return fn(*args)
+        return call
+
+    with patch.multiple(
+        delivery,
+        validate_stream=recording(delivery.validate_stream, lambda events: events),
+        validate_append=recording(delivery.validate_append, lambda events, new: [*events, new]),
+        project_run_evidence=recording(delivery.project_run_evidence, lambda events, _: events),
+    ):
+        # defaultTestLoader would apply this run's -k filter.
+        unittest.TestLoader().loadTestsFromModule(delivery).run(unittest.TestResult())
+    vectors = json.loads(Path(__file__).with_name("validator_vectors.json").read_text("utf-8"))
+    return streams + [[vector["event"]] for vector in vectors["vectors"].values()]
+
+
+class PrefixAdoption(unittest.TestCase):
+    """ST-59 / ST-59a: adopt_prefix changes which objects are returned, and nothing else."""
+
+    def observe(self, events, k, **kwargs):
+        given = copy.deepcopy(events)
+        try:
+            clean, state = re.resume_stream(given, verified_prefix=k, **kwargs)
+            result = [re.canonical_bytes(clean), [re.digest(event) for event in clean]]
+            last = events[-1]
+            for seq in (len(events) + 1, len(events) + 9):
+                new = raw_event("worker_completed", {"artifact_ref": B, "evidence_ref": "new"},
+                                seq, last)
+                try:
+                    result.append(re.canonical_bytes(re.append_event(state, new)))
+                except re.EventContractError as error:
+                    result.append((str(error), error.stage))
+        except re.EventContractError as error:
+            result = (str(error), error.stage)
+        self.assertEqual(repr(given), repr(events))
+        return result
+
+    def test_st59_same_results(self):
+        accepted = rejected = 0
+        for events in recorded_streams():
+            for k in sorted({0, len(events) // 2, len(events)}):
+                default = self.observe(events, k)
+                self.assertEqual(self.observe(events, k, adopt_prefix=False), default)
+                self.assertEqual(self.observe(events, k, adopt_prefix=True), default)
+                accepted += isinstance(default, list)
+                rejected += isinstance(default, tuple)
+        self.assertGreater(accepted, 100)
+        self.assertGreater(rejected, 100)
+
+    def test_st59a_identity(self):
+        observed = {"observed_artifact_ref": B}
+        events = merge_ready_stream().events[:4] + [
+            raw_event("policy_verdict_recorded",
+                      {**observed, "verdict": "AUTO_APPROVED", "evidence_refs": ["policy:1"]}, 5),
+            raw_event("blockers_observed",
+                      {**observed, "blockers": [], "evidence_refs": ["blockers:1"]}, 6),
+        ]
+        for kwargs in ({}, {"adopt_prefix": False}, {"adopt_prefix": True}):
+            for k in range(len(events) + 1):
+                with self.subTest(k=k, **kwargs):
+                    clean, state = re.resume_stream(events, verified_prefix=k, **kwargs)
+                    adopted = k if kwargs.get("adopt_prefix") else 0
+                    held = [state._bound, *state._segment]
+                    self.assertEqual([event["event_seq"] for event in held], [1, 3, 4, 5, 6])
+                    for result, given in zip(clean, events, strict=True):
+                        self.assert_shared(result, given, given["event_seq"] <= adopted)
+                    for event in held:
+                        seq = event["event_seq"]
+                        self.assert_shared(event, events[seq - 1], seq <= adopted)
+                        self.assert_shared(event, clean[seq - 1], seq <= adopted)
+                    new = raw_event("blockers_observed",
+                                    {**observed, "blockers": [], "evidence_refs": ["new"]}, 7)
+                    result = re.append_event(state, new)
+                    self.assert_shared(result, new, False)
+                    self.assert_shared(state._segment[-1], new, False)
+                    self.assert_shared(state._segment[-1], result, False)
+
+    def assert_shared(self, left, right, shared):
+        self.assertIs(left is right, shared)
+        self.assertIs(left["payload"] is right["payload"], shared)
 
 
 class Incremental(unittest.TestCase):
