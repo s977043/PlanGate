@@ -14,6 +14,7 @@ from __future__ import annotations
 import errno
 import copy
 import fcntl
+import gc
 import hashlib
 import json
 import math
@@ -21,6 +22,7 @@ import multiprocessing
 import os
 import pathlib
 import random
+import subprocess
 import sys
 import tempfile
 import threading
@@ -29,6 +31,7 @@ import time
 from types import SimpleNamespace
 import unittest
 from unittest import mock
+import weakref
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -3115,6 +3118,138 @@ class LatencyVerdictTests(unittest.TestCase):
         rows = [self.perf.group_row(*key, seconds) for key, seconds in self.durations.items()]
         return self.perf.judge(rows, errors, gate)[0]
 
+    def run_main(self, gate="1", error_after=None):
+        """`main` with `durations` in place of measurements; its code and the rows it wrote.
+
+        The group `error_after` fails once its durations have been taken.
+        """
+        def fixtures():
+            for group, shape, path in self.perf.EXPECTED:
+                yield group, shape, (path,), lambda root, key=(group, shape): SimpleNamespace(
+                    key=key, facts={}, writes={})
+
+        def measure(root, fixture, path, samples, spent, seconds):
+            seconds += self.durations[(*fixture.key, path)]
+            if (*fixture.key, path) == error_after:
+                raise self.perf.FixtureError("made up")
+
+        with tempfile.TemporaryDirectory() as root, mock.patch("sys.stdout"), \
+                mock.patch.dict(os.environ, {"RUN_STORE_PERF_GATE": gate}), \
+                mock.patch.multiple(self.perf, fixtures=fixtures, measure=measure, gc=mock.DEFAULT,
+                                    meta=lambda samples, gate: {"type": "meta", "gate": gate}):
+            out = pathlib.Path(root) / "out.jsonl"
+            code = self.perf.main(["--out", str(out)])
+            rows = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual((rows[0]["type"], rows[-1]["type"]), ("meta", "verdict"))
+        self.assertEqual(rows[-1]["exit_code"], code)
+        return code, rows
+
+    def test_main_reports_every_group_and_the_verdict(self):
+        code, rows = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertEqual([(row["group"], row["shape"], row["path"]) for row in rows[1:-1]], self.perf.EXPECTED)
+        self.assertEqual({(row["type"], row["n"]) for row in rows[1:-1]}, {("group", 40)})
+
+    def test_main_judges_unless_the_gate_is_0(self):
+        self.durations[self.judged] = [0.3] * 40
+        for gate, code in (("1", 1), ("true", 1), ("", 1), ("0", 0)):
+            with self.subTest(gate=gate):
+                actual, rows = self.run_main(gate)
+                self.assertEqual((actual, rows[0]["gate"]), (code, gate != "0"))
+
+    def test_main_keeps_the_durations_of_a_failed_group(self):
+        self.durations[self.judged] = [0.1, 0.3]
+        code, rows = self.run_main(error_after=self.judged)
+        self.assertEqual(code, 2)
+        errors = [row for row in rows if row["type"] == "error"]
+        self.assertEqual(errors, [{
+            "type": "error", **dict(zip(("group", "shape", "path"), self.judged)), "n": 2,
+            "seconds": [0.1, 0.3], "error": "FixtureError: made up"}])
+        self.assertEqual(rows[-1]["missing"], [list(self.judged)])
+        self.assertEqual(rows[-1]["errors_above_limit"], [[*self.judged, 0.3]])
+
+    def test_a_failed_import_is_not_above_the_limit(self):
+        script = "import runpy, sys; sys.modules[sys.argv[1]] = None; runpy.run_path(sys.argv[2], run_name='__main__')"
+        for module in ("run_store", "test_run_store"):
+            with self.subTest(module=module):
+                done = subprocess.run([sys.executable, "-B", "-c", script, module, self.perf.__file__],
+                                      capture_output=True, text=True)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("Traceback", done.stderr)
+
+    def measure_loads(self, load, pool=ThreadPoolExecutor):
+        """Two samples of the real `measure` on a small Run, with `load` in place of the store's."""
+        seconds = []
+        with tempfile.TemporaryDirectory() as root:
+            snapshot = RS.create_run(root, RID, dict(BIND), pdraft())["snapshot"]
+            data = self.perf.path_of(root).read_bytes()
+            fixture = self.perf.Fixture(
+                data, {**self.perf.file_facts(data), **self.perf.state_facts(snapshot)}, {})
+            with mock.patch.object(RS, "load_run", lambda *_: load() or snapshot), \
+                    mock.patch.object(self.perf, "ThreadPoolExecutor", pool):
+                try:
+                    self.perf.measure(root, fixture, "concurrent load", 2, {"restore": 0.0}, seconds)
+                except self.perf.FixtureError as exc:
+                    return seconds, str(exc)
+        return seconds, None
+
+    def test_concurrent_loads_run_together_and_are_both_recorded(self):
+        together = threading.Barrier(2)  # broken unless both calls are inside the store at once
+        seconds, error = self.measure_loads(lambda: together.wait(timeout=2) and None)
+        self.assertIsNone(error)
+        self.assertEqual((len(seconds), len(set(seconds))), (2, 2))
+
+    def test_concurrent_loads_start_together(self):
+        entered, early = threading.Event(), []
+        together = threading.Barrier(2)
+
+        class SlowPool(ThreadPoolExecutor):
+            """Hands over the second reader only after the first had time to go ahead alone."""
+            def submit(self, *args):
+                early.append(bool(self._threads) and entered.wait(0.05))
+                return super().submit(*args)
+
+        def load():
+            entered.set()
+            together.wait(timeout=2)
+
+        self.assertIsNone(self.measure_loads(load, SlowPool)[1])
+        self.assertEqual(early, [False, False])
+
+    def test_concurrent_loads_that_do_not_overlap_are_an_error(self):
+        doc = {"events": [None]}
+        for spans, wanted in ((((0, 1), (2, 4)), "overlap"), (((2, 4), (0, 1)), "overlap"),
+                              (((0, 2), (1, 3)), None)):
+            with self.subTest(spans=spans), mock.patch.object(
+                    self.perf, "timed", side_effect=[(*span, doc) for span in spans]):
+                seconds, error = self.measure_loads(None)
+                self.assertEqual(sorted(seconds), sorted(end - start for start, end in spans))
+                self.assertEqual(wanted in error if wanted else error, True if wanted else None)
+
+    def test_a_timed_conflict_is_freed_with_its_last_reference(self):
+        with tempfile.TemporaryDirectory() as root:
+            RS.create_run(root, RID, dict(BIND), pdraft())
+            gc.disable()
+            try:
+                result = self.perf.timed(lambda: RS.commit(root, RID, 0, 0, [wdraft(1)]))[2]
+                self.assertIsInstance(result, RS.StateConflict)
+                alive = weakref.ref(result)
+                del result
+                self.assertIsNone(alive())
+            finally:
+                gc.enable()
+
+    def test_filesystem_type(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = pathlib.Path(root).resolve()
+            mounts = root / "mounts"
+            mounts.write_text(
+                f"/dev/a / ext4 rw 0 0\ntmpfs {root}/a\\040b tmpfs rw 0 0\nx {root}/a xfs rw 0 0\n", "utf-8")
+            for path, wanted in ((root / "a b" / "c", "tmpfs"), (root / "a", "xfs"), (root / "ab", "ext4")):
+                with self.subTest(path=path.name):
+                    self.assertEqual(self.perf.filesystem_type(path, mounts), wanted)
+            self.assertIsNone(self.perf.filesystem_type(root, root / "missing"))
+
     def test_expected_groups(self):
         groups = [key[0] for key in self.perf.EXPECTED]
         self.assertEqual((groups.count("judged"), groups.count("recorded")), (84, 40))
@@ -3128,7 +3263,8 @@ class LatencyVerdictTests(unittest.TestCase):
                 self.assertEqual(self.code(), 2)
                 self.assertEqual(self.code(gate=False), 2)
                 self.durations[key] = seconds
-        self.assertEqual(self.code(errors=["fixture"]), 2)
+        failed = self.perf.error_row(*self.judged[:2], None, [], ValueError("fixture"))
+        self.assertEqual(self.code(errors=[failed]), 2)
         self.durations["judged", "another shape", "load"] = [0.1] * 40
         self.assertEqual(self.code(), 2)
 

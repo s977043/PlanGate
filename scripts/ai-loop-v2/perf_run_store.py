@@ -13,27 +13,37 @@ exit 2
 # its own CI job. Only that run (RUN_STORE_PERF_GATE=1, 40 samples) judges anything.
 from __future__ import annotations
 
-import argparse
-import copy
-import gc
-import json
-import math
-import os
-import pathlib
-import platform
-import re
-import subprocess
 import sys
-import tempfile
-import threading
-import time
 import traceback
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
-from datetime import datetime, timezone
-from functools import partial
-from types import SimpleNamespace
-from typing import Callable
+
+
+def incomplete(*error):
+    traceback.print_exception(*error)
+    sys.exit(2)
+
+
+if __name__ == "__main__":  # before the other imports: 1 means only "above the limit"
+    sys.excepthook = incomplete
+
+import argparse  # noqa: E402
+import copy  # noqa: E402
+import gc  # noqa: E402
+import json  # noqa: E402
+import math  # noqa: E402
+import os  # noqa: E402
+import pathlib  # noqa: E402
+import platform  # noqa: E402
+import re  # noqa: E402
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
+import threading  # noqa: E402
+import time  # noqa: E402
+from concurrent.futures import ThreadPoolExecutor, wait  # noqa: E402
+from dataclasses import dataclass, replace  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+from functools import partial  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+from typing import Callable  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -389,9 +399,20 @@ REGISTERED_REFS = Slot(lambda seq, free, pad, history: [draft("blockers_observed
 
 def largest_decision(seq):
     value = densest_decision({"run_id": RID, "revision": 3, **BIND}, seq - 1, "PR_CONVERGING")
-    size = len(canonical_bytes(new_event(value, seq, 3)))
+    event = new_event(value, seq, 3)
+    size = len(canonical_bytes(event))
     if not MAX_DECISION_EVENT_BYTES - 5 < size <= MAX_DECISION_EVENT_BYTES:  # an id of 2 costs 5
         raise FixtureError(f"terminal Decision of {size} bytes")
+    inputs = value["payload"]["decision"]["inputs"]
+    expect((len(set(inputs)), max(map(len, inputs))), (MAX_INPUT_REFS, 2), "inputs and their longest ref")
+    # The most values: the ids of 1 character cost 4 bytes each, then those of 2 cost 5.
+    bare = copy.deepcopy(value)
+    bare["payload"]["decision"]["failure_fingerprints"] = []
+    bare = new_event(bare, seq, 3)
+    room = MAX_DECISION_EVENT_BYTES + 1 - len(canonical_bytes(bare))
+    single = sum(len(item) == 1 for item in SHORT_IDS)
+    expect(count_values(event), count_values(bare) + single + (room - 4 * single) // 5,
+           "values of the terminal Decision")
     return [value]
 
 
@@ -617,6 +638,9 @@ def build_history(root, shape, room=None):
     if "events" in shape.bounds or not shape.converging:
         expect(facts["events"], LIMITS[0] - 1, "events before the write")
     expect(reached_axes(facts["tail"]), set(), "tail axes before the write")
+    if shape.tail == 1:  # one dense event, also under a large commit
+        conflict = next_writes(facts["events"], facts["envelopes"], facts["revision"])["conflict"]
+        expect(facts["tail"]["nodes"] + conflict[1], TAIL_LIMITS["nodes"] - 1, "dense tail after a conflict")
     return data, facts
 
 
@@ -759,6 +783,12 @@ def group_row(group, shape, path, seconds):
             "seconds": [round(value, 6) for value in seconds]}
 
 
+def error_row(group, shape, path, seconds, exc):
+    """A group that failed, with the durations taken until then; `path` None is its fixture."""
+    return {"type": "error", "group": group, "shape": shape, "path": path, "n": len(seconds),
+            "seconds": [round(value, 6) for value in seconds], "error": f"{type(exc).__name__}: {exc}"[:1000]}
+
+
 def judge(rows, errors, gate):
     """Exit code and summary: 2 incomplete, 1 a judged group above the limit, 0 neither."""
     measured = [(row["group"], row["shape"], row["path"]) for row in rows]
@@ -774,8 +804,12 @@ def judge(rows, errors, gate):
         "type": "verdict", "result": ("not judged" if not gate and not incomplete else
                                       ("within the limit", "above the limit", "incomplete")[code]),
         "groups": len(rows), "missing": missing, "unexpected": unexpected, "too_few_samples": short,
-        "errors": list(errors), "judged_above_limit": above["judged"],
-        "recorded_above_limit": above["recorded"]}
+        "errors": [[row["group"], row["shape"], row["path"], row["error"]] for row in errors],
+        # The slowest of a failed group: it has no p95, but it may show that the limit is at risk.
+        "errors_above_limit": [
+            [row["group"], row["shape"], row["path"], max(row["seconds"])]
+            for row in errors if max(row["seconds"], default=0) > RS.PERF_P95_SECONDS],
+        "judged_above_limit": above["judged"], "recorded_above_limit": above["recorded"]}
 
 
 # --- measurement -------------------------------------------------------------------
@@ -796,12 +830,17 @@ def restore(root, data):
 
 
 def timed(call):
+    """Start, end and result of one call."""
     start = time.perf_counter()
     try:
         result = call()
     except RS.StateConflict as exc:
         result = exc
-    return time.perf_counter() - start, result
+    end = time.perf_counter()
+    if isinstance(result, RS.StateConflict):
+        # Its traceback holds this frame, and so itself: the views would stay until a collection.
+        result.with_traceback(None)
+    return start, end, result
 
 
 def stored_checkpoint(root):
@@ -829,8 +868,11 @@ def check_sample(root, result, path, write, facts):
            path + " checkpoint after")
 
 
-def measure(root, fixture, path, samples, spent):
-    """`samples` durations of one path, each on the restored fixture and checked afterwards."""
+def measure(root, fixture, path, samples, spent, durations):
+    """Add `samples` durations of one path, each on the restored fixture and checked afterwards.
+
+    A duration is added before its checks, so the caller has it when one of them fails.
+    """
     facts, write = fixture.facts, fixture.writes.get(path)
     if write:
         stale = write.kind == "conflict"
@@ -844,7 +886,6 @@ def measure(root, fixture, path, samples, spent):
         barrier.wait(timeout=30)
         return timed(call)
 
-    durations = []
     with ThreadPoolExecutor(max_workers=2) as pool:
         while len(durations) < samples:
             start = time.perf_counter()
@@ -854,21 +895,25 @@ def measure(root, fixture, path, samples, spent):
             expect((before["tx_count"], before["prefix_len"]), (facts["tx_count"], facts["prefix_len"]),
                    path + " checkpoint before")
             if path == "concurrent load":
-                results = [future.result() for future in [pool.submit(reader) for _ in range(2)]]
+                readers = [pool.submit(reader) for _ in range(2)]
+                wait(readers)
+                durations += [end - start for start, end, _ in (
+                    future.result() for future in readers if not future.exception())]
+                results = [future.result() for future in readers]
+                del readers
+                if max(start for start, _, _ in results) >= min(end for _, end, _ in results):
+                    raise FixtureError(f"{path}: the two calls do not overlap")
             else:
                 results = [timed(call)]
+                durations.append(results[0][1] - results[0][0])
             while results:  # drop each result before the next call, as its caller would
-                seconds, result = results.pop()
-                durations.append(seconds)
-                check_sample(root, result, path, write, facts)
-                del result
+                check_sample(root, results.pop()[2], path, write, facts)
     left = path_of(root).read_bytes()
     if write:
         found = {**file_facts(left), **state_facts(RS.load_run(root, RID))}
         expect({key: found[key] for key in write.after}, write.after, path + " after the write")
     else:
         expect(left == fixture.data, True, path + " leaves the file unchanged")
-    return durations
 
 
 def output_of(*command):
@@ -882,6 +927,20 @@ def cpu_model():
     return found[1] if found else platform.machine()
 
 
+def filesystem_type(path, mounts="/proc/mounts"):
+    """The type of the filesystem that holds `path`, or None where the mounts cannot be read."""
+    path, found = pathlib.Path(path).resolve(), {}
+    try:
+        for line in pathlib.Path(mounts).read_text("utf-8").splitlines():
+            point, kind = line.split()[1:3]
+            point = pathlib.Path(re.sub(r"\\([0-7]{3})", lambda code: chr(int(code[1], 8)), point))
+            if path.is_relative_to(point):
+                found[point] = kind  # a later mount hides an earlier one
+    except (OSError, ValueError):
+        return None
+    return found[max(found, key=lambda point: len(point.parts))] if found else None
+
+
 def meta(samples, gate):
     return {
         "type": "meta", "started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -889,6 +948,8 @@ def meta(samples, gate):
         "run_id": os.environ.get("GITHUB_RUN_ID"), "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
         "os": platform.platform(), "cpus": os.cpu_count(), "cpu": cpu_model(),
         "python": platform.python_version(), "load_average": os.getloadavg(),
+        # On tmpfs a flush costs nothing, so the durations would lack it.
+        "tmpdir": tempfile.gettempdir(), "tmpdir_filesystem": filesystem_type(tempfile.gettempdir()),
         "samples": samples, "gate": gate, "limit_seconds": RS.PERF_P95_SECONDS,
         "run_store": {name: value for name, value in sorted(vars(RS).items())
                       if re.match(r"(MAX|TERMINAL|EXIT|CHECKPOINT|SNAPSHOT_SCHEMA|VALIDATOR_REF$)", name)
@@ -913,9 +974,9 @@ def main(argv=None):
             for stream in (out, sys.stdout):
                 print(line, file=stream, flush=True)
 
-        def failed(where, exc):
-            errors.append(f"{where}: {type(exc).__name__}: {exc}"[:1000])
-            emit({"type": "error", "error": errors[-1]})
+        def failed(*error):
+            errors.append(error_row(*error))
+            emit(errors[-1])
 
         emit(meta(args.samples, gate))
         for group, shape, paths_, build in fixtures():
@@ -925,14 +986,15 @@ def main(argv=None):
                     fixture = build(root)
                     spent["build"] += time.perf_counter() - start
                 except Exception as exc:
-                    failed(f"{shape}: fixture", exc)
+                    failed(group, shape, None, [], exc)
                     continue
                 for path in paths_:
                     gc.collect()  # the objects of the build and of the last check are gone
+                    seconds = []
                     try:
-                        seconds = measure(root, fixture, path, args.samples, spent)
+                        measure(root, fixture, path, args.samples, spent, seconds)
                     except Exception as exc:
-                        failed(f"{shape}: {path}", exc)
+                        failed(group, shape, path, seconds, exc)
                         continue
                     write = fixture.writes.get(path)
                     rows.append({**group_row(group, shape, path, seconds),
@@ -945,8 +1007,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except Exception:  # not 1, which means "above the limit"
-        traceback.print_exc()
-        sys.exit(2)
+    sys.exit(main())
