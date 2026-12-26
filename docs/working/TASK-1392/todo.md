@@ -48,15 +48,15 @@
 - [x] Human decision on the scope of the 200 ms verdict (2026-12-24); reflected with the re-review as R-202〜R-219
 - [x] Independent review of `77cfa65f` (2026-12-24); its six findings reflected as R-220〜R-225
 - [ ] Human check of plan "For the Human at C-3" (9 items). The R-220〜R-225 revision itself has had no independent review; the Human or the organizer decides whether one comes first
-- [ ] Human C-3 re-approval for Replan B — `approvals/c3.json` with the reflected plan's `plan_hash` (Human-issued)
-- [ ] Verify the Human-issued approval against the exact revised plan bytes before execution. Prior scope decisions do not substitute for this approval.
+- [x] Human C-3 re-approval for Replan B — `approvals/c3.json` with the reflected plan's `plan_hash` (Human-issued)
+- [x] Verify the Human-issued approval against the exact revised plan bytes before execution. Prior scope decisions do not substitute for this approval.
 
 ## Preflight
 - [x] Human decisions R-017 (model B) / R-023 (#1402 run_state excluded) / R-029 (conflicts outside idempotency) / R-034 (Replan re-binding) / R-043 (ask #1391 for re-binding) / R-046 (no idempotency in the first slice) / R-049 (CAS on revision + position) — 2026-09-25
 - [ ] Before execution recheck #1391 binding, segment rebind, projection and decision limits (#1393 PF-5). The branch-local state types are integration work after C-3.
 - [ ] After C-3 integrate main and prove ST-53a–f before non-test checkpoint reuse. Decouple test version fixtures from live version. Confirm /1 → /2 in the owner and vector file, including negative controls and a storage compatibility inventory.
 - [x] Incremental API landed via #1735 at e987fec8. #1391 as a whole is not declared complete.
-- [ ] exact base SHA
+- [x] exact base SHA: `79a03f1f7880f211c648110752ab9cc861986b5e`
 - [ ] #1329 M-1/M-2/M-3 before/after scope
 - [ ] semantic invalidation YES
 
