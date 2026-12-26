@@ -139,19 +139,24 @@ def _validate_non_empty_string(value, label):
         raise EventContractError(label)
 
 
+def _in_enum(value, allowed) -> bool:
+    # An array or object is unhashable, so a bare membership test raises TypeError.
+    return isinstance(value, str) and value in allowed
+
+
 def _validate_decision(value) -> None:
     if not isinstance(value, dict) or not (
         DECISION_REQUIRED_KEYS <= set(value) <= DECISION_REQUIRED_KEYS | DECISION_OPTIONAL_KEYS
     ):
         raise EventContractError("decision keys")
-    if value["action"] not in ALLOWED_ACTIONS:
+    if not _in_enum(value["action"], ALLOWED_ACTIONS):
         raise EventContractError("decision")
     _validate_unique_strings(value["inputs"], "decision inputs", non_empty=False)
-    if value["outcome"] is not None and value["outcome"] not in ALLOWED_OUTCOMES:
+    if value["outcome"] is not None and not _in_enum(value["outcome"], ALLOWED_OUTCOMES):
         raise EventContractError("outcome")
     if (
         not isinstance(value["stop_reasons"], list)
-        or any(reason not in ALLOWED_STOP_REASONS for reason in value["stop_reasons"])
+        or not all(_in_enum(reason, ALLOWED_STOP_REASONS) for reason in value["stop_reasons"])
     ):
         raise EventContractError("stop_reasons")
     if value["outcome"] == "MERGE_READY" and value["stop_reasons"]:
@@ -162,14 +167,14 @@ def _validate_decision(value) -> None:
         raise EventContractError("input_last_event_seq")
     if type(value["contract_bound_seq"]) is not int or value["contract_bound_seq"] < 1:
         raise EventContractError("contract_bound_seq")
-    if value["decided_in_state"] not in ALLOWED_DECIDED_IN_STATES:
+    if not _in_enum(value["decided_in_state"], ALLOWED_DECIDED_IN_STATES):
         raise EventContractError("decided_in_state")
     _validate_unique_strings(
         value["failure_fingerprints"], "failure_fingerprints", non_empty=False
     )
     verdicts = value["verdicts"]
     if not isinstance(verdicts, dict) or any(
-        not isinstance(key, str) or not key or verdict not in ALLOWED_DECISION_VERDICTS
+        not isinstance(key, str) or not key or not _in_enum(verdict, ALLOWED_DECISION_VERDICTS)
         for key, verdict in verdicts.items()
     ):
         raise EventContractError("verdicts")
@@ -198,7 +203,9 @@ def _validate_payload(event_type: str, payload: dict) -> None:
         }
         if not isinstance(value, dict) or set(value) != required:
             raise EventContractError("verification keys")
-        if value["kind"] not in ALLOWED_KINDS or value["status"] not in ALLOWED_VERIFICATION:
+        if not _in_enum(value["kind"], ALLOWED_KINDS) or not _in_enum(
+            value["status"], ALLOWED_VERIFICATION
+        ):
             raise EventContractError("verification enum")
         _validate_sha256(value["bound_artifact_ref"], "bound_artifact_ref")
         if not isinstance(value["evidence_refs"], list):
@@ -249,7 +256,7 @@ def _validate_payload(event_type: str, payload: dict) -> None:
         if not isinstance(value, dict) or set(value) != required:
             raise EventContractError("convergence keys")
         for key, domain in CONVERGENCE_DOMAINS.items():
-            if value[key] not in domain:
+            if not _in_enum(value[key], domain):
                 raise EventContractError("convergence " + key)
         if type(value["blocking_threads"]) is not int or value["blocking_threads"] < 0:
             raise EventContractError("convergence blocking_threads")
@@ -258,7 +265,7 @@ def _validate_payload(event_type: str, payload: dict) -> None:
         _validate_sha256(payload.get("observed_artifact_ref"), "convergence observed_artifact_ref")
         _validate_unique_strings(payload.get("evidence_refs"), "convergence evidence", non_empty=True)
     elif event_type == "policy_verdict_recorded":
-        if payload.get("verdict") not in ALLOWED_POLICY_VERDICTS:
+        if not _in_enum(payload.get("verdict"), ALLOWED_POLICY_VERDICTS):
             raise EventContractError("policy verdict")
         _validate_sha256(payload.get("observed_artifact_ref"), "policy observed_artifact_ref")
         _validate_unique_strings(payload.get("evidence_refs"), "policy evidence", non_empty=True)
@@ -288,7 +295,7 @@ def validate_event_draft(draft: dict) -> dict:
     if draft.get("schema_version") != SCHEMA_VERSION:
         raise EventContractError("schema_version")
     event_type = draft.get("event_type")
-    if event_type not in EVENT_PAYLOAD_KEYS:
+    if not _in_enum(event_type, EVENT_PAYLOAD_KEYS):
         raise EventContractError("event_type")
     payload = draft.get("payload")
     if not isinstance(payload, dict) or set(payload) - EVENT_PAYLOAD_KEYS[event_type]:
@@ -342,7 +349,7 @@ def validate_event(event: dict) -> dict:
     if COMMIT_RE.fullmatch(str(event.get("source_sha"))) is None:
         raise EventContractError("source_sha")
     event_type = event.get("event_type")
-    if event_type not in EVENT_PAYLOAD_KEYS:
+    if not _in_enum(event_type, EVENT_PAYLOAD_KEYS):
         raise EventContractError("event_type")
     payload = event.get("payload")
     if not isinstance(payload, dict) or set(payload) - EVENT_PAYLOAD_KEYS[event_type]:

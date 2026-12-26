@@ -243,6 +243,38 @@ class CreateAndCasTests(StoreCase):
         self.assertEqual(list(vars(caught.exception)), ["conflict_evidence"])
         self.assertIsInstance(caught.exception.conflict_evidence, str)
 
+    def test_st61_container_enum_values_are_rejected(self):
+        self.to_verifying()
+        before = self.files()
+
+        def decision(**change):
+            value = ddraft(5, ["v1"], "VERIFYING", "stop", outcome="BLOCKED")
+            value["payload"]["decision"].update(change)
+            return value
+
+        def verification(**change):
+            value = vdraft("v2")
+            value["payload"]["verification"].update(change)
+            return value
+
+        def convergence(**change):
+            return draft("pr_convergence_recorded", {
+                "convergence": {"ci": "pass", "required_reviews": "pass", "blocking_threads": 0,
+                                "conflict": False, "scope": "pass", **change},
+                "observed_artifact_ref": A, "evidence_refs": ["c:1"]})
+
+        for bad in ([], {}):
+            drafts = [decision(**{key: bad}) for key in ("action", "outcome", "decided_in_state")]
+            drafts += [decision(stop_reasons=[bad]), decision(verdicts={"deterministic.tests": bad})]
+            drafts += [verification(kind=bad), verification(status=bad)]
+            drafts += [convergence(**{key: bad}) for key in ("ci", "required_reviews", "scope")]
+            drafts += [draft(bad, {}), draft("policy_verdict_recorded", {
+                "verdict": bad, "observed_artifact_ref": A, "evidence_refs": ["p:1"]})]
+            for value in drafts:
+                with self.subTest(draft=value), self.assertRaises(RS.ValidationRejected):
+                    RS.commit(self.root, RID, 2, 3, [value])
+                self.assert_unchanged(before)
+
     def test_st21l_empty_commit(self):
         self.create()
         before = self.files()

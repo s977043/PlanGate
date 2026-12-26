@@ -116,7 +116,7 @@ class ValidatorVersion(unittest.TestCase):
             try:
                 module.validate_stream([event])
                 return True
-            except module.EventContractError:
+            except (module.EventContractError, TypeError):  # /1 leaks TypeError (ST-61)
                 return False
 
         changed = {name for name, vector in current["vectors"].items()
@@ -220,6 +220,90 @@ class PrefixAdoption(unittest.TestCase):
     def assert_shared(self, left, right, shared):
         self.assertIs(left is right, shared)
         self.assertIs(left["payload"] is right["payload"], shared)
+
+
+def enum_fields():
+    """(label, event type, payload with the enum field set to a value, one valid value)."""
+    def decision(**change):
+        return {"decision": {
+            "action": "stop", "inputs": ["v1"], "outcome": "BLOCKED",
+            "stop_reasons": ["NO_PROGRESS"], "input_last_event_seq": 3, "contract_bound_seq": 1,
+            "decided_in_state": "PR_CONVERGING", "failure_fingerprints": [],
+            "verdicts": {"deterministic.tests": "pass"}, **change}}
+
+    def verification(**change):
+        value = delivery.verification_payload("v2")
+        value["verification"].update(change)
+        return value
+
+    def convergence(**change):
+        return delivery.convergence_payload(convergence={**delivery.PASSED, **change})
+
+    def policy(value):
+        return {"verdict": value, "observed_artifact_ref": B, "evidence_refs": ["policy:1"]}
+
+    fields = [(key, "decision_made", lambda v, key=key: decision(**{key: v}), valid)
+              for key, valid in (("action", "stop"), ("outcome", "BLOCKED"),
+                                 ("decided_in_state", "VERIFYING"))]
+    fields += [
+        ("stop_reasons", "decision_made", lambda v: decision(stop_reasons=[v]), "NO_PROGRESS"),
+        ("verdicts", "decision_made", lambda v: decision(verdicts={"x": v}), "fail"),
+        ("kind", "verification_recorded", lambda v: verification(kind=v), "policy"),
+        ("status", "verification_recorded", lambda v: verification(status=v), "fail"),
+        ("policy", "policy_verdict_recorded", policy, "DENIED"),
+    ]
+    fields += [(key, "pr_convergence_recorded", lambda v, key=key: convergence(**{key: v}), "fail")
+               for key in re.CONVERGENCE_DOMAINS]
+    return fields
+
+
+class EnumTypes(unittest.TestCase):
+    """ST-61: an array or object as an enum value is a contract error, not a TypeError."""
+
+    def calls(self, module, kind, payload):
+        prefix = merge_ready_stream().events[:3]
+        event = raw_event(kind, payload, 4)
+
+        def append():
+            _, state = module.resume_stream(prefix, verified_prefix=3)
+            return module.append_event(state, event)
+
+        return {
+            "finalize_event": lambda: module.finalize_event(
+                delivery.draft(kind, payload), context(), 4),
+            "validate_event": lambda: module.validate_event(event),
+            "append_event": append,
+        }
+
+    def cases(self, value):
+        for label, kind, payload, valid in enum_fields():
+            yield label, kind, payload(valid if value == "valid" else value)
+        yield "event_type", "worker_completed" if value == "valid" else value, {"artifact_ref": B}
+
+    def test_st61_containers_are_rejected(self):
+        for value in ([], ["pass"], {}, {"a": 1}):
+            for label, kind, payload in self.cases(value):
+                for name, call in self.calls(re, kind, payload).items():
+                    with self.subTest(field=label, value=value, call=name):
+                        self.assertRaises(re.EventContractError, call)
+
+    def test_st61_other_values_keep_their_outcome(self):
+        def outcome(module, call):
+            try:
+                return call()
+            except module.EventContractError as error:
+                return str(error)
+
+        before = pinned_validator()
+        for value in ("valid", "unknown", None):
+            for label, kind, payload in self.cases(value):
+                old, new = (self.calls(module, kind, payload) for module in (before, re))
+                for name in new:
+                    with self.subTest(field=label, value=value, call=name):
+                        result = outcome(re, new[name])
+                        self.assertEqual(result, outcome(before, old[name]))
+                        accepted = value == "valid" or (label == "outcome" and value is None)
+                        self.assertIs(isinstance(result, dict), accepted)
 
 
 class Incremental(unittest.TestCase):
