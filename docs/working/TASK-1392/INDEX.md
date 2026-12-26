@@ -1,6 +1,6 @@
 # TASK-1392 INDEX
 
-> 最終更新: 2026-10-23
+> 最終更新: 2026-12-26
 > 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」に従い、
 > plan 完了時に生成し、**以降はフェーズ遷移のたびに更新する**
 > （C-3 承認 / plan 確定反映・再編集 / exec 完了 / V-1 判定確定 / WF-05 発行 / BLOCKED 化・解除）。
@@ -11,7 +11,29 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 ## 現在のフェーズ
 
-BLOCKED
+exec
+
+> **2026-12-26 JST 現在**: Human C-3 は APPROVED（2026-12-25、`plan_hash` = plan.md の SHA-256 `b785f5ff…`）。main `79a03f1f` を取り込み、第 1 便（Preflight と #1391 側の変更）を commit 済み（push 前の差分照合待ち）。store の変更（schema 4、容量の上限、ST-32b）は第 2 便以降。詳細は `status.md` の先頭の節。
+
+> **2026-12-24 JST 時点（4 回目の改訂、履歴）**: `77cfa65f` の独立レビューの指摘 6 件を R-220〜R-225 として plan 一式に反映した。設計・上限・200 ms は変えていない。普通の値だけの大きな commit と ST-32b の残りの計測を「合否あり」にした。147 ms は最小値からの換算で、p95 では約 267〜302 ms になるため、CI で不合格になる可能性がある。C-3・実装は未承認。確認事項 9 件は plan.md 冒頭の「For the Human at C-3」。この改訂自体の独立レビューは未実施。
+
+> **2026-12-24 JST 時点（3 回目の改訂、履歴）**: 200 ms の合否を、実際に使う形の履歴に限定する Human 決定と、両レーンの再レビューの指摘を R-202〜R-219 として plan 一式に反映した。最初の依頼「最悪条件を固定して測る」より狭い。「合否あり」の形は換算で最大 147 ms、「記録のみ」の特殊な形は load 約 320 ms・commit 約 305 ms の見込み（ローカル計測、CI 未確認）。L-4 / L-5 は反映済み。C-3・実装は未承認。確認事項 9 件は plan.md 冒頭の「For the Human at C-3」。この改訂自体の独立レビューは未実施。
+
+> **2026-12-24 JST 時点（2 回目の改訂、履歴）**: 両レーンの再レビューと Human 決定（入力の上限、終了の Decision を出せない state は `halt_run` で止める）を R-186〜R-201 として plan 一式に反映した。C-3・実装は未承認。確認事項 9 件は plan.md 冒頭の「For the Human at C-3」。新しい上限でも、換算で 200 ms を超える形が残る（203〜246 ms、ローカル計測）。この改訂自体の独立レビューは未実施で、設計レーンの L-4 / L-5 は本文が届かず未反映。
+
+> **2026-12-24 JST 時点（1 回目の改訂、履歴）**: Human が案 A + B を選択（2026-12-23）。再レビューの指摘と合わせて R-175〜R-185 を plan 一式に反映した。再レビューは反例レーンのみ有効で、設計レーンは読み取り制限で未実施。新しい失敗クラスが 2 件あり未収束なので、**両レーンの独立再レビューの後**に Human C-3 を依頼する。C-3・実装は未承認。C-3 の確認事項 6 件は plan.md 冒頭の「For the Human at C-3」。
+
+> **2026-12-23 JST 時点（履歴）**: C-3 前の独立レビュー（High 3 件）を受け、Human が案 A（要素数の上限）を選択。R-162〜R-174 を plan 一式に反映した。新しい失敗クラスが 3 件あり未収束なので、**独立再レビューの後**に新しい plan.md の SHA-256（`status.md`）で Human C-3 を依頼する。C-3・実装は未承認。Human の確認事項は R-164 と R-165。
+
+> **2026-12-19 JST 時点**: #1735 は main e987fec8 に反映済み。Q-2(b) は #1395 の別 PR。更新版 plan.md の SHA-256 に対する Human C-3 再承認待ち。旧ハッシュは無効。以下の日付付き記録は履歴。
+
+> **2026-12-11 追記**: Replan B（Human 決定 2026-12-09）を plan / todo / test-cases に反映し、C-2 を R1〜R6（R-109〜R-161）実施。R6 で両レーンとも新クラス 0 となり収束（`review-external.md` "Convergence (Replan B)"）。簡易 C-1 は **PASS with WARN**（`review-self.md`）。次: Human が現行 plan.md（sha256 `d635144b…`）で `approvals/c3.json` を発行。exec は承認後も #1391 増分 API が main に入るまで進めない。詳細は `status.md`
+
+> **2026-12-09 追記**: ST-32 が CI の逐次実行でも閾値 0.2 秒を超え、Q-3 = (c) Replan（Human）。原因の内訳と候補・推奨（B: compaction / checkpoint）は `replan-proposal.md`。`blocker`: ST-32 未達 / `owner`: human（C-3 再承認）/ `unblock_condition`: Replan 後の C-3 APPROVED。詳細は `status.md`
+
+> **2026-12-04 追記（2）**: Q-1 = (a)（Human）。Model B を `scripts/ai-loop-v2/run_store.py` に実装し、V-1 は **WARN**（ST-32 の CI 実測待ち、Q-2 = delivery_runtime の移行は Human 判断待ち）。詳細は `status.md`
+
+> **2026-12-04 追記**: exec 開始済み（PR #1672）。独立レビューの指摘を是正し、Model B のモジュール配置が Q-1（走査範囲）の Human 判断待ち。詳細は `status.md`
 
 > **2026-10-23 追記（C-3 APPROVED）**: Human が `bin/plangate approve` で C-3 を承認した（`approvals/c3.json`、2026-10-23T00:19:01Z、`plan_hash` = `sha256:f02d69cf…`。照合済みで、plan Rev は PR #1606 の merge 後の版）。c3.json は承認に使った worktree に untracked で保管されている。exec は blocker 待ち（`blocker`: #1391 が consumable でない・`scripts/ai-loop-v2/limits.py` が main に無い・#1329 preflight が未通過 / `owner`: #1391・#1393 の担当と Human / `unblock_condition`: todo Preflight の条件をすべて満たす）
 
@@ -46,6 +68,21 @@ BLOCKED
 
 ## 次のアクション
 
+1. 第 1 便の差分をオーガナイザーが照合してから push する。その後、第 2 便（store の変更）に入る
+2. （2026-12-25 に承認済み、履歴）Human が plan.md「For the Human at C-3」の 9 件を確認し、新しいハッシュ（`status.md`）で C-3 を判断する:
+   - #1391 のファイルを #1672 で変更する（案 B、`VALIDATOR_REF` /2、`TypeError` の修正）
+   - 200 ms の合否は実際に使う形だけ（決定済み、R-202）。特殊な形は遅くなりうるという残存リスク（R-203）。「合否あり」の形も CI で不合格になる可能性がある（R-221）
+   - 新しい上限で拒否される入力（R-186 / R-211）、1 回の上限を超えた Run は余裕があっても終了か停止（R-207）、上限で止まる正当な履歴（R-164）
+   - halt の方針で変わる保証（R-187）。テスト通過後に成立する（R-214）
+   - 保存容量で終了するときの stop reason（R-188。推奨 `BUDGET_EXHAUSTED`）
+   - 200 ms の保証は同時 2 reader まで（R-169）
+   - ST-32b の CI 時間は最大約 922 秒で、10 分の制限を超える。別 job か制限の延長か（R-185 / R-219 / R-223）
+   - 暫定値はすべて CI で未確認
+   - v2 の保存データをテスト以外で使っていないこと
+3. todo.md の Preflight の結果は `status.md` の先頭の節を見る
+
+### 過去の判断（現行の着手許可には使わない）
+
 1. ~~**Human C-3**（`approvals/c3.json` の発行）~~ → 2026-10-23 APPROVED（上記の追記）。下記の判断事項は 2026-10-21 に P1〜P4 として決定済み（R-103）:
    - [P1] WAL なしの単一 snapshot（モデル B）と、容量上限・durability の定義・flush 回数（commit あたり 5 回）
    - [P2] CAS の保証を同じ `runtime_root` の中に限る扱い
@@ -58,11 +95,12 @@ BLOCKED
 | ファイル | フェーズ依存 | 説明 |
 |---------|------------|------|
 | pbi-input.md | plan, review | 要件・責務境界（R-017 の改訂注記あり） |
-| plan.md | exec, review | 実行計画（C-3 APPROVED 2026-10-23、plan_hash `f02d69cf…`） |
+| plan.md | exec, review | 実行計画（Human C-3 承認済み。編集しない） |
 | todo.md | exec | タスク一覧・進捗（Preflight に #1391 consumable の条件） |
-| test-cases.md | exec, review | テストケース定義（ST-01〜ST-46。取り下げた ST は冒頭の注記を参照） |
+| test-cases.md | exec, review | テストケース定義（ST-01〜ST-66 と ST-32b の計測表。取り下げた ST は冒頭の注記を参照） |
 | review-self.md | C-3, review | C-1 結果（最新の節が有効） |
-| review-external.md | C-3, review | R-001〜R-108、Human 決定、残存脅威モデル（追記専用） |
+| review-external.md | C-3, review | R-001〜R-225、Human 決定、残存脅威モデル（追記専用） |
+| evidence/node-bound/summary.md | C-3, review | 要素数の上限の計算と、R-162〜R-218 のローカル計測の要約 |
 | current-state.md | status, 復旧 | 現在状態スナップショット |
 | decision-log.jsonl | 監査, 振返り | 判断履歴（append-only） |
 

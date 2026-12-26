@@ -21,40 +21,79 @@
 - [x] C-2 round 10 (R-084〜R-089; split verdict, no design change; closed by specification)
 - [x] C-2 round 11 (R-090〜R-094; split verdict; Human: one directory descriptor per call)
 - [x] C-2 round 12 (R-095〜R-098): **converged** — no new failure class in either lane; residual threat model recorded
+- [ ] #1395 handoff also: the budget must stop a Run before the node bound, notably with many 256-input Decisions (R-164); at most two concurrent readers are within the 200 ms guarantee (R-169)
+- [ ] #1395 handoff also: `SnapshotCapacityExceeded` (R-175 / R-187 / R-188). In `PLAN_VERIFYING` / `EXECUTING` / `REPAIRING` / `REPLANNING`: `halt_run(CALLER_STOP)`, no transition made only to end the Run. In `VERIFYING` / `DIAGNOSING` / `PR_CONVERGING`: #1395 may build the terminal Decision itself (`stop` / `HUMAN_ESCALATED` / `[BUDGET_EXHAUSTED]`, the reason subject to the Human's confirmation at C-3), because `decision_core.decide()` has no capacity input and raises `DecisionError` without required verifier results. It cites a ref newer than the previous Decision; in `PR_CONVERGING` right after a `continue`, one evidence event within `EXIT_STEP` (1 event / 4,096 bytes / 64 nodes) comes first; if that evidence is refused with `SnapshotCapacityExceeded`, try once more with its minimal form (at most one ref, ids of at most `MAX_REF_CHARS`) (R-216). If the terminal Decision is `ValidationRejected` only because a stale conflict was recorded after its input was built: `load_run`, rebuild the input and send it again, at most `MAX_CONFLICTS_PER_POSITION` times at one position, not a stop; the same holds for any prepared Decision (R-042 / R-222). If that evidence or anything else on this path is refused: `halt_run(CALLER_STOP)`. This path is for `commit` only: `SnapshotCapacityExceeded` from `create_run` → `halt_run(CALLER_STOP)`, no retry with the same `run_id` (R-209)
+- [ ] #1395 handoff also: rebuilding a refused Decision (narrows R-222; review of `1065033d`, M-1 / L-1 / L-2). Rebuild only if `position` is unchanged, **at least one event follows `input_last_event_seq`, and all of them are `state_conflict`**; otherwise, or beyond the cap, `halt_run(CALLER_STOP)`. Zero following events is not a rebuild: the same Decision would be refused again (M-1; #1395's tests cover zero, one and mixed following events). If `position` advanced between the refusal and `load_run`, treat it as `StateConflict`: discard and re-derive, within `MAX_REDERIVE_PER_POSITION` (L-1). On the path that ends a Run, `RuntimeBusy` (retry the same call) and `StateConflict` (re-derive) keep their rows of the outcome table; they are not a refusal that halts (L-2)
+- [ ] #1395 handoff also: a halted Run has no Terminal Outcome and its RunEvidence is `partial` (R-187)
+- [ ] #1395 handoff also: one commit holds at most 8,192 JSON values and 2 MiB, nesting 12, integers within signed 64 bit (R-186); large evidence is split over commits or stored outside and referenced, **before** sending: a refused request is not split and resent, the Run is ended or stopped although it may have room left (R-207)
+- [ ] #1395 handoff also: `runtime_root` is one fixed, valid path; an invalid type or character leaves the API as a raw exception (R-215)
+- [ ] #1395 handoff also: `halt_run` evidence is small, judged by its encoded bytes; on `ValidationRejected`, call it once more with the same reason and `evidence = null`; no other result except `RuntimeBusy` is tried again (R-194 / R-206 / R-208). An event refused as `duplicate event_ref` is a stop, not a retry (R-189)
 - [ ] #1395 handoff also: root must not be moved or replaced while Runs are active (R-095); one I/O error on the shared directory can halt all concurrently active Runs (R-096)
-- [ ] #1395 handoff (source of truth = the outcome table in plan "Retry after a lost response"): lost response / own crash / `StateConflict` / `RunAlreadyExists` → discard, `load_run`, re-derive from the stream (≤ `MAX_REDERIVE_PER_POSITION`); `RuntimeBusy` → retry the same call (≤ `MAX_BUSY_RETRIES`); `RunNotFound` from `load_run` → `create_run` only for a run_id never successfully created or loaded, else `halt_run(RUN_MISSING)`; `RunNotFound` from `commit` → `halt_run(RUN_MISSING)`; `RunHalted` → stop; everything else → `halt_run(CALLER_STOP)`; stopping completes only when `halt_run` succeeds (busy retried; other failures → Human, never auto-resume); record issued / observed run_ids and intents durably; never resend old drafts with a re-read token; Human unhalt procedure per reason (incl. pending-only and file flush of restored snapshots); `halt_run` busy bounded by `MAX_HALT_BUSY_RETRIES`, then Human; do not interrupt a commit with #1395's own timeouts or signals (a kill between the pending write and step 14 always halts the Run) (R-060 / R-065〜R-067 / R-072〜R-074 / R-080〜R-082 / R-091〜R-094)
+- [ ] #1395 handoff (source of truth = the outcome table in plan "Retry after a lost response"): lost response / own crash / `StateConflict` / `RunAlreadyExists` → discard, `load_run`, re-derive from the stream (≤ `MAX_REDERIVE_PER_POSITION`); `RuntimeBusy` → retry the same call (≤ `MAX_BUSY_RETRIES`); `RunNotFound` from `load_run` → `create_run` only for a run_id never successfully created or loaded, else `halt_run(RUN_MISSING)`; `RunNotFound` from `commit` → `halt_run(RUN_MISSING)`; `RunHalted` → stop; a Decision `ValidationRejected` only because of a later stale conflict → rebuild the input (R-222); `SnapshotCapacityExceeded` → the item above; everything else → `halt_run(CALLER_STOP)`; stopping completes only when `halt_run` succeeds (busy retried; other failures → Human, never auto-resume); record issued / observed run_ids and intents durably; never resend old drafts with a re-read token; Human unhalt procedure per reason (incl. pending-only and file flush of restored snapshots); `halt_run` busy bounded by `MAX_HALT_BUSY_RETRIES`, then Human; do not interrupt a commit with #1395's own timeouts or signals (a kill between the pending write and step 14 always halts the Run) (R-060 / R-065〜R-067 / R-072〜R-074 / R-080〜R-082 / R-091〜R-094)
 - [x] reflect Codex consultation: durability definition / size bound / CAS scope / initial state
 - [x] C-3 preparation revision (R-099〜R-104): #1422 owner freeze (B-3 / B-4 / B-5), `SnapshotInvalid` stricter than INCONCLUSIVE, #1393 I-11 / PF-5 reference, #1391 status re-check, Human decisions P1〜P4 (2026-10-21)
 - [ ] handoff: state the accepted residual threat model (Human decision P4, R-103)
+- [ ] handoff: state that 200 ms is judged on ordinary shapes only, with the CI times of the recorded shapes (local estimate: load about 320 ms, commit about 305 ms, the largest found and not an upper bound) (R-202 / R-203 / R-221)
 - [ ] before the first production adapter: Git common-dir resolver + primary / linked worktree same-lock-domain test (Human decision P2, R-103)
-- [ ] Human C-3 — issue `approvals/c3.json` (P1〜P4 decided 2026-10-21, R-103; previously: [P1] no-WAL single snapshot, bounds, durability definition, 5 flushes per commit / [P2] CAS scope limited to one `runtime_root` / provisional constants to be fixed by fixtures / acceptance of the residual threat model))
+- [x] Replan B (Human 2026-12-09): prototype measured under 200 ms (CI-converted), reflected once in plan / todo / test-cases
+- [x] Revised plan reviewed independently in design and adversarial lanes (two rounds, see status.md).
+- [x] Simple document checks after reflection (scope, references, test IDs, fences).
+- [x] Independent review before C-3 (2026-12-22) and Human choice of option A; reflected as R-162〜R-174 (2026-12-23)
+- [x] Re-review of the R-162〜R-174 revision (2026-12-23): only the counterexample lane is valid; the design lane was not carried out because of a read restriction
+- [x] Human choice of options A + B (2026-12-23); reflected as R-175〜R-185 (2026-12-24)
+- [x] Independent re-review of the R-175〜R-185 revision, design and counterexample lanes (2026-12-24)
+- [x] Human decision on the input limits and the halt policy (2026-12-24); reflected as R-186〜R-201
+- [x] Obtain the text of design findings L-4 / L-5 (R-201; reflected as R-209 / R-210)
+- [x] Independent re-review of the R-186〜R-201 revision, design and counterexample lanes (2026-12-24)
+- [x] Human decision on the scope of the 200 ms verdict (2026-12-24); reflected with the re-review as R-202〜R-219
+- [x] Independent review of `77cfa65f` (2026-12-24); its six findings reflected as R-220〜R-225
+- [ ] Human check of plan "For the Human at C-3" (9 items). The R-220〜R-225 revision itself has had no independent review; the Human or the organizer decides whether one comes first
+- [x] Human C-3 re-approval for Replan B — `approvals/c3.json` with the reflected plan's `plan_hash` (Human-issued)
+- [x] Verify the Human-issued approval against the exact revised plan bytes before execution. Prior scope decisions do not substitute for this approval.
 
 ## Preflight
 - [x] Human decisions R-017 (model B) / R-023 (#1402 run_state excluded) / R-029 (conflicts outside idempotency) / R-034 (Replan re-binding) / R-043 (ask #1391 for re-binding) / R-046 (no idempotency in the first slice) / R-049 (CAS on revision + position) — 2026-09-25
-- [ ] #1391 merged/consumable — **consumable means**: `validate_append` / `finalize_event` exist on main (0 today), `finalize_event` takes the binding as `bound_context` (not from the draft; R-047), TASK-1391 plan:81 reworded from "idempotency layer" to "#1392 CAS" (R-046), #1391 `validate_append` and projection treat a re-binding `plan_contract_bound` as a binding segment boundary (R-043; otherwise every Replanned Run's RunEvidence is invalid), binding keys live only at the RunEvent top level, and #1391 either defines `state_transitioned` / `state_conflict*` event types (#1402's draft has `state_conflict_recorded` and no `state_transitioned`) or exposes an extension point for #1392-owned types; and the `decision_made` payload keys and size bound are frozen (size bound and `TERMINAL_RESERVE` via #1393 PF-5, R-101 / R-103; PF-5 agreed 2026-10-22 — whole-event bound, constants in `scripts/ai-loop-v2/limits.py` which must exist on main, R-105; status 2026-10-22: #1391 OPEN, TASK-1391 C-3 not done, R-104)
-- [ ] exact base SHA
-- [ ] #1329 M-1/M-2/M-3 before/after scope
-- [ ] semantic invalidation YES
+- [x] Before execution recheck #1391 binding, segment rebind, projection and decision limits (#1393 PF-5). The branch-local state types are integration work after C-3.
+- [ ] (open: the schema "4" part of ST-53c and the storage inventory; the rest is done, see status.md) After C-3 integrate main and prove ST-53a–f before non-test checkpoint reuse. Decouple test version fixtures from live version. Confirm /1 → /2 in the owner and vector file, including negative controls and a storage compatibility inventory.
+- [x] Incremental API landed via #1735 at e987fec8. #1391 as a whole is not declared complete.
+- [x] exact base SHA: `79a03f1f7880f211c648110752ab9cc861986b5e`
+- [x] #1329 M-1/M-2/M-3 before/after scope (status.md; measure once more on the final diff)
+- [x] semantic invalidation YES
+- [ ] inventory of stored data outside the repository (blocks rollout and non-test use, not the isolated tests)
 
 ## RED/GREEN
-- [ ] strict loader
-- [ ] state validator
-- [ ] snapshot canonical hash
-- [ ] flock
-- [ ] create_run
-- [ ] commit
-- [ ] transaction envelope (kind only) + derived position / CAS on revision + position (model B, R-049)
-- [ ] binding supplied by API arguments (create binding / commit rebinding)
-- [ ] state fold check on strict load (incl. Replan re-binding, conflict consistency)
-- [ ] conflict evidence
-- [ ] conflict evidence bound
-- [ ] atomic replace/fsync (platform flush table, fail closed)
-- [ ] size bound / terminal reserve / performance fixture
-- [ ] halt marker (`halt_run`, `RunHalted`, `lstat` presence, check after lock, `DURABILITY_UNKNOWN` on flush failure)
-- [ ] pending marker (write before replace, resolve on every operation)
-- [ ] fault injection
-- [ ] concurrency test
-- [ ] TA integration
+- [x] strict loader
+- [x] state validator
+- [x] snapshot canonical hash
+- [x] flock
+- [x] create_run
+- [x] commit
+- [x] transaction envelope (kind only) + derived position / CAS on revision + position (model B, R-049)
+- [x] binding supplied by API arguments (create binding / commit rebinding)
+- [x] state fold check on strict load (incl. Replan re-binding, conflict consistency)
+- [x] conflict evidence
+- [x] conflict evidence bound
+- [x] atomic replace/fsync (platform flush table, fail closed)
+- [ ] size bound / terminal reserve / performance fixture — bound と reserve は済み。performance fixture（ST-32）は CI の実測待ち
+- [x] halt marker (`halt_run`, `RunHalted`, `lstat` presence, check after lock, `DURABILITY_UNKNOWN` on flush failure)
+- [x] pending marker (write before replace, resolve on every operation)
+- [x] fault injection
+- [x] concurrency test
+- [ ] Replan B: snapshot schema "4" + verified-prefix checkpoint (ST-52 / 52a / 52a+ / 52b〜52k, ST-30f; R-122 / R-158), then ST-32b on the CI runner — rollback: before merge, revert the B commits; after merge, rollback is a Human decision naming the `runtime_root`s in use, otherwise a v4→v3 migration (R-129 / R-142 / R-151); revert only the store, never `VALIDATOR_REF` or the vectors (R-170)
+- [ ] Write-then-read check and nesting limit on create / commit / conflict (ST-54〜54d, ST-57; R-166 / R-167 / R-173) — rollback: revert this commit; stored snapshots are unaffected
+- [ ] Lock creation race: bounded retry on `ENOENT` (ST-55 / 55a; R-168) — rollback: revert this commit; no stored data
+- [ ] Node bound `MAX_SNAPSHOT_NODES` / `TERMINAL_RESERVE_NODES` on write and load (ST-56〜56e; R-162 / R-163) — rollback: revert this commit; removing the bound never makes a snapshot unreadable
+- [ ] `verified_prefix` passed as an event count, with the mutation control (ST-58; R-171) — rollback: reverted together with Replan B
+- [ ] #1391 `resume_stream(adopt_prefix=)`: skip the prefix copy in `_prepare` and `StreamState._accept`, default unchanged (done: ST-59 / 59a, `c39a6329`); `run_store.py` passes `True` (open: rest of ST-59b, with schema "4") (R-176 / R-177) — rollback: stop passing `True` in `run_store.py`; no stored data and no `VALIDATOR_REF` change
+- [x] #1391 explicit string check before set membership, with reject vectors at /2 (ST-61; R-178) — rollback: before merge, revert this commit; after merge keep it (the vectors stay, R-170)
+- [ ] Per-commit limits, nesting 12 and integer range on create / commit / conflict (ST-57, ST-64〜64d; R-186 / R-205) — rollback: revert this commit; the per-commit limits and the integer range are write-side only, and a snapshot written under nesting 12 loads under a higher limit
+- [ ] Closed outcomes for `transition`, `binding`, `rebinding`, `halt_run` reason and evidence (ST-65 / 65a, ST-66〜66b; R-193 / R-194 / R-206 / R-217) — rollback: revert this commit; existing halt markers stay valid
+- [ ] Reserve until termination for events, bytes and nodes, one step in `PR_CONVERGING` only (ST-60〜60g; R-175 / R-187 / R-216 / R-222) — rollback: revert this commit; stored snapshots stay readable (the reserve is a write-side check)
+- [ ] Early stop of the value walk; no number formatting in `InvalidExpectedRevision` (ST-62〜62b; R-182 / R-183) — rollback: revert this commit; no stored data
+- [ ] Tail node axis `CHECKPOINT_TAIL_MAX_NODES` (ST-63; R-180) — rollback: revert this commit; existing checkpoints stay valid
+- [ ] ST-32b measurement matrix on the CI runner (judged: 11 history and 4 commit shapes, and the further measurements of the ST-32b row; recorded without a verdict: 9 history and 4 commit shapes; ≥ 40 samples each; the fixture asserts state, `steps` and event count; a missing recorded shape fails); up to about 922 s, so record the added job time and stop if it does not fit the 10-minute limit (R-165 / R-174 / R-179 / R-185 / R-190〜R-192 / R-202 / R-218〜R-220 / R-223) — rollback: 不要（計測）
+- [x] Q-2(b): adapter switch and fixture migration assigned to a separate #1395 PR.
+- [ ] Preserve 4350e420 legacy entry points and verify TA-87 / TA-93 unchanged. Run TA-122 sequentially with the performance gate enabled.
 
 ## Review
 - [ ] full CI

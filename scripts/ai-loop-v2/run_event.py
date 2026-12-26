@@ -68,7 +68,8 @@ EVENT_PAYLOAD_KEYS = {
     "policy_verdict_recorded": {"verdict", "observed_artifact_ref", "evidence_refs"},
     "blockers_observed": {"observed_artifact_ref", "blockers", "evidence_refs"},
     "decision_made": {"decision"},
-    "state_conflict_recorded": {"expected_revision", "actual_revision", "evidence_ref"},
+    "state_transitioned": {"from_state", "to_state"},
+    "state_conflict": {"expected_revision", "actual_revision", "expected_position", "actual_position"},
 }
 COMMON_ACCEPTED_KEYS = {
     "schema_version", "run_id", "event_seq", "revision", "event_type",
@@ -76,7 +77,7 @@ COMMON_ACCEPTED_KEYS = {
 }
 
 
-VALIDATOR_REF = "run-event-validator/1"
+VALIDATOR_REF = "run-event-validator/2"
 
 
 class EventContractError(ValueError):
@@ -138,19 +139,24 @@ def _validate_non_empty_string(value, label):
         raise EventContractError(label)
 
 
+def _in_enum(value, allowed) -> bool:
+    # An array or object is unhashable, so a bare membership test raises TypeError.
+    return isinstance(value, str) and value in allowed
+
+
 def _validate_decision(value) -> None:
     if not isinstance(value, dict) or not (
         DECISION_REQUIRED_KEYS <= set(value) <= DECISION_REQUIRED_KEYS | DECISION_OPTIONAL_KEYS
     ):
         raise EventContractError("decision keys")
-    if value["action"] not in ALLOWED_ACTIONS:
+    if not _in_enum(value["action"], ALLOWED_ACTIONS):
         raise EventContractError("decision")
     _validate_unique_strings(value["inputs"], "decision inputs", non_empty=False)
-    if value["outcome"] is not None and value["outcome"] not in ALLOWED_OUTCOMES:
+    if value["outcome"] is not None and not _in_enum(value["outcome"], ALLOWED_OUTCOMES):
         raise EventContractError("outcome")
     if (
         not isinstance(value["stop_reasons"], list)
-        or any(reason not in ALLOWED_STOP_REASONS for reason in value["stop_reasons"])
+        or not all(_in_enum(reason, ALLOWED_STOP_REASONS) for reason in value["stop_reasons"])
     ):
         raise EventContractError("stop_reasons")
     if value["outcome"] == "MERGE_READY" and value["stop_reasons"]:
@@ -161,14 +167,14 @@ def _validate_decision(value) -> None:
         raise EventContractError("input_last_event_seq")
     if type(value["contract_bound_seq"]) is not int or value["contract_bound_seq"] < 1:
         raise EventContractError("contract_bound_seq")
-    if value["decided_in_state"] not in ALLOWED_DECIDED_IN_STATES:
+    if not _in_enum(value["decided_in_state"], ALLOWED_DECIDED_IN_STATES):
         raise EventContractError("decided_in_state")
     _validate_unique_strings(
         value["failure_fingerprints"], "failure_fingerprints", non_empty=False
     )
     verdicts = value["verdicts"]
     if not isinstance(verdicts, dict) or any(
-        not isinstance(key, str) or not key or verdict not in ALLOWED_DECISION_VERDICTS
+        not isinstance(key, str) or not key or not _in_enum(verdict, ALLOWED_DECISION_VERDICTS)
         for key, verdict in verdicts.items()
     ):
         raise EventContractError("verdicts")
@@ -197,7 +203,9 @@ def _validate_payload(event_type: str, payload: dict) -> None:
         }
         if not isinstance(value, dict) or set(value) != required:
             raise EventContractError("verification keys")
-        if value["kind"] not in ALLOWED_KINDS or value["status"] not in ALLOWED_VERIFICATION:
+        if not _in_enum(value["kind"], ALLOWED_KINDS) or not _in_enum(
+            value["status"], ALLOWED_VERIFICATION
+        ):
             raise EventContractError("verification enum")
         _validate_sha256(value["bound_artifact_ref"], "bound_artifact_ref")
         if not isinstance(value["evidence_refs"], list):
@@ -248,7 +256,7 @@ def _validate_payload(event_type: str, payload: dict) -> None:
         if not isinstance(value, dict) or set(value) != required:
             raise EventContractError("convergence keys")
         for key, domain in CONVERGENCE_DOMAINS.items():
-            if value[key] not in domain:
+            if not _in_enum(value[key], domain):
                 raise EventContractError("convergence " + key)
         if type(value["blocking_threads"]) is not int or value["blocking_threads"] < 0:
             raise EventContractError("convergence blocking_threads")
@@ -257,7 +265,7 @@ def _validate_payload(event_type: str, payload: dict) -> None:
         _validate_sha256(payload.get("observed_artifact_ref"), "convergence observed_artifact_ref")
         _validate_unique_strings(payload.get("evidence_refs"), "convergence evidence", non_empty=True)
     elif event_type == "policy_verdict_recorded":
-        if payload.get("verdict") not in ALLOWED_POLICY_VERDICTS:
+        if not _in_enum(payload.get("verdict"), ALLOWED_POLICY_VERDICTS):
             raise EventContractError("policy verdict")
         _validate_sha256(payload.get("observed_artifact_ref"), "policy observed_artifact_ref")
         _validate_unique_strings(payload.get("evidence_refs"), "policy evidence", non_empty=True)
@@ -267,9 +275,15 @@ def _validate_payload(event_type: str, payload: dict) -> None:
         _validate_unique_strings(payload.get("evidence_refs"), "blockers evidence", non_empty=True)
     elif event_type == "decision_made":
         _validate_decision(payload.get("decision"))
-    elif event_type == "state_conflict_recorded":
-        if type(payload.get("expected_revision")) is not int or type(payload.get("actual_revision")) is not int:
-            raise EventContractError("revision conflict")
+    elif event_type == "state_transitioned":
+        _validate_non_empty_string(payload.get("from_state"), "from_state")
+        _validate_non_empty_string(payload.get("to_state"), "to_state")
+    elif event_type == "state_conflict":
+        if any(
+            type(payload.get(key)) is not int or payload[key] < 0
+            for key in EVENT_PAYLOAD_KEYS[event_type]
+        ):
+            raise EventContractError("state conflict CAS token")
 
 
 def validate_event_draft(draft: dict) -> dict:
@@ -281,7 +295,7 @@ def validate_event_draft(draft: dict) -> dict:
     if draft.get("schema_version") != SCHEMA_VERSION:
         raise EventContractError("schema_version")
     event_type = draft.get("event_type")
-    if event_type not in EVENT_PAYLOAD_KEYS:
+    if not _in_enum(event_type, EVENT_PAYLOAD_KEYS):
         raise EventContractError("event_type")
     payload = draft.get("payload")
     if not isinstance(payload, dict) or set(payload) - EVENT_PAYLOAD_KEYS[event_type]:
@@ -335,7 +349,7 @@ def validate_event(event: dict) -> dict:
     if COMMIT_RE.fullmatch(str(event.get("source_sha"))) is None:
         raise EventContractError("source_sha")
     event_type = event.get("event_type")
-    if event_type not in EVENT_PAYLOAD_KEYS:
+    if not _in_enum(event_type, EVENT_PAYLOAD_KEYS):
         raise EventContractError("event_type")
     payload = event.get("payload")
     if not isinstance(payload, dict) or set(payload) - EVENT_PAYLOAD_KEYS[event_type]:
@@ -428,7 +442,7 @@ class StreamState:
     def event_count(self):
         return self._count
 
-    def _accept(self, event):
+    def _accept(self, event, *, adopt=False):
         expected_seq = self._count + 1
         event_type = event["event_type"]
         if event["event_seq"] != expected_seq:
@@ -483,18 +497,18 @@ class StreamState:
         if event_type == "verification_recorded":
             self._verification_ids.add(event["payload"]["verification"]["id"])
         if event_type == "plan_contract_bound":
-            self._bound = copy.deepcopy(event)
+            self._bound = event if adopt else copy.deepcopy(event)
             self._segment = []
         elif event_type in ("verification_recorded", "pr_convergence_recorded",
                              "policy_verdict_recorded", "blockers_observed"):
-            self._segment.append(copy.deepcopy(event))
+            self._segment.append(event if adopt else copy.deepcopy(event))
         self._count = expected_seq
 
 
-def _replay(clean, *, incremental=False):
+def _replay(clean, *, incremental=False, adopted=0):
     state = StreamState(clean[0], incremental=incremental)
-    for event in clean:
-        state._accept(event)
+    for index, event in enumerate(clean):
+        state._accept(event, adopt=index < adopted)
     return state
 
 
@@ -551,27 +565,36 @@ def _checked_shape(event):
         _validate_non_empty_string(payload.get("verdict"), "verdict")
 
 
-def _prepare(event, *, prefix=False, append=False):
+def _prepare(event, *, prefix=False, append=False, adopt=False):
     try:
         _checked_shape(event)
         if prefix:
             _validate_payload(event["event_type"], event["payload"])
-            return copy.deepcopy(event)
+            return event if adopt else copy.deepcopy(event)
         return _validate_append_only(event) if append else validate_event(event)
     except (UnicodeError, RecursionError) as error:
         raise EventContractError("invalid event encoding or depth") from error
 
 
-def resume_stream(events: list[dict], *, verified_prefix: int) -> tuple[list[dict], StreamState]:
-    """Caller must authenticate the exact prefix and validator version before reuse."""
+def resume_stream(
+    events: list[dict], *, verified_prefix: int, adopt_prefix: bool = False,
+) -> tuple[list[dict], StreamState]:
+    """Caller must authenticate the exact prefix and validator version before reuse.
+
+    With adopt_prefix, the prefix events are not copied: the returned list and the
+    cursor hold the caller's own objects. Until the cursor is discarded, nobody may
+    change them; other references may exist and may read them. Every check still runs,
+    and the tail and appended events are copied as usual.
+    """
     if not isinstance(events, list) or not events:
         raise EventContractError("events")
     if type(verified_prefix) is not int or not 0 <= verified_prefix <= len(events):
         raise EventContractError("verified_prefix")
-    clean = [_prepare(event, prefix=index < verified_prefix)
+    clean = [_prepare(event, prefix=index < verified_prefix, adopt=adopt_prefix)
              for index, event in enumerate(events)]
     try:
-        return clean, _replay(clean, incremental=True)
+        return clean, _replay(clean, incremental=True,
+                              adopted=verified_prefix if adopt_prefix else 0)
     except EventContractError as error:
         error.stage = "stream_rule"
         raise

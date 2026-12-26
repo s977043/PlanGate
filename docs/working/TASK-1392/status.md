@@ -1,0 +1,262 @@
+# TASK-1392 Status
+
+## 2026-12-26 JST 実装 第 1 便（main の取り込みと #1391 側の変更）
+
+以下の過去記録に優先する。push は未実施。
+
+- C-3: APPROVED（Human、`approvals/c3.json`、2026-12-25T06:43:57Z）。`plan_hash` と plan.md の SHA-256 `b785f5ff…` の一致を再開時に照合した
+- 取り込んだ main: `d40d3104`（merge `bd41390a`）の後に、`79a03f1f7880f211c648110752ab9cc861986b5e`（#1785 / #1786、merge `32f39120`）。衝突なし。**実装の base は `79a03f1f7880f211c648110752ab9cc861986b5e`**
+
+### Preflight（merge `32f39120` で確認）
+
+| 項目 | 結果 |
+|---|---|
+| #1391 の binding・rebinding・projection | plan と一致。`plan_contract_bound` で segment の binding が切り替わり、`harness_manifest_ref` は固定。`project_run_evidence` は `validate_stream` を使う。ST-06 / 07 / 43 / 43a / 43b のテストは PASS |
+| #1391 の増分 API | `resume_stream` / `append_event` / `VALIDATOR_REF`（`run-event-validator/1`）が main にある。/2 は未使用 |
+| #1393 PF-5 の値 | `limits.py` は `MAX_INPUT_REFS` 256、`MAX_REQUIRED_VERIFIERS` 16、`MAX_REF_CHARS` 71、`MAX_DECISION_EVENT_BYTES` 27,042。TASK-1393 plan（PF-5）と `decision_engine.py` の import も同じ値。`test_limits.py` 7 件 PASS |
+| #1393 S1 の版への依存 | なし。`decision_engine.py` は `run_event` を import せず、テストは `finalize_event` / `validate_stream` だけを使い、`VALIDATOR_REF` も状態 event も参照しない。`VALIDATOR_REF` を進めても許可範囲の外の変更は要らない |
+| #1329 の範囲（before = base `79a03f1f`、branch = merge `32f39120`） | M-1: 変化なし（`schemas/` に該当なし）。M-2: `scripts/ai-loop-v2` のみで変化なし。M-3: branch で増えるのは `run_store.py` と `test_run_store.py`。**semantic invalidation は YES**（RunEvent 契約と永続化を変える） |
+| 保存データの棚卸し | **未完了**。コード上の利用元: `run_store.py` は `test_run_store.py` だけ、旧 `DurableRunStore` は `delivery_runtime.py` とテストだけで、preview（`try_delivery.py`）は一時ディレクトリだけを使う。tracked な保存データは 0 件。repo の外の `runtime_root` は調べていない（広い範囲の検索は許可されなかった）ので、有無は不明。plan Preflight 4 のとおり、隔離したテストは進めてよく、**テスト以外での利用と rollout は不可** |
+
+merge 後のテスト: `test_incremental` 14、`test_delivery_v2` 86、`test_decision_engine` 76、`test_ratchet` 49、`test_integration_shadow` 2 は OK。`test_run_store` は 80 件中 1 件 FAIL（ST-32a、同時 load の p95 0.252 秒 > 0.2 秒、ローカル）。store の変更前なので想定どおりの未達。
+
+### 第 1 便の結果（`984ffc4f` で測定）
+
+| 項目 | commit | 結果 |
+|---|---|---|
+| `VALIDATOR_REF` /2 と golden vector（ST-53a / 53b） | `cde47aac` | main `79a03f1f` の /1 を直接読み込み、同じ event で比較。遷移と 4 トークン conflict は /1 で拒否・/2 で受理、旧 conflict は逆。新旧混在は両方で拒否。既存 3 vector は不変。履歴検査の fixture は live の版から独立させた |
+| `resume_stream(adopt_prefix=)`（ST-59 / 59a） | `c39a6329` | `test_delivery_v2` が検証に渡す全 stream と golden vector で、結果・エラー・stage が既定と同じ。複製を省くのは prefix だけ |
+| ST-59b | `c39a6329` | **一部のみ**。返り値や draft を変えても再読込とファイルに影響しないこと、`StateConflict` が Snapshot を持たないことを確認。`run_store.py` から `True` を渡す部分と版不一致の部分は、schema 4 が前提なので第 2 便 |
+| 配列・オブジェクトの明示的な拒否（ST-61） | `33ea84d5` | 列挙された全フィールドで `EventContractError` / `ValidationRejected`。正しい値・未知の文字列・`null` の結果は /1 と同じ。拒否の vector を 10 件追加 |
+| ST-53c | `984ffc4f` | **一部のみ**。未対応の schema・余分なキーは拒否し、ファイルを置き換えない。schema 4 の部分（ST-52d / 52k）は第 2 便。棚卸しは未完了 |
+| ST-53d | — | `delivery_runtime.py` / `run_state.py` は `4350e420` と差分なし。4 トークンは `test_stale_cas_fails_closed` が確認。TA-87 / TA-93 PASS（期待値の変更なし） |
+| ST-53e / 53f | `984ffc4f` | PASS |
+
+- テスト: `test_run_store` 85、`test_incremental` 25、`test_delivery_v2` 86、`test_decision_engine` 76、`test_limits` 7、`test_ratchet` 49、`test_integration_shadow` 2 がすべて OK。TA-70 / 87 / 93 / 122 / 123 / 1393 は PASS。`validator_vectors.py`（base `79a03f1f`）は exit 0
+- 変異確認: 複製した作業ツリーで 41 件を注入し、すべて検出
+- ST-32a はこの時点のローカル計測では 0.154 秒で通ったが、同じ store のコードで直前に 0.252 秒で落ちている。**合格とはみなさない**（判定は CI の ST-32b）
+- plan との差: なし。plan.md の SHA-256 は `b785f5ff…` のまま
+- **残っている漏れ（ST-61 の一覧の外、未修正）**: `commit` で次の 2 つは今も生の `TypeError` になる。(1) `failure.evidence_refs` の要素が配列かオブジェクト (2) verification の `verifier_id` が配列かオブジェクトの Run で `MERGE_READY` を出す。`resume_stream` / `append_event` では (2) は契約エラーになる。承認された plan はフィールドを列挙しているので広げなかった。第 2 便で store が増分 API に移ると解消する見込みだが、未確認
+  - `validate_stream` を直接使う `project_run_evidence` でも、(1) と (2) は `invalid` にならず生の `TypeError` になる（配列・オブジェクトの両方で実測）。こちらは store の変更では解消しない
+
+### 第 1 便の追補（`0c31eaea` の独立レビューへの対応、テストのみ）
+
+- ST-59: 拒否の stream を追加（terminal 後の event、`event_ref` の重複、evidence ref の重複、存在しない・後から現れる decision input、`MERGE_READY` での配列の `verifier_id`、`UnicodeError` と `RecursionError` の変換）。`adopt_prefix` の有無で理由・stage・元の例外が同じ
+- ST-53b: `accepted` / `canonical_hex` / `digest` を 1 つずつ変えた履歴、bytes と digest を壊した vector、/9 と /10 の比較を追加
+- ST-61: `stop_reasons` と `verdicts` の 2 番目の要素が配列・オブジェクトの場合を、#1391 の API と `commit` に追加
+- 変異確認: scratchpad の clone で 17 件を注入。追補前のテストはすべて見逃し、追補後はすべて検出
+- テスト: `test_incremental` 29、`test_delivery_v2` 86 が OK。`test_run_store` は 85 件中 1 件 FAIL（ST-32a、ローカル、8.3 MB の形で commit p95 0.304 秒・同時 load p95 0.290 秒 > 0.2 秒）。store の変更前の既知の未達で、他の 84 件は OK。製品コードと vector は変更なし
+
+## 2026-12-24 JST 4 回目の改訂（`77cfa65f` の独立レビューの反映）
+
+plan 一式だけを変更した。Human C-3 は未発行で、実装・main の取り込みは未実施。以下の過去記録に優先する。
+
+- plan.md の SHA-256: `b785f5ff44fed6bc514ad86c5b871af278879af2a0fe1cc8d437f856aef329d6`（この改訂のコミット時点）。以前のハッシュ（`1e0a776b…` ほか）は使わない
+- Human の承認（2026-12-24「y、6 件を直して push して」）: 指摘 6 件の文書修正と PR ブランチへの push だけ。C-3・実装・PR へのコメント・merge は未承認
+- 反映: R-220〜R-225（`review-external.md` "Independent review of `77cfa65f`"）。設計・上限・200 ms は変えていない。性能の再計測はしていない
+- 分類: 普通の値だけの大きな commit（2 MiB の長い文字列、sha256 の参照 + 長い文字列で両方の上限）と、ST-32b の行の残りの計測を「合否あり」にした。形の数は「合否あり」が履歴 11・commit 4、「記録のみ」が履歴 9・commit 4
+- **「合否あり」の形も CI で不合格になる可能性がある**（R-221）: 147 ms は 20 回の最小値からの換算。混んだ機械での load の p95 は、同じ換算で約 267〜302 ms
+- ST-32b の計測は最大約 922 秒（合否あり 600 秒、記録のみ 322 秒）で、CI ジョブの 10 分の制限を超える（R-223）
+- この改訂の CI と独立レビューは未実施
+
+Human の確認が要る点は plan.md「For the Human at C-3」の 9 件（`INDEX.md` に要約）。
+
+次: 新しいハッシュで Human C-3。その前に独立レビューを行うかは Human かオーガナイザーが決める。
+
+## 2026-12-24 JST 3 回目の改訂（200 ms の合否の範囲、履歴）
+
+plan 一式だけを変更した。Human C-3 は未発行で、実装・main の取り込みは未実施。4 回目の改訂の節を除き、以下の過去記録に優先する。
+
+- plan.md の SHA-256: `1e0a776b1f81172ce42cbc07b483ef3dbff05fc7852b9e3e30902557922516e1`（この改訂のコミット時点）。以前のハッシュ（`3df0a18b…` ほか）は使わない
+- Human 決定（2026-12-24「限定してよい」）: 200 ms の合否は、実際に使う形の満杯の履歴で判定する。特殊な形も CI で測って記録するが、合否には使わない。**最初の依頼「最悪条件を固定して測る」の範囲を狭める決定**。200 ms、8 MiB、整合性の検証、入力の上限は変えない。C-3・実装は未承認
+- 再レビュー（2026-12-24、head `7a3c01d6`）: 設計・反例の両レーン。L-4 / L-5 の本文も届き、R-201 を閉じた
+- 反映: R-202〜R-219（`review-external.md` "Third re-review before C-3"）。根拠は `evidence/node-bound/summary.md` §11〜§13（ローカル計測）
+- 計測: 「合否あり」の形はすべて換算 200 ms 未満（load 最大 147 ms、commit 最大 102 ms）。「記録のみ」の形は load 約 320 ms、commit 約 305 ms の見込み
+- ST-32b の計測は最大約 659 秒で、CI ジョブの 10 分の制限を超える（R-219）。回数も形も削っていない
+- この改訂の CI と独立レビューは未実施
+
+Human の確認が要る点は plan.md「For the Human at C-3」の 9 件（`INDEX.md` に要約）。
+
+次: 新しいハッシュで Human C-3。その前に独立レビューを行うかは Human かオーガナイザーが決める。
+
+## 2026-12-24 JST 2 回目の改訂（入力の上限、終了か停止かの方針、履歴）
+
+plan 一式だけを変更した。Human C-3 は未発行で、実装・main の取り込みは未実施。3 回目の改訂の節を除き、以下の過去記録に優先する。
+
+- plan.md の SHA-256: `3df0a18befd6853f527800ce8c23af40ed470e80a4197f5f7dda0507de277e6e`（この改訂のコミット時点）。以前のハッシュ（`699e1227…` ほか）は使わない
+- Human 決定（2026-12-24「推奨案で改訂」）: (1) 入れ子 12 段、1 回の commit は 8,192 要素・2 MiB、整数は 64 bit の範囲。(2) 終了の Decision を出せない state で容量が尽きたら `halt_run` で止める。C-3・実装は未承認
+- 再レビュー（2026-12-24）: 設計・反例の両レーン。**設計レーンの L-4 / L-5 は本文が届かず、未判断・未反映**（R-201）
+- 反映: R-186〜R-200（`review-external.md` "Second re-review before C-3"）。根拠は `evidence/node-bound/summary.md` §8〜§10（ローカル計測）
+- **200 ms を超える見込みの形が残る**（R-192）: 要素数と bytes を両方上限まで使う commit が 203〜246 ms、深さ 12 のキーや鎖とエスケープの多い文字列で埋めた履歴の load が 203〜212 ms。上限の値は変えず、Human の確認事項にした
+- この改訂の CI と独立レビューは未実施
+
+Human の確認が要る点は plan.md「For the Human at C-3」の 9 件（`INDEX.md` に要約）。
+
+次: L-4 / L-5 の確認 → 新しいハッシュで Human C-3。
+
+## 2026-12-24 JST 改訂（案 A + B と再レビューの反映、履歴）
+
+plan 一式だけを変更した。Human C-3 は未発行で、実装・main の取り込みは未実施。2 回目の改訂の節を除き、以下の過去記録に優先する。
+
+- plan.md の SHA-256: `699e12272547019ba902d57ab5e492303a3ee60ba1f673e88ea932ebc1f97e06`（この改訂のコミット時点）。以前のハッシュ（`9cc5d366…` ほか）は使わない
+- Human 決定（2026-12-23）: 案 A + B。plan 一式の改訂と push、案 B の変更（`run_event.py`、#1391 の担当）を #1672 の範囲に含めることを承認。C-3・実装・PR 本文の変更・merge は未承認
+- 再レビュー（2026-12-23）: **反例レーンのみ有効。設計レーンは読み取り制限で未実施**
+- 反映: R-175〜R-185（`review-external.md` "Re-review before C-3"）。R-175 の修正案「証拠 1 件分を一律に足す」は、試作で足りないと分かったので採らず、終了までの手数で予約する形にした。根拠は `evidence/node-bound/summary.md` §5〜§7（ローカル計測）
+- この改訂の CI は未確認
+
+Human の確認が要る点は plan.md「For the Human at C-3」の 6 件（`INDEX.md` に要約）。
+
+次: 両レーンの独立再レビュー（新しい失敗クラスが 2 件あり未収束）→ 新しいハッシュで Human C-3。
+
+## 2026-12-23 JST 改訂（独立レビューの反映）
+
+plan 一式だけを変更した。Human C-3 は未発行で、実装・main の取り込みは未実施。2026-12-24 の節を除き、以下の過去記録に優先する。
+
+- plan.md の SHA-256: `9cc5d366906dc652e25c626fe8eb520d662654ef9b785038ccee2f406e07a1bb`（この改訂のコミット時点）。以前のハッシュ（`72500c18…`、`d635144b…`）は使わない
+- Human 決定（2026-12-22）: 案 A。1 Run の要素数に上限（`MAX_SNAPSHOT_NODES`、暫定 65,536）を加える。200 ms と 8 MiB は変えない。#1391 の追加の契約変更（案 B）はしない
+- 反映: R-162〜R-174（`review-external.md` "Independent review before C-3"）。両レーンの指摘で不採用はなし。根拠の要約は `evidence/node-bound/summary.md`（ローカル計測）
+- 前の CI: run 48598825956（head `4350e420`）の job「plangate CLI tests (main)」は failure（2026-12-10T16:55:36Z〜17:02:29Z、6 分 53 秒）、「plangate CLI tests (ta-61)」は success。この改訂の CI は未確認
+
+Human の確認が要る点:
+
+- **R-165**: 暫定 65,536 は、CI で同時 load が 200 ms を超える見込みが高い（換算 208〜241 ms、混雑したローカル計測）。未達なら plan どおり Human に戻す
+- **R-164**: inputs 256 件の Decision が続く Run は、最大 199 周（約 400 events）で止まる。値は広げていない
+- **R-174**: ST-32b の計測表が CI ジョブの 10 分制限に収まらない可能性がある。制限の変更は HO パス（workflow）なので Human が行う
+
+次: この改訂の独立再レビュー（新しい失敗クラスが 3 件あり未収束）→ 新しいハッシュで Human C-3。
+
+## 2026-12-19 JST 再承認候補
+
+Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。2026-12-23 の節を除き、以下の過去記録に優先する。計画のみを変更し main の取り込み・実装は未実施。
+
+- #1735 は main `e987fec8` に反映済み。#1672 の実装基準は `4350e420`。差分の重複は run_event.py。隔離コピーの100件成功は TA-122 の性能合格を示さない。
+- [旧 head の CI](https://github.com/s977043/PlanGate/actions/runs/48598825956/job/149338955626) は 8,309,226 bytes で commit 296 ms・同時 load 379 ms、基準は各 p95 200 ms。ST-32b は統合後に測る。
+- 状態イベントの受理条件変更を /1 の既存3ベクトルだけでは検出できない。ST-53a〜e と ST-52 系を参照。旧データ利用状況は未確認。
+- 旧 plan_hash は再利用しない。新しい plan.md の SHA-256 に対する Human 発行の承認と Preflight が必要。
+
+### 今回の独立レビュー（計画のみ）
+
+- R1 設計・反例の2レーン。隔離試験と実データ利用の境界、検出対象、旧ストアの比較元、契約参照の供給元、再束縛なしの遷移を明記した。
+- R2 両レーンで前回指摘の解消を確認。新たな重大指摘なし。残った ST-53 の参照範囲を a〜e に統一した。簡易セルフチェックはテスト ID の重複・不足、文書間の対応とコードフェンスを確認。実装・性能合格・Human 承認は含まない。
+
+## フェーズ履歴
+
+| 日時 | フェーズ | 内容 |
+|------|---------|------|
+| 2026-10-23 00:19 | C-3 待ち → BLOCKED | C-3 APPROVED（`plan_hash` `sha256:f02d69cf…`）。exec は Preflight 待ち |
+| 2026-11-30 10:25 | exec | 最初の差分 `be7be811`（状態イベント型の切替と ST-25 / ST-26 の静的走査）。PR #1672 |
+| 2026-12-04 15:00 | exec | PR #1672 独立レビュー（major 1 / minor 4）を RED → GREEN で是正 |
+| 2026-12-04 15:30 | BLOCKED | Model B 新モジュールの配置が Human 判断待ち（下記 Q-1） |
+| 2026-12-04 16:00 | exec | Q-1 Human 決定 (a)。BLOCKED 解除、Model B に着手 |
+| 2026-12-04 19:30 | verify（L-0 / V-1） | `run_store.py` / `test_run_store.py` / TA-120 を追加。V-1 は **WARN**（下記） |
+| 2026-12-04 21:00 | verify（L-0 / V-1） | CI（run 47260248593）の ta-61 TC-20 で main の `ta-120-dispatch-preflight.sh`（#1674）と番号が重複。TA-122 に改名（121 は TASK-1684 が予約） |
+| 2026-12-06 10:00 | verify（L-0 / V-1） | ta-61 のローカル実行は 24 時間以上終わらず、Human 判断で打ち切り。TC-20（番号重複）は `git ls-tree --name-only origin/main tests/extras/`（main に 122 無し・120 は dispatch-preflight のみ）と push 後の CI（merge ref）で確認する |
+| 2026-12-08 10:00 | verify（L-0 / V-1） | `abceb924` の CI（run 47752079107）で ta-61 TC-12 が TA-122 の stage-1 rc=1 を検出。ST-32 の Replan trigger 候補として Q-3 を起票し停止（下記） |
+| 2026-12-09 01:17 | verify（L-0 / V-1） | Q-3 Human 決定 (a)。TA-122 は harness（逐次）でのみ ST-32 / 32a を判定し、standalone（ta-61 の並行再実行）では計測・出力のみ。閾値 0.2 秒は不変 |
+| 2026-12-09 04:08 | BLOCKED | Q-3 を (c) Replan に再決定。原因を計測し `replan-proposal.md` を作成（推奨 B: compaction / checkpoint）。`blocker`: ST-32 が逐次実行でも閾値超過 / `owner`: human（C-3 再承認）/ `unblock_condition`: Replan 後の C-3 APPROVED |
+| 2026-12-10 11:28 | plan | Replan 案 B を Human が選択（2026-12-09、下記「Human 決定」）。試作で実測 → plan 反映 → C-2 → 簡易 C-1 へ |
+| 2026-12-11 01:54 | C-3 待ち | Replan B の C-2 R5（新クラス 1、レーン判定が割れ安全側で新扱い）→ 是正 → R6（両レーン新クラス 0）で収束。是正漏れ R-154〜R-161 を反映。簡易 C-1 は **PASS with WARN**。Human による `approvals/c3.json` の発行待ち（plan.md sha256 `d635144b…`）。exec は #1391 増分 API が main に入るまで BLOCKED のまま |
+| 2026-12-23 23:15 | plan | C-3 前の独立レビュー（2026-12-22、High 3 件）と Human 決定（案 A）を反映（R-162〜R-174）。簡易 C-1 は **PASS with WARN**。独立再レビュー待ち |
+| 2026-12-24 07:05 | plan | 案 A + B（Human 決定 2026-12-23）と再レビュー（反例レーンのみ有効）の指摘を反映（R-175〜R-185）。簡易 C-1 は **PASS with WARN**。両レーンの独立再レビュー待ち |
+| 2026-12-24 08:00 | C-3 待ち | 両レーンの再レビューと Human 決定（入力の上限、`halt_run` での停止）を反映（R-186〜R-201）。簡易 C-1 は **PASS with WARN**。Human の確認事項 9 件、L-4 / L-5 は本文待ち |
+| 2026-12-24 09:50 | C-3 待ち | 200 ms の合否の範囲を狭める Human 決定と、両レーンの再レビューの指摘を反映（R-202〜R-219）。R-201 は完了。簡易 C-1 は **PASS with WARN**。Human の確認事項 9 件 |
+| 2026-12-24 15:02 | C-3 待ち | `77cfa65f` の独立レビューの指摘 6 件を反映（R-220〜R-225）。簡易 C-1 は **PASS with WARN**。Human の確認事項 9 件 |
+| 2026-12-26 12:21 | exec | C-3 APPROVED（Human、2026-12-25T06:43:57Z）を照合し、main `79a03f1f` を merge。第 1 便（#1391 側の変更）に着手 |
+| 2026-12-26 12:33 | exec | 第 1 便の実装とローカル検証が完了（`984ffc4f`）。push 前の差分照合待ち。ST-59b と ST-53c の schema 4 部分は第 2 便 |
+
+## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
+
+API は plan「Integration API」どおり `create_run` / `load_run` / `commit` / `halt_run`。例外は plan の outcome 一覧と 1 対 1（`OUTCOMES`）、`outcome_class()` が #1395 表の行（rederive / retry_same_call / create_or_halt / stop）を返す。
+
+実装上の選択（plan の範囲内）:
+
+- snapshot は canonical encoding を load 時に要求する（`raw == canonical`）。commit は検証済みの canonical bytes に新しい envelope を連結し、全量の再 JSON 化を避ける（ST-32 対策）
+- commit 側の fold は、直前の #1391 `validate_append` が返した stream を再検証しない（同じ events であることを比較してから使う）
+- ST-40 の想定外ファイルは `SnapshotInvalid`、lock の symlink（`ELOOP`）は `RuntimePathChanged`
+- 定数（暫定）: `MAX_EVENTS_PER_RUN=2048` / `MAX_SNAPSHOT_BYTES=8MiB` / `TERMINAL_RESERVE` = 1 event かつ `MAX_DECISION_EVENT_BYTES`（`limits.py` から import、envelope overhead 0）/ `MAX_CONFLICTS_PER_POSITION=8` / `LOCK_WAIT_TIMEOUT=5s` / `PERF_P95_SECONDS=0.2`
+
+## V-1（test-cases.md 突合）: WARN
+
+| 区分 | ST | 根拠 |
+|------|----|------|
+| PASS（`test_run_store.py`） | 01, 01a, 02〜07, 08〜10, 12〜17a, 18 / 18a〜18g, 19 / 19a〜19e（fault matrix）, 20, 21 / 21b / 21e / 21g / 21g2 / 21h / 21i / 21l / 21n〜21r / 21t, 22, 23 / 23a〜23c, 24, 27, 28, 28c〜28g, 28i, 28k, 30 / 30a〜30e, 31 / 31a, 33〜37, 36a, 38, 39 / 39a, 40, 41, 43 / 43a / 43b, 44 / 44a, 45, 46, 47 / 47a, 48 / 48a〜48g / 48i〜48k, 49, 50, 51 | TA-122 rc=0 |
+| PASS（`test_delivery_v2.py`） | 25, 26 | Q-1(a) の専用走査に `run_store.py` を追加。正対照は全走査対象ファイルで FAIL を確認 |
+| WARN | 32 / 32a | 境界（2039 events、1.18 MB）での p95。手元の macOS（`F_FULLFSYNC`）では commit の中央値 約 0.17 秒・p95 0.2〜0.44 秒で、実行ごとに閾値 0.2 秒の内外を行き来する。plan の測定対象は CI runner。CI で未達なら plan どおり **Replan trigger**（閾値は緩めない） |
+| WARN | 48d（同時 2 つの `halt_run`） | 逐次の 2 回は PASS。同時実行は未検査（lock で直列化されるため、逐次と同じ経路を通る） |
+| 対象外（#1395 / 運用） | 48h, 48l, 49a | Human の解除手順・#1395 側の上限・#1395 のテスト |
+| 対象外（任意） | 50a | Linux ≥ 4.13 + エラー注入デバイスが必要 |
+| CI で判定 | 29 | full repository test |
+| 未実施 | 11（event gap の append 前拒否） | #1391 `validate_append` の責務。#1392 は seq を自分で割り当てるため、到達する入力が無い |
+
+変異注入（`run_store.py`、性能テストを除く 10 クラスで判定）: 20 種中 15 種を検出。生存 5 種はいずれも別の層が同じ入力を同じ結果（`ValidationRejected`、変更ゼロ）で止める等価変異:
+S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#1391 binding drift）、S16 terminal は最後（#1391 event after terminal）、S19 専用型 draft（fold の revision / envelope 検査）、S20 1 transaction 1 decision（#1391 の入力の新しさ）。
+
+## 残る作業と判断事項
+
+- **Q-2(b) 決定済み**。#1672 は暫定 adapter と run_state.py を維持。移行は #1395 の別 PR に分離。
+- ST-32 は CI の実測待ち（未達なら Replan trigger として停止）
+- **Q-3（ST-32 / 32a、2026-12-08）**: CI run 47752079107（head `abceb924`、merge ref）の `plangate CLI tests` は 1772 passed / 1 failed。失敗は ta-61 の `TC-12: ta-122-ai-loop-v2-run-store stage-1 classification failed — rc=1 is neither 0 nor 3`（ログ 1787 行）。
+  - **事実**: 通常の extras 実行（逐次、ログ 739〜799 行）では TA-122 は 80 件 PASS。ただし境界（8,309,226 bytes）の `ST-32 concurrent load p95=0.200s` で閾値 0.2 秒と余裕ゼロ（commit 0.172 秒、load 0.100 秒）。ta-61 の stage-1 は TA-122 を他の TA と `xargs -P` で並行に再実行し、その出力（`out1`）はログに出ないため、**落ちたテスト名はログでは特定できない**。
+  - **手元の対照**: stage-1 と同じ env（`PG_EXTRA_CONTRACT_PROBE=` / `PG_EXTRA_CONTRACT_TARGET=`）で TA-122 を単独実行すると rc=0（80 件 OK、境界の同時 load p95 0.176 秒）。性能以外で rc=1 になる経路は見つからなかった。→ **主因は ST-32 の閾値超過と推定（未確定）**。
+  - **契約**: plan「Size and cost bound」は「CI runner での境界の commit latency、閾値は fixture で確定（暫定 p95 ≤ 200 ms）。未達は Replan trigger（compaction / WAL slice）であって境界を緩める理由ではない」、同時 reader の load も未達なら Replan trigger（共有 read lock 等）。守るものは「1 Run が上限まで育っても commit / load が実用範囲に収まること」で、測定対象は**単独の CI runner 上の実装**であり、他テストと並行する負荷下の値は前提に無い。
+  - **選択肢**（plan.md は編集しない。どれも Human 判断）:
+    - (a) **計測と判定の分離**: TA-122 では ST-32 を計測・出力のみとし、判定は専用の逐次実行（extras の通常実行、または別ジョブ）で行う。並行実行下の rc から外れる。閾値は不変
+    - (b) **ST-32 だけ ta-61 の exclusive（逐次）枠に入れる**: ta-61 の `_T61_EXCLUSIVE` は HO 外だが、他 TA と共有の仕組みを変える。閾値は不変
+    - (c) **Replan trigger として扱う**: 逐次実行でも p95 0.200 秒と余裕が無いことを未達とみなし、plan の Replan（共有 read lock / compaction / WAL slice）に進む。C-3 の再承認が要る
+    - (d) **閾値を根拠付きで確定し直す**: plan は「閾値は fixture で確定」としており 200 ms は暫定。CI runner の実測分布から値を定め、Human 決定として記録（緩和と区別するため根拠と分布を残す）
+  - **推奨**: (a)。理由: plan の測定対象（単独 runner）と ta-61 の並行再実行は前提が異なり、閾値を動かさずに CI の判定を契約どおりにできる。ただし逐次実行でも余裕ゼロなので、(c)/(d) の判断は別途要る
+  - **2026-12-08 追記（run 48036884534、head `78087b7f`、1841 passed / 2 failed）**: 今回は**逐次の extras 実行でも ST-32 が未達**（ログ 907〜922 行。境界 8,309,226 bytes で `commit` p95 = 0.263 秒〔20 サンプルすべて 0.236〜0.264 秒〕、`concurrent load` p95 = 0.300 秒。`load` 単独は 0.139 秒）。ta-61 TC-12 の rc=1 も再発（1885 行）。並行負荷だけでは説明できず、**plan の Replan trigger（CI runner で境界の commit / 同時 load が p95 200 ms 未達）に該当**する。上の推奨 (a) は撤回し、(c) Replan か (d) 閾値の確定し直しの判断を仰ぐ。閾値は変更していない
+
+## 2026-12-04 独立レビューの是正
+
+| 指摘 | disposition | テスト |
+|------|------------|-------|
+| major 1 `transition()` が専用型の draft を受理 | 是正。`state_transitioned` / `state_conflict` の draft を `EventContractError`、変更ゼロ（ST-44） | `test_st44_caller_draft_of_owner_types_is_rejected` |
+| minor 2 境界値の変異が生存 | 是正。負値・bool・1 キー欠落・空文字列を追加。変異注入で全滅を確認 | `test_ev36_owner_event_payload_boundaries` |
+| minor 3 数値でない CAS トークンで `TypeError` | 是正。int（bool 除く）かつ 0 以上でなければ `EventContractError` | `test_non_integer_cas_token_is_a_contract_error` |
+| minor 4 未来の revision | 是正。`InvalidExpectedRevision`、変更ゼロ、conflict event なし（ST-21h） | `test_st21h_ahead_token_is_rejected_without_conflict_event` |
+| minor 5 静的走査の抜け道 | 指摘の 6 形（`print(file=)` / `getattr` / 別名 / `shutil` / promote の `getattr` と別名）と `from os import write` を正対照つきで塞いだ。走査範囲は Q-1 | `test_st25_st26_positive_controls` |
+
+残る抜け道（静的走査では塞がない）: `eval` / `exec` の文字列、変数で組み立てた `getattr` 名、`os.open` + `os.write` 以外の低水準 I/O を動的に解決する形。外部コマンドは既存の `check_exec_boundary.py` が担う。
+
+## 計画からの変更点 / 停止理由
+
+- plan「Implementation placement and static coverage」は、Model B のモジュール配置の前に「ST-25 / ST-26 の静的検査が実際に走査する場所に置く、または検査を拡張する」ことを求める。現行の走査は TA-93 内の専用走査で `run_event.py` / `run_state.py` の 2 ファイルだけ。検査の拡張先（ta-70 `_T70_DIRS` / `check_exec_boundary.py`、CI workflow）は HO を含みうる
+- このため Model B の writer（todo RED/GREEN の strict loader 以降）は着手していない
+
+## Human 決定
+
+- **Replan = B（compaction / checkpoint）**（2026-12-09 決定、2026-12-10 11:28 記録）: ユーザーの言葉 "Bで再承認します"。`replan-proposal.md` §6 の残りの論点は推奨どおり: strict load の保証範囲の縮小を受け入れる / #1391 に増分検証 API を依頼する（`run_event.py` は編集せず依頼文案のみ。投稿は Human）/ C-2 は設計妥当性レーン + 敵対レーンの 2 ラウンド以上 / `89caa6ea` は残す。c3.json は Human が確定後の plan_hash で発行する
+- **Q-3 = (c) Replan に再決定**（2026-12-09 04:08 記録）: ユーザーの言葉 "(c) Replan で進める"。
+  - (a) を取り下げた理由: (a) の前提は「逐次実行なら閾値内」だったが、run 48036884534 で逐次実行でも commit p95 0.263 秒・同時 load p95 0.300 秒（run 48104271679 でも 0.292 / 0.296 秒）と閾値 0.2 秒を超えた。plan の Replan trigger に該当する
+  - 原因の内訳と候補（A shared read lock / B compaction / C WAL slice）、推奨（B）は `replan-proposal.md`。主因は全件再検証の CPU（commit で全 event の検証が 2 回）で、fsync は約 15%、ロック待ちは単独ではほぼゼロ
+  - `89caa6ea` の (a) 実装は revert せず残す（扱いは提案 §5）。plan.md / todo.md / test-cases.md は C-3 判断後まで編集しない
+- **Q-3 = (a)**（2026-12-09 01:17 記録、同日 (c) に再決定）: ユーザーの言葉 "(a) で進める"。
+  - 実装: TA-122 は harness mode（`tests/run-tests.sh` の逐次 extras 実行）で `RUN_STORE_PERF_GATE=1`、standalone（ta-61 stage-1 / stage-2 の並行再実行を含む）で `RUN_STORE_PERF_GATE=0` を `test_run_store.py` に渡す。`0` のときは p95 を `[measure-only]` 付きで出力し assert しない。env 未設定の直接実行は判定する（安全側）。閾値 `PERF_P95_SECONDS = 0.2` と plan.md は不変。HO パスは触っていない
+  - 変異注入（`PERF_P95_SECONDS` を一時的に 0.0001 秒へ。戻し済み）: harness mode を模した source 実行では ST-32 の 6 subTest が FAIL・`fail=1`（判定が残る）。ta-61 stage-1 と同じ env の standalone では 80 件 OK・rc=0（計測のみ）
+  - 残課題: 2026-12-08 の run 48036884534 では逐次実行でも未達（commit p95 0.263 秒・同時 load 0.300 秒）。(a) は CI の判定を契約どおり逐次に寄せるだけで、未達そのものは解消しない。(c) Replan / (d) 閾値の確定し直しは今回行わず、未解決として残す
+- **Q-1 = (a)**（2026-12-04）: ST-25 / ST-26 の正式な検査は TA-93 内の専用走査とし、Model B で追加するモジュールはすべて走査対象に足す。**plan「Implementation placement and static coverage」からの乖離**（plan は既存 checker の拡張または既存走査ディレクトリへの配置を求めていた）。plan.md は編集しない。`decision-log.jsonl` に記録
+
+## 残タスク
+
+- [x] 独立レビュー指摘の是正（major 1 / minor 2〜5 の塞げる部分）
+- [x] Q-1 の決定
+- [x] todo RED/GREEN: strict loader 〜 concurrency（`run_store.py`）
+- [x] Q-3 の決定（(a)、2026-12-09）と実装
+- [ ] ST-32 / 32a の逐次実行での未達 — **BLOCKED**（Q-3 = (c) Replan。`blocker` CI 逐次実行で commit p95 0.263〜0.292 秒・同時 load 0.296〜0.300 秒 / `owner` human（C-3 再承認）/ `unblock_condition` `replan-proposal.md` の案を反映した plan の C-3 APPROVED）
+- [x] Q-2(b) 分離決定。移行自体は #1395 で未実施。
+- [ ] handoff.md（残存脅威モデルの明記を含む。P4）
+
+## 2026-12-07 再検証
+
+- Draft PR #1672 の旧 head `fabef4ab` の CLI は TA-93 成功後、TA-94 で 10 分のジョブ制限に達して中断。TA-122 の CI 判定はこの実行から得られない。main `b2f63fa0` を取り込んで再計測する。
+- Model B の snapshot writer、envelope 由来 CAS position、厳密 fold は実装済み。厳密 load で配列を渡した envelope kind / event type と孤立サロゲートを `SnapshotInvalid` に揃えた。修正前の例外漏れを RED で確認。
+- ST-48d の同時 halt と ST-32a の同時 reader を追加。ローカル TA-122 は 76 件 PASS、skip 0。ST-32 p95 は commit 0.095s、load 0.040s、同時 load 0.077s（各 20 サンプル、ローカルのみ）。CI runner の受入は引き続き確認する。
+- 2026-12-07 時点では Q-2 は未決。2026-12-19 に (b) を選択。
+
+### 12-07 のフォローアップ独立レビュー
+
+- Decision 後の通常イベントを共通 fold で拒否し、禁止された draft top-level キーは CAS 前に拒否。stale token との組でも snapshot を変更しない。
+- terminal reserve は共有の 27,042 byte を維持し、snapshot への transaction wrapper と区切り 30 byte を加算。最大サイズ terminal を予約枠ちょうどでコミットできることを確認。
+- halt / pending marker の不正型・過深 JSON を停止クラスに分類し、ST-25 の低水準書き込み正対照を追加。
+- 性能計測値をテスト行の完了後に出力して TA-122 の名指し照合を維持。TA-122 は 80 件 PASS。8,309,226-byte snapshot のローカル p95 は commit 0.148s、単独 load 0.072s、同時 load 0.161s（各 20）。CI runner での再検証は未了。

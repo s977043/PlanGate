@@ -287,3 +287,122 @@ Verdict: **PASS with WARN** — ready for Human C-3 (c3.json issuance).
 | open items | WARN — ST-30c and the plan sentence keep the wording "#1391 payload validation" (owner kept as instructed; with the whole-event bound the check is #1391 event validation — wording left for C-3); plan_hash changed, so `approvals/c3.json` must be re-issued by a Human; exec still blocked by #1391 consumable / `limits.py` on main / #1329 preflight |
 
 Verdict: **PASS with WARN** — ready for Human C-3 re-approval (c3.json issuance).
+
+## C-1 simple re-run after Replan B C-2 convergence (2026-12-11)
+
+| item | result |
+|---|---|
+| Replan B decision reflected once (plan "Verified-prefix checkpoint", Replan trigger, strict-load guarantee narrowed, residuals, #1391 dependency) | PASS |
+| C-2 R1〜R6 findings R-109〜R-161 each have a disposition and a ledger / status row in `review-external.md` | PASS |
+| convergence by §7-quater: R6 no new class in either lane; residual threat model recorded in `review-external.md` "Convergence (Replan B)" and in plan residual bullets | PASS |
+| no stale derived-identity form: grep of `[0-9]{1,6}$` / `` `sha256:` + 64 `` / "from the #1391 API" — only historical "replacing / replaces" mentions remain (plan:315 / 326) | PASS |
+| AC / TC linkage: new rules map to ST-30f, ST-32b, ST-52a / 52a+ / 52b / 52c / 52g / 52k; todo RED/GREEN item lists them (R-158) | PASS |
+| Stop condition / Replan triggers with machine values (C1-LOOP-01 / 02): threshold p95 ≤ 200 ms unchanged; next trigger stated (plan "Size and cost bound") | PASS |
+| request §8 consistent (items 1〜7 in order; grammar, reserved `/0`, CI diff bump check) | PASS |
+| open items | WARN — performance unproven until ST-32b on the CI runner with final shape checks (R-149); exec blocked until the #1391 incremental API (incl. `VALIDATOR_REF` grammar and golden vectors) is on main (request posted by a Human); plan_hash changed, so `approvals/c3.json` must be issued by a Human |
+
+Verdict: **PASS with WARN** — ready for Human C-3 (c3.json issuance; plan.md sha256 `d635144b91d94298fca7ddfbafa0f7d1185f18592382021d936fdfaaabfaeaa6` at this commit).
+
+## C-1 simple re-run after the pre-C-3 review revision (2026-12-23)
+
+| item | result |
+|---|---|
+| option A reflected (Human decision 2026-12-22); 200 ms, 8 MiB and Q-2(b) unchanged; no further #1391 contract change | PASS |
+| R-162〜R-174 each have a row, evidence and a place in the plan or the test cases; R and ST references resolve, no duplicate ST row, code fences and table columns consistent (script check) | PASS |
+| reviewer-only claims (rollback, event count, stale text, nesting, shared lock) checked against the code or by a run before reflection | PASS |
+| largest Decision and 2,046-event light histories fit the node bound (computed) | PASS (306 and at most 55,243 of 60,160) |
+| every new rule has a test: ST-53f, ST-54〜54d, ST-55 / 55a, ST-56〜56e, ST-57, ST-58 | PASS |
+| rollback stated for each new implementation item in todo | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): p95 ≤ 200 ms per shape and path; a miss returns to the Human | PASS |
+| valid histories excluded by the bound | WARN — 256-input Decisions stop after 199 rounds (R-164); Human to confirm |
+| provisional node bound | WARN — likely to miss 200 ms for concurrent load on CI (R-165); unproven until ST-32b |
+| CI job time for the ST-32b matrix | WARN — may exceed the 10-minute limit (R-174) |
+| convergence | WARN — 3 new failure classes; independent re-review needed before C-3 |
+| not measured | WARN — the lock creation race on Linux (R-168); CI of this revision |
+
+Verdict: **PASS with WARN** — not yet ready for Human C-3; the independent re-review comes first (plan.md sha256 `9cc5d366906dc652e25c626fe8eb520d662654ef9b785038ccee2f406e07a1bb`).
+
+## C-1 simple re-run after the A + B revision (2026-12-24)
+
+| item | result |
+|---|---|
+| options A + B reflected (Human decision 2026-12-23); no text still says that option B is not adopted, except as history; 200 ms, 8 MiB and Q-2(b) unchanged | PASS |
+| R-175〜R-185 each have a row, evidence and a place in the plan or the test cases; R and ST references resolve, no duplicate ST row, code fences and table columns consistent (script check) | PASS |
+| reviewer claims checked by a run or in the code before reflection; the one that did not hold (a flat reserve is enough) is recorded as not adopted | PASS |
+| option B: precondition, effect of a caller changing the result, separation of the public Snapshot, tail copy, default and tests are stated | PASS |
+| every Run can end at each of the three bounds; the state does not recur after the evidence event | PASS as a rule (argument and local prototype); the implementation is judged by ST-60〜60d |
+| every new rule has a test: ST-59〜59b, ST-60〜60d, ST-61, ST-62〜62b, ST-63 | PASS |
+| rollback stated for each new implementation item in todo | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): p95 ≤ 200 ms per shape and path; a miss returns to the Human | PASS |
+| scope: #1391-owned changes listed for the Human; the `TypeError` fix goes beyond the approval that names option B | WARN — Human to confirm at C-3 |
+| provisional node bound | WARN — highest local estimate 182 ms of 200; unproven until ST-32b on CI |
+| shapes outside the guarantee | WARN — huge integers and very large single commits (R-181) |
+| CI job time for the ST-32b matrix | WARN — up to about 364 s where about 3 min are left (R-185) |
+| convergence | WARN — 2 new failure classes, and the design lane of the re-review was not carried out |
+| not measured | WARN — CI of this revision; the lock creation race on Linux (R-168) |
+
+Verdict: **PASS with WARN** — not yet ready for Human C-3; an independent re-review with both lanes comes first (plan.md sha256 `699e12272547019ba902d57ab5e492303a3ee60ba1f673e88ea932ebc1f97e06`).
+
+## C-1 simple re-run after the input limits and halt policy revision (2026-12-24)
+
+| item | result |
+|---|---|
+| both Human decisions of 2026-12-24 reflected with the decided values; 200 ms, 8 MiB, 65,536, options A + B and Q-2(b) unchanged | PASS |
+| R-186〜R-201 each have a row; R and ST references resolve, no duplicate ST row, code fences and table columns consistent (script check) | PASS |
+| findings checked by a run or in the code before reflection; the one that did not hold (the key walk has no effect) is recorded with the reason | PASS |
+| existing tests, golden vectors and the largest Decision fit the new limits | PASS (238 tests on a copy) |
+| the guarantee says "end in a Decision state, stop in any other"; outcome table, reserve rule, ST-60 series and #1395 handoff agree | PASS as a rule (local prototype); the implementation is judged by ST-60〜60f |
+| every new rule has a test: ST-57, ST-60e / 60f, ST-62a, ST-64〜64c, ST-65, ST-66 / 66a, ST-32b fixtures and shapes | PASS |
+| rollback stated for each new implementation item in todo | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): p95 ≤ 200 ms per shape and path; a miss returns to the Human | PASS |
+| shapes above 200 ms in the local estimate | WARN — 203〜246 ms for a commit at both limits, 203〜212 ms for two kinds of full history (R-192); Human to decide |
+| stop reason for ending at a storage bound | WARN — accepted by #1391, not named by the taxonomy (R-188); Human to confirm |
+| scope: the `TypeError` fix in #1391 goes beyond the approval that names option B | WARN — Human to confirm at C-3 |
+| CI job time for the ST-32b matrix | WARN — up to about 452 s where about 3 min are left (R-185 / R-191) |
+| findings not received | WARN — design L-4 / L-5 (R-201) |
+| convergence | WARN — 1 new failure class; this revision has had no independent review |
+| not measured | WARN — CI of this revision; the lock creation race on Linux (R-168); conflict recording on three of the heaviest histories |
+
+Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WARN items above visible (plan.md sha256 `3df0a18befd6853f527800ce8c23af40ed470e80a4197f5f7dda0507de277e6e`).
+
+## C-1 simple re-run after the verdict scope revision (2026-12-24)
+
+| item | result |
+|---|---|
+| the Human decision on the 200 ms scope is reflected and stated as **narrower** than the original request; 200 ms, 8 MiB, integrity checks and input limits unchanged | PASS |
+| the two groups are defined by content; Exit evidence, Replan trigger, "fixing the value", the matrix and todo agree | PASS |
+| R-202〜R-219 each have one row and a place in the documents; R-201 closed; existing rows of `review-external.md` unchanged; R and ST references resolve, no duplicate ST row, fences and table columns consistent, no local path (script check) | PASS |
+| findings about behaviour checked by a run or in the code before reflection | PASS |
+| every new rule has a test: ST-60g, ST-62a (4), ST-63, ST-64 / 64d, ST-65a, ST-66b | PASS |
+| the retry with minimal evidence does not change the reserve calculation | PASS as a rule (argument and local prototype, 6 cases); the implementation is judged by ST-60g |
+| rollback stated for each implementation item in todo | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): p95 ≤ 200 ms per judged shape and path; a miss returns to the Human | PASS |
+| judged shapes | WARN — local estimate at most 147 ms, not confirmed on CI |
+| recorded shapes | WARN — residual risk: load about 320 ms, commit about 305 ms (R-203); no longer promised to meet 200 ms |
+| CI job time for the ST-32b matrix | WARN — up to about 659 s against a 10-minute job limit (R-219); Human to choose |
+| stop reason for ending at a storage bound; scope of the `TypeError` fix in #1391 | WARN — Human to confirm at C-3 (R-188 / R-178) |
+| convergence | WARN — no new failure class in this round, but this revision has had no independent review |
+| not measured | WARN — CI of this revision; the lock creation race on Linux (R-168) |
+
+Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WARN items above visible (plan.md sha256 `1e0a776b1f81172ce42cbc07b483ef3dbff05fc7852b9e3e30902557922516e1`).
+
+## C-1 simple re-run after the independent review of `77cfa65f` (2026-12-24)
+
+| item | result |
+|---|---|
+| the six findings are reflected as R-220〜R-225, one row each; design, limits and 200 ms unchanged | PASS |
+| the groups follow from the content also for commits; plan, matrix, todo and shape counts agree (judged 11 + 4, recorded 9 + 4) | PASS |
+| every measurement of the ST-32b row has a group; the job time adds up (340 + 260 + 322 = 922 s) | PASS |
+| outcome table, its two exceptions, R-042, ST-60g and the #1395 handoff agree on a Decision made outdated by a stale conflict; the rebuild is bounded | PASS as a rule (argument only); the implementation is judged by ST-60g and by #1395's tests |
+| `create_run` and the node bounds: plan "Node bound", ST-56 and ST-64d agree | PASS |
+| `review-external.md` and `decision-log.jsonl` only appended; R and ST references resolve, no duplicate ST row, fences and table columns consistent, no local path (script check) | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): p95 ≤ 200 ms per judged shape, path and further measurement; a miss returns to the Human | PASS |
+| judged shapes | WARN — may miss on CI: 147 ms is converted from the minimum; the local p95 converts to about 267〜302 ms for the three heaviest loads and 246 ms for the commit at both limits (R-221) |
+| further judged measurements | WARN — no local estimate with the present limits (R-223) |
+| recorded shapes | WARN — residual risk: load about 320 ms, commit about 305 ms, the largest found and not an upper bound (R-203 / R-221) |
+| CI job time for ST-32b | WARN — up to about 922 s against a 10-minute job limit (R-223); Human to choose |
+| stop reason for ending at a storage bound; scope of the `TypeError` fix in #1391 | WARN — Human to confirm at C-3 (R-188 / R-178) |
+| convergence | WARN — no new failure class, but this revision has had no independent review |
+| not measured | WARN — CI of this revision; the lock creation race on Linux (R-168); ST-60g for the node bound (arithmetic only) |
+
+Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WARN items above visible (plan.md sha256 `b785f5ff44fed6bc514ad86c5b871af278879af2a0fe1cc8d437f856aef329d6`).
