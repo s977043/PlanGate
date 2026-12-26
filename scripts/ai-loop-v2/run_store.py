@@ -29,6 +29,7 @@ import errno
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -48,6 +49,8 @@ TERMINAL_RESERVE_EVENTS = 1
 TERMINAL_RESERVE_BYTES = MAX_DECISION_EVENT_BYTES + len(
     b',{"events":[],"kind":"commit"}'
 )
+MAX_EVENT_DEPTH = 12  # nested containers, the RunEvent object counted as 1
+INTEGER_MIN, INTEGER_MAX = -2**63, 2**63 - 1
 MAX_CONFLICTS_PER_POSITION = 8
 LOCK_WAIT_TIMEOUT = 5.0
 PERF_P95_SECONDS = 0.2
@@ -123,7 +126,9 @@ class ValidationRejected(RunStoreError):
 
 
 class SnapshotInvalid(RunStoreError):
-    pass
+    def __init__(self, message, reason=None):
+        super().__init__(message)
+        self.reason = reason
 
 
 class RuntimeBusy(RunStoreError):
@@ -209,24 +214,37 @@ def _parse_json(raw: bytes):
     )
 
 
+def _check_depth(value, level):
+    """Reject containers nested beyond MAX_EVENT_DEPTH; `value` itself is at `level`."""
+    layer = [value]
+    while layer:
+        containers = [node for node in layer if type(node) in (dict, list)]
+        if containers and level > MAX_EVENT_DEPTH:
+            raise SnapshotInvalid("event nested beyond MAX_EVENT_DEPTH", "encoding")
+        layer = [child for node in containers
+                 for child in (node.values() if type(node) is dict else node)]
+        level += 1
+
+
 def _decode_snapshot(raw: bytes, run_id):
     try:
         doc = _parse_json(raw)
     except (ValueError, RecursionError) as exc:
-        raise SnapshotInvalid(f"snapshot encoding: {exc}") from None
+        raise SnapshotInvalid(f"snapshot encoding: {exc}", "encoding") from None
     if not isinstance(doc, dict) or set(doc) != {"schema_version", "run_id", "transactions", "snapshot_ref"}:
-        raise SnapshotInvalid("snapshot keys")
+        raise SnapshotInvalid("snapshot keys", "encoding")
     if doc["schema_version"] != SNAPSHOT_SCHEMA_VERSION or doc["run_id"] != run_id:
-        raise SnapshotInvalid("snapshot schema_version / run_id")
+        raise SnapshotInvalid("snapshot schema_version / run_id", "encoding")
     try:
         tx_bytes = canonical_bytes(doc["transactions"])
     except (UnicodeEncodeError, RecursionError) as exc:
-        raise SnapshotInvalid(f"snapshot encoding: {exc}") from None
+        raise SnapshotInvalid(f"snapshot encoding: {exc}", "encoding") from None
     ref, canonical_file = _frame(run_id, tx_bytes)
     if doc["snapshot_ref"] != ref:
-        raise SnapshotInvalid("snapshot_ref mismatch")
+        raise SnapshotInvalid("snapshot_ref mismatch", "encoding")
     if raw != canonical_file:
-        raise SnapshotInvalid("snapshot is not canonically encoded")
+        raise SnapshotInvalid("snapshot is not canonically encoded", "encoding")
+    _check_depth(doc["transactions"], -2)  # transactions > envelope > events > event at 1
     try:
         return _derive(run_id, doc["transactions"], tx_bytes=tx_bytes, ref=ref)
     except (_FoldError, EventContractError) as exc:
@@ -711,11 +729,57 @@ def _check_drafts(drafts):
             raise ValidationRejected("state event types are produced by #1392")
 
 
+def _members(node):
+    if type(node) is list:
+        yield from node
+        return
+    for key, value in node.items():
+        if type(key) is not str:
+            raise ValidationRejected("object key is not a string")
+        yield value
+
+
+def _check_values(value):
+    """Accept only what JSON can hold and read back; `value` is at nesting level 1.
+
+    Exact types: bool is not an integer here, and a tuple is not a list. Depth-first,
+    and a container is checked for depth on entry, so a list in itself ends the walk.
+    """
+    stack = [iter((value,))]
+    while stack:
+        for node in stack[-1]:
+            kind = type(node)
+            if kind is dict or kind is list:
+                if len(stack) > MAX_EVENT_DEPTH:
+                    raise ValidationRejected("nested beyond MAX_EVENT_DEPTH")
+                stack.append(_members(node))
+                break
+            if kind is int:
+                if not INTEGER_MIN <= node <= INTEGER_MAX:
+                    raise ValidationRejected("integer out of range")
+            elif kind is float:
+                if not math.isfinite(node):
+                    raise ValidationRejected("non-finite number")
+            elif kind is not str and kind is not bool and node is not None:
+                raise ValidationRejected("not a JSON value: " + kind.__name__)
+        else:
+            stack.pop()
+
+
 def _finalize(draft, context, seq):
+    """The accepted event in the form the loader will read back.
+
+    Every write path takes its events from here, so the bytes it stores parse under
+    the loader and re-encode to themselves (R-166).
+    """
     try:
-        return finalize_event(draft, context, seq)
-    except EventContractError as exc:
+        data = canonical_bytes(finalize_event(draft, context, seq))
+        event = _parse_json(data)
+        if canonical_bytes(event) != data:
+            raise ValidationRejected("event does not round-trip")
+    except ValueError as exc:  # EventContractError, a lone surrogate, or unparseable bytes
         raise ValidationRejected(str(exc)) from None
+    return event
 
 
 # --- API -------------------------------------------------------------------
@@ -730,6 +794,7 @@ def create_run(runtime_root, run_id, binding, plan_event_draft):
     with _Call(runtime_root, run_id) as call:
         if _enter(call, need_snapshot=False) is not None:
             raise RunAlreadyExists(run_id)
+        _check_values(plan_event_draft)
         event = _finalize(plan_event_draft, {"run_id": run_id, "revision": 0, **binding}, 1)
         try:
             validate_append([], event)
@@ -791,6 +856,8 @@ def commit(runtime_root, run_id, expected_revision, expected_position, event_dra
             ]:
                 raise ValidationRejected("harness_manifest_ref cannot change")
             binding.update(rebinding)
+        for value in event_drafts:
+            _check_values(value)
         stream = list(view["events"])
         events = []
         context = {"run_id": run_id, "revision": revision, **binding}

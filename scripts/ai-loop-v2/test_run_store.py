@@ -412,6 +412,147 @@ class CreateAndCasTests(StoreCase):
         self.assertEqual((snap["revision"], snap["position"]), (1, 2))
 
 
+def rdraft(delta, n=1):
+    """evidence_delta items are free-form: #1391 checks only that it is a list."""
+    return draft("repair_attempted", {
+        "before_artifact_ref": A, "after_artifact_ref": P, "evidence_delta": delta,
+        "resolved_blockers": [], "introduced_blockers": [], "evidence_ref": f"r:{n}"})
+
+
+def nested(levels, innermost):
+    for _ in range(levels - 1):
+        innermost = [innermost]
+    return innermost
+
+
+NOT_ROUND_TRIPPED = {"NaN": math.nan, "Infinity": math.inf, "integer keys": {2: "a", 10: "b"}}
+FREE_ITEM_LEVEL = 4  # event > payload > evidence_delta > item
+
+
+class WriteCheckTests(StoreCase):
+    """What a write accepts is what the next load reads (R-166 / R-167 / R-173)."""
+
+    def assert_refused(self, outcome, call):
+        before = self.files()
+        with self.assertRaises(outcome) as caught:
+            call()
+        self.assert_unchanged(before)
+        return caught.exception
+
+    def commit(self, *drafts):
+        return RS.commit(self.root, RID, 0, 1, list(drafts))
+
+    def test_st54_values_that_do_not_round_trip(self):
+        self.create()
+        for name, value in NOT_ROUND_TRIPPED.items():
+            with self.subTest(value=name):
+                self.assert_refused(RS.ValidationRejected, lambda: self.commit(wdraft(1), rdraft([value])))
+                self.assertEqual(RS.load_run(self.root, RID)["position"], 1)
+        self.assertEqual(self.commit(rdraft([1.5]))["snapshot"]["position"], 2)
+
+    def test_st54a_create_checks_values_before_1391(self):
+        for name, value in NOT_ROUND_TRIPPED.items():
+            plan = pdraft()
+            plan["payload"]["required_verifiers"] = value
+            with self.subTest(value=name), mock.patch.object(RS, "finalize_event") as finalize:
+                self.assert_refused(RS.ValidationRejected,
+                                    lambda: RS.create_run(self.root, RID, dict(BIND), plan))
+                finalize.assert_not_called()
+
+    def test_st54b_round_trip_check_on_every_path(self):
+        real = canonical_bytes
+        for name, damage in (("does not parse", lambda data: data[:-1]),
+                             ("re-encodes differently", lambda data: b" " + data)):
+            def refused(call, name=name, damage=damage):
+                damaged = []
+
+                def encode(value):
+                    data = real(value)
+                    if damaged or not (isinstance(value, dict) and "event_ref" in value):
+                        return data
+                    damaged.append(value)  # only the first encoding of the new event
+                    return damage(data)
+
+                with self.subTest(damage=name), mock.patch.object(RS, "canonical_bytes", side_effect=encode):
+                    self.assert_refused(RS.ValidationRejected, call)
+
+            self.tearDown()
+            self.setUp()
+            refused(self.create)
+            self.create()
+            refused(lambda: self.commit(wdraft(1)))
+            self.commit(wdraft(1))
+            refused(lambda: self.commit(wdraft(2)))  # the token is stale now: conflict recording
+
+    def test_st54c_values_outside_json(self):
+        self.create()
+        for name, value in {
+            "tuple": (1,), "set": {1}, "mixed keys": {1: 1, "a": 1}, "True key": {True: 1},
+            "surrogate": chr(0xd800), "surrogate key": {chr(0xd800): 1}, "huge integer": 10**5000,
+            "bytes": b"x", "str subclass": type("Text", (str,), {})("x"),
+        }.items():
+            with self.subTest(value=name):
+                self.assert_refused(RS.ValidationRejected, lambda: self.commit(rdraft([value])))
+
+    def test_st54d_accepted_values_are_returned_as_loaded(self):
+        self.create()
+        delta = [{"b": [1, {"é": "日本"}], "a": 1.5}, -0.0, 1e300, True, None, [], {}, -2**63, 2**63 - 1]
+        given = rdraft(delta)
+        committed = self.commit(given)["snapshot"]
+        self.assertEqual(repr(committed), repr(RS.load_run(self.root, RID)))
+        self.assertEqual(committed["events"][-1]["payload"]["evidence_delta"], delta)
+        delta[0]["b"].append("later")
+        self.assertNotIn("later", committed["events"][-1]["payload"]["evidence_delta"][0]["b"])
+
+    def test_st57_nesting_limit(self):
+        self.assertEqual(RS.MAX_EVENT_DEPTH, 12)
+        levels = RS.MAX_EVENT_DEPTH - FREE_ITEM_LEVEL + 1
+        for innermost in ({}, []):
+            with self.subTest(innermost=innermost):
+                self.tearDown()
+                self.setUp()
+                self.create()
+                error = self.assert_refused(
+                    RS.ValidationRejected,
+                    lambda: self.commit(rdraft([nested(levels + 1, innermost)])))
+                self.assertIn("MAX_EVENT_DEPTH", str(error))
+                committed = self.commit(rdraft([nested(levels, innermost)]))["snapshot"]
+
+                def from_deeper(frames):
+                    return from_deeper(frames - 1) if frames else RS.load_run(self.root, RID)
+
+                self.assertEqual(from_deeper(500), committed)
+
+                def one_deeper(doc):
+                    doc["transactions"][1]["events"][0]["payload"]["evidence_delta"] = [
+                        nested(levels + 1, innermost)]
+
+                self.rewrite(one_deeper)
+                error = self.assert_refused(RS.SnapshotInvalid, lambda: RS.load_run(self.root, RID))
+                self.assertEqual(error.reason, "encoding")
+
+    def test_st57_very_deep_values(self):
+        self.create()
+        looped = []
+        looped.append(looped)
+        for value in (nested(100_000, []), looped):
+            self.assert_refused(RS.ValidationRejected, lambda: self.commit(rdraft([value])))
+
+    def test_st64a_integer_range(self):
+        def convergence(threads):
+            return draft("pr_convergence_recorded", {
+                "convergence": {"ci": "pass", "required_reviews": "pass", "blocking_threads": threads,
+                                "conflict": False, "scope": "pass"},
+                "observed_artifact_ref": A, "evidence_refs": ["c:1"]})
+
+        self.create()
+        for value in (rdraft([2**63]), rdraft([-2**63 - 1]), convergence(2**63)):
+            self.assert_refused(RS.ValidationRejected, lambda: self.commit(value))
+        stored = self.commit(rdraft([2**63 - 1, -2**63, True]), convergence(2**63 - 1))["snapshot"]
+        self.assertEqual(stored, RS.load_run(self.root, RID))
+        self.assertIs(stored["events"][1]["payload"]["evidence_delta"][2], True)
+
+
 class TransitionTests(StoreCase):
     def test_st27_st28_st08_10_unsupported_edges(self):
         self.create()
