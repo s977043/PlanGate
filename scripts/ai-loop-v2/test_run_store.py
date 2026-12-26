@@ -565,6 +565,40 @@ class RebindingTests(StoreCase):
         with self.assertRaises(RS.ValidationRejected):  # second re-binding in one visit
             RS.commit(self.root, RID, 1, 3, [pdraft("plan:b3")], rebinding={"plan_hash": P})
 
+    def assert_contract_bound_at(self, snap, seq):
+        """From PLAN_VERIFYING, a Decision is accepted only with contract_bound_seq == seq."""
+        revision, position = snap["revision"], snap["position"]
+        self.assertEqual(RS.load_run(self.root, RID), snap)
+        RS.commit(self.root, RID, revision, position, [wdraft(8)], "EXECUTING")
+        snap = RS.commit(self.root, RID, revision + 1, position + 1, [vdraft("v8")], "VERIFYING")["snapshot"]
+        for bound_seq in (1, 4):
+            value = ddraft(self.last_seq(snap), ["v8"], "VERIFYING", "stop", "BLOCKED", bound_seq)
+            if bound_seq != seq:
+                with self.assertRaisesRegex(RS.ValidationRejected, "contract_bound_seq"):
+                    RS.commit(self.root, RID, revision + 2, position + 2, [value])
+        value = ddraft(self.last_seq(snap), ["v8"], "VERIFYING", "stop", "BLOCKED", seq)
+        self.assertTrue(RS.commit(self.root, RID, revision + 2, position + 2, [value])["snapshot"]["terminal"])
+
+    def test_st53e_exit_without_a_new_bound_keeps_the_contract(self):
+        self.to_replanning()
+        snap = RS.commit(self.root, RID, 1, 2, [wdraft(2)], "PLAN_VERIFYING")["snapshot"]
+        self.assertEqual(snap["binding"], BIND)
+        self.assert_contract_bound_at(snap, 1)
+
+    def test_st53e_empty_rebinding_starts_a_new_segment(self):
+        self.to_replanning()
+        before = self.files()
+        for drafts in ([wdraft(2)], []):
+            with self.assertRaises(RS.ValidationRejected):
+                RS.commit(self.root, RID, 1, 2, drafts, "PLAN_VERIFYING", rebinding={})
+        self.assert_unchanged(before)
+        snap = RS.commit(self.root, RID, 1, 2, [pdraft("plan:b2")], rebinding={})["snapshot"]
+        self.assertEqual(snap["binding"], BIND)
+        with self.assertRaises(RS.ValidationRejected):  # the visit's one rebind is used
+            RS.commit(self.root, RID, 1, 3, [pdraft("plan:b3")], rebinding={})
+        snap = RS.commit(self.root, RID, 1, 3, [], "PLAN_VERIFYING")["snapshot"]
+        self.assert_contract_bound_at(snap, 4)
+
 
 class StrictLoadTests(StoreCase):
     def setUp(self):
@@ -597,6 +631,20 @@ class StrictLoadTests(StoreCase):
             with self.subTest(bad=bad[:40]):
                 self.path(".json").write_bytes(bad)
                 self.assert_invalid()
+
+    def test_st53c_unsupported_metadata_is_not_replaced(self):
+        original = self.path(".json").read_bytes()
+        for change in ({"schema_version": "2"}, {"schema_version": "4"}, {"schema_version": 3},
+                       {"schema_version": None}, {"validator_ref": "run-event-validator/2"}):
+            with self.subTest(change=change):
+                self.rewrite(lambda doc: doc.update(change))
+                before = self.files()
+                self.assert_invalid()
+                for revision, position in ((2, 3), (0, 1)):
+                    with self.assertRaises(RS.SnapshotInvalid):
+                        RS.commit(self.root, RID, revision, position, [wdraft(2)])
+                self.assert_unchanged(before)
+                self.path(".json").write_bytes(original)
 
     def test_strict_load_rejects_invalid_scalar_shapes(self):
         self.rewrite(lambda doc: doc["transactions"][0].update(kind=[]))

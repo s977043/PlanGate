@@ -132,6 +132,29 @@ class ValidatorVersion(unittest.TestCase):
                     vectors.check()
 
 
+class VersionHistory(unittest.TestCase):
+    """ST-53f: what may be reverted after /2 has been merged with a vector added at /2."""
+
+    def test_st53f_reverts_after_v2(self):
+        import validator_vectors as vectors
+        base = synthetic(2, old=True, added=True)
+        for label, current, error in (
+            ("whole-PR revert", synthetic(1, old=True), "missing golden"),
+            ("/1 with all vectors", synthetic(1, old=True, added=True), "rollback"),
+            ("/2 with an old expectation", synthetic(2, old=True, added=False), "without a validator bump"),
+            ("/3 with a vector deleted", synthetic(3, old=True), "missing golden"),
+            ("/3 with an old expectation", synthetic(3, old=True, added=False), None),
+            ("store-only revert", synthetic(2, old=True, added=True), None),
+        ):
+            for check, before in ((vectors.check_version, base), (vectors.check_history, [base])):
+                with self.subTest(label=label, check=check.__name__):
+                    if error is None:
+                        check(before, current)
+                    else:
+                        with self.assertRaisesRegex(ValueError, error):
+                            check(before, current)
+
+
 def recorded_streams():
     """Every stream that test_delivery_v2 gives to the validator, plus the golden vectors."""
     streams = []
