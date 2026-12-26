@@ -1782,12 +1782,51 @@ class CheckpointTests(StoreCase):
                     ("CHECKPOINT_TAIL_MAX", len(tail)),
                     ("CHECKPOINT_TAIL_MAX_EVENTS", sum(len(tx["events"]) for tx in tail)),
                     ("CHECKPOINT_TAIL_MAX_BYTES", len(canonical_bytes(tail)) - 2),
+                    ("CHECKPOINT_TAIL_MAX_NODES", sum(map(count_values, tail))),
                 ):
                     for limit, want in ((size + 1, start), (size, envelopes + 1)):
                         with self.subTest(write=name, start=start, axis=axis, limit=limit):
                             after(name, write, start, **{axis: limit})
                             self.assertEqual(self.checkpoint(), self.expected_checkpoint(want))
                             RS.load_run(self.root, RID)
+
+    def test_st63_tail_node_axis(self):
+        limit = RS.CHECKPOINT_TAIL_MAX_NODES
+        self.assertEqual(limit, 4096)
+        self.to_verifying()
+        start = self.stored()["transactions"]
+        conflict_envelope = {"kind": "conflict", "events": [new_event(SMALL_DRAFTS["state_conflict"], 7, 2)]}
+        for name, token, added in (("commit", (2, 4), 16), ("conflict", (1, 2), count_values(conflict_envelope))):
+            for tail, advanced in ((limit - 1, False), (limit, True)):
+                with self.subTest(write=name, tail=tail):
+                    transactions = with_nodes(start, count_values(start) + tail - added)
+                    self.store(transactions, len(start))
+                    try:
+                        RS.commit(self.root, RID, *token, [wdraft(2)])
+                    except RS.StateConflict:
+                        pass
+                    transactions = self.stored()["transactions"]
+                    self.assertEqual(sum(map(count_values, transactions[len(start):])), tail)
+                    self.assertEqual(self.checkpoint(),
+                                     self.expected_checkpoint(len(transactions) if advanced else len(start)))
+                    self.assert_same_with_full_validation()
+
+    def test_st63_create_at_the_tail_byte_bound(self):
+        limit = RS.CHECKPOINT_TAIL_MAX_BYTES
+        room = limit - len(canonical_bytes({"kind": "create", "events": [new_event(pdraft("x"), 1, 0)]}))
+        for size, tx_count in ((room, 0), (room + 1, 1)):
+            with self.subTest(size=size):
+                self.tearDown()
+                self.setUp()
+                RS.create_run(self.root, RID, dict(BIND), pdraft("x" * size))
+                self.assertEqual(self.checkpoint(), self.expected_checkpoint(tx_count))
+                self.assert_same_with_full_validation()
+
+    def assert_same_with_full_validation(self):
+        loaded = RS.load_run(self.root, RID)
+        self.store(self.stored()["transactions"], 0)
+        self.assertEqual({**loaded, "snapshot_ref": None},
+                         {**RS.load_run(self.root, RID), "snapshot_ref": None})
 
     def test_st58_st59b_resume_and_append(self):
         self.to_verifying()

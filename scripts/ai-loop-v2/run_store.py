@@ -61,6 +61,7 @@ MAX_COMMIT_BYTES = 2 * 1024 * 1024
 CHECKPOINT_TAIL_MAX = 64
 CHECKPOINT_TAIL_MAX_EVENTS = 64
 CHECKPOINT_TAIL_MAX_BYTES = 256 * 1024
+CHECKPOINT_TAIL_MAX_NODES = 4096  # the tail is still copied, so its cost follows its values
 CHECKPOINT_MAX_BYTES = len(canonical_bytes({  # every field at its maximum width (R-109)
     "tx_count": MAX_SNAPSHOT_BYTES, "prefix_len": MAX_SNAPSHOT_BYTES,
     "prefix_sha256": "0" * 64, "validator_ref": "run-event-validator/999999",
@@ -281,7 +282,7 @@ def _tail_offset(checkpoint):
     return checkpoint["prefix_len"] + 2 if checkpoint["tx_count"] else 1
 
 
-def _next_checkpoint(checkpoint, transactions, tx_bytes):
+def _next_checkpoint(checkpoint, transactions, tx_bytes, tail_nodes):
     """The checkpoint to store with `transactions`; the same rule for every writer (R-110)."""
     tail = transactions[checkpoint["tx_count"]:]
     if (
@@ -289,6 +290,7 @@ def _next_checkpoint(checkpoint, transactions, tx_bytes):
         or len(tail) >= CHECKPOINT_TAIL_MAX
         or sum(len(tx["events"]) for tx in tail) >= CHECKPOINT_TAIL_MAX_EVENTS
         or len(tx_bytes) - 1 - _tail_offset(checkpoint) >= CHECKPOINT_TAIL_MAX_BYTES
+        or tail_nodes >= CHECKPOINT_TAIL_MAX_NODES
     ):
         return _issue_checkpoint(len(transactions), tx_bytes)
     return checkpoint
@@ -370,8 +372,11 @@ def _load_view(raw, run_id):
         raise SnapshotInvalid("snapshot_ref mismatch", "encoding")
     if raw != canonical_file or tx_bytes[:1] != b"[" or tx_bytes[-1:] != b"]":
         raise SnapshotInvalid("snapshot is not canonically encoded", "encoding")
-    # transactions > envelope > events > event at level 1
-    nodes = _count_values(transactions, -2, MAX_SNAPSHOT_NODES)
+    # transactions > envelope > events > event at level 1. Counted once, in two slices; each
+    # slice counts as an array, and only one of them stands for `transactions`.
+    nodes = _count_values(transactions[:checkpoint["tx_count"]], -2, MAX_SNAPSHOT_NODES)
+    tail_nodes = _count_values(
+        transactions[checkpoint["tx_count"]:], -2, MAX_SNAPSHOT_NODES - nodes + 1) - 1
     _check_framing(checkpoint, transactions, tx_bytes)
     # A prefix verified under another validator is not trusted: validate everything.
     verified = checkpoint["tx_count"] if checkpoint["validator_ref"] == VALIDATOR_REF else 0
@@ -384,7 +389,7 @@ def _load_view(raw, run_id):
     if events[0]["run_id"] != run_id:
         raise _FoldError("event run_id")
     return {**_derive(run_id, transactions, events, checkpoint, tx_bytes, ref),
-            "_cursor": cursor, "_nodes": nodes}
+            "_cursor": cursor, "_nodes": nodes + tail_nodes, "_tail_nodes": tail_nodes}
 
 
 def _stream_of(transactions):
@@ -848,19 +853,19 @@ def _check_envelope(envelope):
 
 def _write_transactions(call, old_view, envelope):
     """Append `envelope`, whose events #1391 has already accepted after the stored ones."""
-    envelope_bytes, nodes = _check_envelope(envelope)
+    envelope_bytes, added = _check_envelope(envelope)
     if old_view is None:
         transactions, events = [envelope], envelope["events"]
-        nodes += 1  # the `transactions` array itself
+        nodes, tail_nodes = 1 + added, added  # 1: the `transactions` array itself
         tx_bytes = b"[" + envelope_bytes + b"]"
         checkpoint = _issue_checkpoint(0, b"[]")
     else:
         transactions = [*old_view["_stored"], envelope]
         events = [*old_view["events"], *envelope["events"]]
-        nodes += old_view["_nodes"]
+        nodes, tail_nodes = old_view["_nodes"] + added, old_view["_tail_nodes"] + added
         tx_bytes = old_view["_tx_bytes"][:-1] + b"," + envelope_bytes + b"]"
         checkpoint = old_view["_checkpoint"]
-    checkpoint = _next_checkpoint(checkpoint, transactions, tx_bytes)
+    checkpoint = _next_checkpoint(checkpoint, transactions, tx_bytes, tail_nodes)
     ref, data = _frame(call.run_id, checkpoint, tx_bytes)
     try:
         view = _derive(call.run_id, transactions, events, checkpoint, tx_bytes, ref)
