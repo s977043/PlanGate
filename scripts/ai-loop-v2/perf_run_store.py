@@ -13,11 +13,24 @@ exit 2
 # its own CI job. Only that run (RUN_STORE_PERF_GATE=1, 40 samples) judges anything.
 from __future__ import annotations
 
+import argparse
 import copy
+import gc
 import json
+import math
+import os
 import pathlib
+import platform
+import re
+import subprocess
 import sys
+import tempfile
+import threading
+import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 from functools import partial
 from types import SimpleNamespace
 from typing import Callable
@@ -700,3 +713,240 @@ def fixtures():
                partial(commit_fixture, shape=MULTI_DRAFT))
         yield (group, "tail concentrated in multi-event envelopes", (*LOADS, "commit", "conflict"),
                multi_event_fixture)
+
+
+# --- verdict -----------------------------------------------------------------------
+
+SAMPLES = 40
+# What must have been measured. Written out rather than taken from `fixtures`, so that a shape
+# dropped there is missing here.
+EXPECTED = [
+    (group, shape, path)
+    for group, shapes, measured_paths in (
+        ("judged", (
+            "long string", "sha256 refs", "short refs", "small objects", "Decision 256",
+            "Decision 256, nodes and bytes", "mixed", "nodes and bytes", "dense tail",
+            "events, nodes and bytes", "events, nodes and bytes, dense tail",
+            "tail concentrated in multi-event envelopes",
+        ), ("load", "concurrent load", "commit", "conflict")),
+        ("judged", (
+            "largest terminal Decision", "8,192 values in refs", "2 MiB string",
+            "both limits, refs and string", "multi-draft commit on a reference-heavy history",
+        ), ("commit",)),
+        ("judged", (
+            "long string, tail at envelopes and events", "long string, tail at bytes",
+            "long string, tail at nodes", "nodes and bytes, tail at envelopes and events",
+            "nodes and bytes, tail at bytes", "nodes and bytes, tail at nodes",
+        ), ("load", "concurrent load", "non-advancing commit", "advancing commit",
+            "advancing conflict recording")),
+        ("judged", ("large plan_contract_bound",), ("load",)),
+        ("recorded", (
+            "empty objects", "long non-ASCII keys", "nested chains", "deep keys",
+            "deep keys, escape-heavy text", "empty objects, dense tail",
+            "long non-ASCII keys, dense tail", "escape-packed non-ASCII keys",
+            "escape-packed non-ASCII keys, dense tail",
+        ), ("load", "concurrent load", "commit", "conflict")),
+        ("recorded", ("nodes", "both, text", "both, keys", "both, keys, heavy history"), ("commit",)),
+    )
+    for shape in shapes for path in measured_paths
+]
+
+
+def group_row(group, shape, path, seconds):
+    """`p95` is the ceiling rank, the 38th of 40; it is not rounded, because it is compared."""
+    return {"type": "group", "group": group, "shape": shape, "path": path, "n": len(seconds),
+            "p95": sorted(seconds)[math.ceil(0.95 * len(seconds)) - 1], "max": max(seconds),
+            "seconds": [round(value, 6) for value in seconds]}
+
+
+def judge(rows, errors, gate):
+    """Exit code and summary: 2 incomplete, 1 a judged group above the limit, 0 neither."""
+    measured = [(row["group"], row["shape"], row["path"]) for row in rows]
+    missing = [key for key in EXPECTED if key not in measured]
+    unexpected = [key for key in measured if key not in EXPECTED or measured.count(key) > 1]
+    short = [key for key, row in zip(measured, rows) if gate and row["n"] < SAMPLES]
+    above = {group: [[*key, row["p95"]] for key, row in zip(measured, rows)
+                     if key[0] == group and row["p95"] > RS.PERF_P95_SECONDS]
+             for group in ("judged", "recorded")}
+    incomplete = bool(missing or unexpected or short or errors)
+    code = 2 if incomplete else int(gate and bool(above["judged"]))
+    return code, {
+        "type": "verdict", "result": ("not judged" if not gate and not incomplete else
+                                      ("within the limit", "above the limit", "incomplete")[code]),
+        "groups": len(rows), "missing": missing, "unexpected": unexpected, "too_few_samples": short,
+        "errors": list(errors), "judged_above_limit": above["judged"],
+        "recorded_above_limit": above["recorded"]}
+
+
+# --- measurement -------------------------------------------------------------------
+
+def restore(root, data):
+    """The fixture file again, flushed here so that its writeback is not in the next sample."""
+    spare = pathlib.Path(root) / "restore.tmp"
+    with open(spare, "wb") as out:
+        out.write(data)
+        out.flush()
+        RS._flush(out.fileno(), "restore")
+    os.rename(spare, path_of(root))
+    directory = os.open(root, os.O_RDONLY)
+    try:
+        RS._flush(directory, "restore")
+    finally:
+        os.close(directory)
+
+
+def timed(call):
+    start = time.perf_counter()
+    try:
+        result = call()
+    except RS.StateConflict as exc:
+        result = exc
+    return time.perf_counter() - start, result
+
+
+def stored_checkpoint(root):
+    with open(path_of(root), "rb") as stored:
+        head = stored.read(512).decode("utf-8", "ignore")
+    return json.JSONDecoder().raw_decode(head, len('{"checkpoint":'))[0]
+
+
+def check_sample(root, result, path, write, facts):
+    """The kind of result, the event count and the checkpoint of the file after one call."""
+    wanted = write.after if write else facts
+    if write and write.kind == "conflict":
+        if not isinstance(result, RS.StateConflict) or result.conflict_evidence == "suppressed":
+            raise FixtureError(f"{path}: {result!r}")
+        with open(path_of(root), "rb") as stored:
+            stored.seek(-1024, os.SEEK_END)  # a conflict event is about 560 bytes
+            events = int(re.findall(rb'"event_seq":(\d+)', stored.read())[-1])
+    elif isinstance(result, RS.StateConflict):
+        raise FixtureError(f"{path}: {result!r}")
+    else:
+        events = len((result["snapshot"] if write else result)["events"])
+    expect(events, wanted["events"], path + " events")
+    checkpoint = stored_checkpoint(root)
+    expect((checkpoint["tx_count"], checkpoint["prefix_len"]), (wanted["tx_count"], wanted["prefix_len"]),
+           path + " checkpoint after")
+
+
+def measure(root, fixture, path, samples, spent):
+    """`samples` durations of one path, each on the restored fixture and checked afterwards."""
+    facts, write = fixture.facts, fixture.writes.get(path)
+    if write:
+        stale = write.kind == "conflict"
+        call = partial(RS.commit, root, RID, facts["revision"], facts["envelopes"] - stale,
+                       SMALL_WRITE if stale else write.drafts)
+    else:
+        call = partial(RS.load_run, root, RID)
+    barrier = threading.Barrier(2)
+
+    def reader():
+        barrier.wait(timeout=30)
+        return timed(call)
+
+    durations = []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        while len(durations) < samples:
+            start = time.perf_counter()
+            restore(root, fixture.data)
+            spent["restore"] += time.perf_counter() - start
+            before = stored_checkpoint(root)
+            expect((before["tx_count"], before["prefix_len"]), (facts["tx_count"], facts["prefix_len"]),
+                   path + " checkpoint before")
+            if path == "concurrent load":
+                results = [future.result() for future in [pool.submit(reader) for _ in range(2)]]
+            else:
+                results = [timed(call)]
+            while results:  # drop each result before the next call, as its caller would
+                seconds, result = results.pop()
+                durations.append(seconds)
+                check_sample(root, result, path, write, facts)
+                del result
+    left = path_of(root).read_bytes()
+    if write:
+        found = {**file_facts(left), **state_facts(RS.load_run(root, RID))}
+        expect({key: found[key] for key in write.after}, write.after, path + " after the write")
+    else:
+        expect(left == fixture.data, True, path + " leaves the file unchanged")
+    return durations
+
+
+def output_of(*command):
+    return subprocess.run(command, cwd=HERE, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def cpu_model():
+    if sys.platform == "darwin":
+        return output_of("sysctl", "-n", "machdep.cpu.brand_string")
+    found = re.search(r"^model name\s*:\s*(.+)$", pathlib.Path("/proc/cpuinfo").read_text("utf-8"), re.M)
+    return found[1] if found else platform.machine()
+
+
+def meta(samples, gate):
+    return {
+        "type": "meta", "started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "commit": output_of("git", "rev-parse", "HEAD"), "head_sha": os.environ.get("HEAD_SHA"),
+        "run_id": os.environ.get("GITHUB_RUN_ID"), "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+        "os": platform.platform(), "cpus": os.cpu_count(), "cpu": cpu_model(),
+        "python": platform.python_version(), "load_average": os.getloadavg(),
+        "samples": samples, "gate": gate, "limit_seconds": RS.PERF_P95_SECONDS,
+        "run_store": {name: value for name, value in sorted(vars(RS).items())
+                      if re.match(r"(MAX|TERMINAL|EXIT|CHECKPOINT|SNAPSHOT_SCHEMA|VALIDATOR_REF$)", name)
+                      and isinstance(value, (int, str))},
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="ST-32b: latency of the run store at its bounds")
+    parser.add_argument("--out", required=True, help="JSON Lines file, appended to after every group")
+    parser.add_argument("--samples", type=int, default=SAMPLES)
+    args = parser.parse_args(argv)
+    gate = os.environ.get("RUN_STORE_PERF_GATE", "1") != "0"
+    if args.samples < (SAMPLES if gate else 1):
+        print(f"{args.samples} samples; {SAMPLES} are needed unless RUN_STORE_PERF_GATE=0", file=sys.stderr)
+        return 2
+    begun, spent = time.perf_counter(), {"build": 0.0, "restore": 0.0}
+    rows, errors = [], []
+    with open(args.out, "a", encoding="utf-8") as out:
+        def emit(row):
+            line = json.dumps({**row, **({} if gate else {"mode": "[measure-only]"})}, ensure_ascii=False)
+            for stream in (out, sys.stdout):
+                print(line, file=stream, flush=True)
+
+        def failed(where, exc):
+            errors.append(f"{where}: {type(exc).__name__}: {exc}"[:1000])
+            emit({"type": "error", "error": errors[-1]})
+
+        emit(meta(args.samples, gate))
+        for group, shape, paths_, build in fixtures():
+            with tempfile.TemporaryDirectory() as root:
+                try:
+                    start = time.perf_counter()
+                    fixture = build(root)
+                    spent["build"] += time.perf_counter() - start
+                except Exception as exc:
+                    failed(f"{shape}: fixture", exc)
+                    continue
+                for path in paths_:
+                    gc.collect()  # the objects of the build and of the last check are gone
+                    try:
+                        seconds = measure(root, fixture, path, args.samples, spent)
+                    except Exception as exc:
+                        failed(f"{shape}: {path}", exc)
+                        continue
+                    write = fixture.writes.get(path)
+                    rows.append({**group_row(group, shape, path, seconds),
+                                 "before": fixture.facts, "after": write.after if write else None})
+                    emit(rows[-1])
+        code, summary = judge(rows, errors, gate)
+        emit({**summary, "exit_code": code, "elapsed_seconds": round(time.perf_counter() - begun, 1),
+              "build_seconds": round(spent["build"], 1), "restore_seconds": round(spent["restore"], 1)})
+    return code
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:  # not 1, which means "above the limit"
+        traceback.print_exc()
+        sys.exit(2)
