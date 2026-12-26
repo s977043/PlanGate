@@ -149,8 +149,9 @@ golden fixture 8 件（`corpus_hash` がプレースホルダ `sha256:0…0`）�
 `changed_files` を決定する:
 
 - **計画時**（exec 前の C-3' 裁定）: plan の Files to Touch を使う
-- **再裁定時**（実装後。PR 作成の前後とも）: `git diff --name-only <base>...HEAD` の実差分から、
-  運用記録（「PR 作成前チェック」の定義に当たるものだけ）を除いて使う。除いたファイルは一覧で残す。残りが空なら裁定に進まず、停止して Human に報告する
+- **再裁定時**（実装後。PR 作成の前後とも）:
+  `git -c diff.renames=false -c core.quotePath=false diff --ignore-submodules=none --name-only <base>...HEAD` の実差分（rename は新旧両方の名前が出る）から、
+  運用記録と TASK 文書（どちらも「PR 作成前チェック」の定義に当たるものだけ。plan の Files to Touch にあるものは除かない）を除いて使う。除いたファイルは別々の一覧で残す。残りが空なら裁定に進まず、停止して Human に報告する
 
 lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで宣言する。**いずれかの軸が
 判定不能なら false**（AC-8 安全側、虚偽宣言禁止）。
@@ -166,7 +167,7 @@ lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで�
 - `reversible`: 可逆か（`git revert` 一発等、機械的な巻き戻し手順があるか）
 
 `class` は `merge` を含む変更なら `"merge"`（即 human escalate）、含まなければ `"no-merge"`。
-`target_sha` は対象コミットの SHA（計画時と PR 作成前の再裁定では base。`references/decision-table.md` §5）。
+`target_sha` は対象コミットの SHA（計画時と PR 作成前の再裁定では base との分岐元 = `git merge-base <base> HEAD`。`references/decision-table.md` §5）。
 
 `declarations`（`AUTO_APPROVED` に必須・#1733）は申告の根拠。欠けていると、他がすべて承認側でも exit 2 になる。
 
@@ -236,7 +237,7 @@ lite 4 軸（`references/lite-criteria.md` §2）をそれぞれ根拠つきで�
 Model A / Model B を Agent ツールで **独立に**（相手の結論を見せずに）並列起動する。
 返答は `verdict` / `reject_category`（reject 時のみ）/ `理由` の 3 行 raw 指定で受け取る。
 依頼文に maker の検証結果の要約を入れず、計画のパスと再実行できるコマンドを渡す（Model C / D も同じ）。
-実装後の再裁定では、「対象」に `<base>...<head_sha>` と、除いた運用記録の一覧も書く（PR 作成前の `target_sha` は base なので、実装の commit が伝わらない）。
+実装後の再裁定では、「対象」に `<base>...<head_sha>` と、除いた運用記録・TASK 文書の一覧も書く（PR 作成前の `target_sha` は base なので、実装の commit が伝わらない）。
 一覧に「PR 作成前チェック」の定義に当たらないものがあれば reject にするよう、Model A / B に伝える。
 理由に「未検証」があれば、再実行できるようにして 1 回だけ依頼し直す。それでも残れば、Step 3（C / D の再裁定を含む）に進まず Human に escalate する。
 「未検証（影響なし）」だけなら進んでよい。
@@ -383,7 +384,9 @@ AUTO_APPROVED（または Human が承認した run）→ exec の差分を comm
 役割: この差分を上記 rubric 5 項目で採点する。
 計画: <計画 Goal / 確定文言>
 観点: rubric 5 項目（本節の表）。各項目を pass/fail で判定する。
-運用記録: <除くファイルの一覧>（「PR 作成前チェック」の定義に当たるものだけ。項目 2 の宣言外の変更に数えない。定義に当たらないものがあれば fail）
+運用記録: <除くファイルの一覧>
+TASK 文書: <除くファイルの一覧>（plan.md・pbi-input.md・todo.md・test-cases.md だけ）
+（この 2 つは「PR 作成前チェック」の定義に当たるものだけ。項目 2 の宣言外の変更に数えない。定義に当たらないものがあれば fail）
 
 出力形式（常に3行、raw）:
 verdict: pass | fail
@@ -418,11 +421,12 @@ W チェックや通常のコードレビューなど、別のレビューで代
 
 - [ ] grader が `verdict: pass`（上限超過後に Human が `fail` のまま進めると決めた場合は、その決定を併記した）
 - [ ] 強化セルフレビューが全観点 PASS
-- [ ] `git diff --name-only <base>...HEAD` に、運用記録を除いて宣言外の変更が無い。除いたファイルは一覧で残した
+- [ ] Step 1 の差分コマンドの結果に、運用記録と TASK 文書を除いて宣言外の変更が無い。除いたファイルは別々の一覧で残した
 - [ ] grader と強化セルフレビューの証跡を run の保存先に残し、要点を PR 本文の下書きに書いた
 
 運用記録は、run の保存先に置いた、この run の裁定 record・証跡・run 記録と、摩擦台帳への追記に限る。
 `plan.md`・`approvals/`・コード・テスト・設定は含めない。
+例外として、同じ PR に入れた TASK 文書（`docs/working/TASK-*/` など、下のコマンドが保存先とみなす場所にある `plan.md`・`pbi-input.md`・`todo.md`・`test-cases.md`）は、宣言外の変更に数えず、運用記録とは別の一覧で残す。
 
 証跡は再試行ごとに別ファイルにし、次の 2 行を 1 つずつ書く。grader の証跡では、呼び出し側が 3 行 raw に `head_sha:` を足す。
 
@@ -432,6 +436,22 @@ verdict: pass | fail（grader）/ PASS | FAIL（強化セルフレビュー）
 ```
 
 判定の後に、運用記録以外のファイルを変更したら、PR 作成後でも両方をやり直す。
+
+`AUTO_APPROVED` の run では、最後にリポジトリの直下で次を実行し、exit 0 になるまで PR を作らない。
+Human が escalate を承認して進めた run と、grader が `fail` のまま進めると Human が決めた run は対象外で、上のチェックだけを行う。PR 作成後にやり直すときも同じ。
+
+```sh
+python3 "<skill_dir>/scripts/pre_pr_check.py" --record <最後の裁定 record> \
+  --grader <grader の証跡> --self-review <強化セルフレビューの証跡> --base origin/<PR の base ブランチ>
+```
+
+- 上流リポジトリの `<skill_dir>` には `scripts/` が無い（`arbiter.py` も同じ）。上流では `scripts/ai-loop/pre_pr_check.py` を実行する
+- `--base` には PR 先の remote の追跡枝を渡す（fork からの PR では `upstream/<base ブランチ>` など）。ローカルの枝は受け付けない。枝の名前が拒否されたときは追跡枝の SHA を渡す（`references/execution-runbook.md` §2 (6)）
+- run の保存先か摩擦台帳が `docs/working/TASK-*/` と `docs/working/ai-loop-runs/` 以外にあれば、`--records <リポジトリ直下からの相対パス>` を足す（複数回指定できる）
+- 運用記録として除くのは、拡張子が `.md` `.json` `.jsonl` `.txt` `.log` `.csv` `.patch` `.diff` `.png` `.jpg` のファイルだけ
+- exit 2 は条件の不足。出た理由をすべて直す。裁定の `changed_files` に無い変更は、変更を外すか Step 1 から裁定をやり直す
+- rename は新旧両方の名前を裁定の `changed_files` に入れる（一覧の取り方は Step 1）
+- 飛ばし忘れと取り違えを見つけるためのもので、偽造は検出しない（守れない範囲は `references/execution-runbook.md` §2 (6)）
 
 ## Step 6: RunEvidence + passive PBI live-shadow capture（shadow-only）
 

@@ -463,7 +463,7 @@ A shadow mismatch is a Certification implementation defect or an explicit signal
 
 Each stage needs pre-registered exit conditions rather than an informal "looks good" judgment.
 
-**Shadow -> Human-facing compression**
+#### Shadow -> Human-facing compression
 
 Require at least:
 
@@ -471,7 +471,7 @@ Require at least:
 - current Gate / verdict behavior is unchanged by shadow execution;
 - projection can always link material claims back to source evidence or explicitly show the gap.
 
-**Human-facing compression -> Policy-assisted routing**
+#### Human-facing compression -> Policy-assisted routing
 
 Use the existing Human Attention measurement contract rather than inventing new metrics:
 
@@ -481,7 +481,7 @@ Use the existing Human Attention measurement contract rather than inventing new 
 - evidence provenance remains reachable;
 - `unavailable` is not converted to zero / PASS.
 
-**Policy-assisted routing -> Bounded automation**
+#### Policy-assisted routing -> Bounded automation
 
 Require at least:
 
@@ -593,9 +593,9 @@ A future runtime slice should reuse the contracts already being defined for Deli
 
 ### 13.1 Dependency maturity / preflight
 
-The current `main` contains a provisional `scripts/ai-loop-v2/decision_core.py`. The #1393 owner plan explicitly intends to rebuild/replace that provisional core and defines a richer `DecisionInput` / `artifact_verdicts(...)` contract.
+S1 of #1393 adds the owner-backed core `scripts/ai-loop-v2/decision_engine.py`, with `DecisionInput` and a public `artifact_verdicts(...)`. The provisional `scripts/ai-loop-v2/decision_core.py` remains until its callers have moved.
 
-Therefore the first Certification implementation MUST NOT freeze a dependency on provisional private helpers or copy their current logic as a second implementation.
+The first Certification implementation MUST NOT freeze a dependency on provisional private helpers or copy their current logic as a second implementation.
 
 Preflight before a production-path implementation:
 
@@ -616,6 +616,17 @@ owner-backed Decision contract
 
 Certification must not become the reason an obsolete provisional Decision API survives.
 
+Result of the preflight, re-run in #1393 S1 (2026-12-25):
+
+| Item | Result |
+|------|--------|
+| owner-backed Decision contract | present: `decision_engine.py` |
+| stable public verdict derivation | present: `artifact_verdicts(...)`. TA-102 allows its definition only in that file |
+| caller / fixture migration | not done: `delivery_runtime.py` and `test_delivery_v2.py` still use `decision_core.py` (#1395 S4), and so does `ratchet.py` (#1393 S4) |
+| static execution-boundary coverage | `scripts/ai-loop/check_exec_boundary.py` does not scan `scripts/ai-loop-v2/`. The import allowlist test of #1393 covers `decision_engine.py` and `limits.py` only, not a Certification module |
+
+Certification stays in **Mode A**: no runtime caller uses the owner-backed core yet, and no boundary check covers a Certification module. Mode B (live owner parity and shadow on/off equivalence) belongs to #1467, which re-runs this preflight at its start.
+
 ### 13.2 Placement and execution-boundary coverage
 
 A read-only projection can still become unsafe if it is placed in a runtime directory that existing static checks do not actually scan.
@@ -624,7 +635,7 @@ Existing V2 planning has already identified a relevant hazard: `scripts/ai-loop-
 
 Therefore the first implementation must choose one of two explicit modes.
 
-**Mode A — executable specification / shadow fixture**
+#### Mode A — executable specification / shadow fixture
 
 Use when the owner-backed Decision API or execution-boundary coverage is not ready.
 
@@ -634,7 +645,7 @@ Use when the owner-backed Decision API or execution-boundary coverage is not rea
 - parity against the owner Decision semantics;
 - clearly marked non-authoritative.
 
-**Mode B — runtime shadow projection**
+#### Mode B — runtime shadow projection
 
 Allowed only when all of the following are demonstrated:
 
@@ -714,11 +725,11 @@ Do not implement routing and projection in the same first slice; otherwise a par
 
 The first shadow slice should be cheap to remove and should not require state migration.
 
-**Mode A — executable specification**
+#### Mode A — executable specification
 
 Rollback is simply reverting/removing the non-authoritative test/spec change. There is no runtime state, authority, or persisted Certification SSoT to migrate.
 
-**Mode B — runtime shadow projection**
+#### Mode B — runtime shadow projection
 
 The projection remains observational. A mismatch or failure must not fall back to "best effort" and must not alter Decision behavior.
 

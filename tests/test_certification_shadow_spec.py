@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Non-authoritative executable specification for Certification View (#1460).
 
-This file intentionally does NOT import scripts/ai-loop-v2/decision_core.py.
-The current Decision implementation is provisional relative to the #1393 owner
-contract. The spec consumes owner-derived artifact verdicts as injected input
-and verifies only Certification's projection boundary.
+This file intentionally does NOT import the Decision implementation: neither the
+owner-backed scripts/ai-loop-v2/decision_engine.py (#1393) nor the provisional
+decision_core.py. The spec consumes owner-derived artifact verdicts as injected
+input and verifies only Certification's projection boundary. Parity with the
+owner-backed core is #1467 (Mode B).
 """
 from __future__ import annotations
 
