@@ -12,6 +12,41 @@
 - 変異確認 5/5（要素数の上限 2、入れ子の開始段 2、`validator_ref` 1）
 - **テスト対象外**: load の要素数の走査が、上限を超えた時点で止まること。止まらなくても結果は同じで、時間とメモリだけが変わる
 
+### C1〜C5 ST-32b の計測コード（`c240c7cf` で測定）
+
+**ST-32b はコードがあるだけで、CI は未実施。** 200 ms の合否は何も分かっていない。Linux も未確認。
+
+| 項目 | commit | 結果 |
+|---|---|---|
+| C1 履歴 20 形 | `9c813510` | 全形を `load_run` が受理。届いた上限・state・revision・`steps`・tail の 4 軸を計測前に assert |
+| C2 commit 8 形と「Further」36 群 | `55d02bcd` | 書き込み後の event 数・要素数・bytes・checkpoint・state を事前に計算し、実際の書き込みと一致 |
+| C3 計測・出力・終了コード | `d3433062` | `python3 -B scripts/ai-loop-v2/perf_run_store.py --out <file>`。期待する 124 群は組み立て側と別の定数 |
+| C4 判定のテスト | `c240c7cf` | 5 件。`EXPECTED` がない状態で 5 件とも落ちることを確認してから実装。変異 15/15 を検出 |
+
+- 手元の試走（macOS、Apple M4、`RUN_STORE_PERF_GATE=0 --samples 2`、記録のみ）: 124 群（合否あり 84、記録のみ 40）がそろい、欠け・エラー 0、exit 0。全体 29.2 秒（組み立て 9.9 秒、復元 2.6 秒 = 1 回約 12 ms）
+- 失敗の確認: 記録のみの 1 群を外すと 2。gate 有効で `--samples 2` は、出力ファイルを作らず測る前に 2。store 側を壊した場合（checkpoint が前進しない、conflict が `suppressed`、load の入れ子の検査が 1 段緩い）は該当の群がエラーになる
+  - **検出しないもの**: 要素数の軸の前進点が 1 要素だけ遅い store。fixture は 1 つ手前から 16 要素以上を足すため。境界そのものは ST-63 が確かめる
+- 40 標本の所要時間の見積もり: 手元で約 5〜7 分。CI は手元の 1.7 倍（`evidence/node-bound/summary.md` の係数）なら約 9〜11 分、全群が 200 ms 前後かかる場合（plan の 922 秒 + 組み立て・復元・確認）でも約 20 分。CI ジョブ案の制限 40 分より短い。**見積もりであり、CI では未計測**
+- テスト: `test_run_store` 159 件 OK（62.8 秒。C0 の後は 154 件・62.4 秒）。TA-70 / TA-93 / TA-122 は PASS
+- 試作（`evidence/node-bound/summary.md` §11）と違う fixture の値:
+  - 256 inputs の Decision: 415 → 522 event。ref を登録する軽い event が 125 件ある
+  - 密な tail の要素数: 4,073 → 4,077。ほかの形も、上限により近くまで詰めた（要素数 60,132〜60,142）
+  - 最大の terminal Decision: 5,300 要素・27,069 bytes → 5,340 要素・27,068 bytes（どちらも計算値で、上限 5,349 要素の範囲内）
+- plan との差: なし。plan.md の SHA-256 は `b785f5ff…` のまま。`run_store.py` ほかの製品コードは変更なし
+- 未完了: ST-32b の CI 実測、CI ジョブの追加（`.github/workflows/test.yml` は HO 対象なので Human が適用）、第 3 便の独立レビュー、Linux での ST-55、保存データの棚卸し、`project_run_evidence` の生の `TypeError` 2 件
+
+plan で決まっておらず、解釈で決めた点（1〜6 は進行役が確認済み。7〜9 は実装中に決めたもので**未確認**）:
+
+1. 密な tail でない形の checkpoint は、書き込み 1 件の後も前進しない範囲で tail が最長になる位置に置く
+2. 大きな `plan_contract_bound` は 1 commit の上限の 2 MiB ちょうど。測るのは load だけ
+3. 複数 event の envelope に集中した tail は、nodes and bytes の履歴の上に 20 / 21 / 21 event の 3 envelope。commit の後に 63 event・262,143 bytes になる。4 経路で同じ fixture を使う
+4. 小さい event を多数入れた commit は 8,192 要素以下の最大（629 件・8,180 要素）
+5. 標本ごとの復元は load にも行う
+6. `perf_run_store.py` を `StateOwnerBoundaryTests.SCANNED` に載せない。計測用で store の一部ではなく、`test_run_store.py` も載っていない
+7. 4 の commit の履歴（reference-heavy）は、sha256 の ref を `evidence_refs` で多数登録した `blockers_observed` 100 件で組む
+8. 合否ありの commit 4 形の履歴は、event・要素数・bytes の 3 つとも上限まで詰めた密な tail。空けるのはその commit の分だけ
+9. 記録のみの commit 4 形の履歴は、どれも 8,192 要素と 2 MiB を空ける（`nodes` の commit は 89,464 bytes なので、bytes は上限まで届かない）
+
 ## 2026-12-26 16:24 JST 実装 第 2 便の後半（便 2B、B1〜B5）
 
 以下の過去記録に優先する。`1d3e325a` で測定。push は未実施。第 3 便（ST-32b の計測と CI）には入っていない。
@@ -224,6 +259,7 @@ Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。2026-12-23 の
 | 2026-12-26 12:21 | exec | C-3 APPROVED（Human、2026-12-25T06:43:57Z）を照合し、main `79a03f1f` を merge。第 1 便（#1391 側の変更）に着手 |
 | 2026-12-26 12:33 | exec | 第 1 便の実装とローカル検証が完了（`984ffc4f`）。push 前の差分照合待ち。ST-59b と ST-53c の schema 4 部分は第 2 便 |
 | 2026-12-26 16:24 | exec | 第 2 便（便 2A `27adf94e`、便 2B `1d3e325a`）の実装とローカル検証が完了。push 前の差分照合待ち。ST-32b と CI は第 3 便 |
+| 2026-12-26 18:19 | exec | 第 3 便（C0〜C5、`c240c7cf` まで）の計測コードと手元の試走が完了。ST-32b は CI 未実施。独立レビュー待ち（push 前） |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 
