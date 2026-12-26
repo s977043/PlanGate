@@ -13,7 +13,7 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 exec
 
-> **2026-12-26 JST 現在**: Human C-3 は APPROVED（2026-12-25、`plan_hash` = plan.md の SHA-256 `b785f5ff…`）。main `79a03f1f` を取り込み、第 1 便（Preflight と #1391 側の変更）を commit 済み（push 前の差分照合待ち）。store の変更（schema 4、容量の上限、ST-32b）は第 2 便以降。詳細は `status.md` の先頭の節。
+> **2026-12-26 JST 現在**: Human C-3 は APPROVED（2026-12-25、`plan_hash` = plan.md の SHA-256 `b785f5ff…`）。第 1 便（main `79a03f1f` の取り込み、#1391 側の変更）と便 2A（store の変更 A1〜A5、schema "4" を含む）を commit 済み（push 前の差分確認待ち）。要素数の上限と終了までの予約は便 2B、ST-32b は第 3 便。詳細は `status.md` の先頭の節。
 
 > **2026-12-24 JST 時点（4 回目の改訂、履歴）**: `77cfa65f` の独立レビューの指摘 6 件を R-220〜R-225 として plan 一式に反映した。設計・上限・200 ms は変えていない。普通の値だけの大きな commit と ST-32b の残りの計測を「合否あり」にした。147 ms は最小値からの換算で、p95 では約 267〜302 ms になるため、CI で不合格になる可能性がある。C-3・実装は未承認。確認事項 9 件は plan.md 冒頭の「For the Human at C-3」。この改訂自体の独立レビューは未実施。
 
@@ -68,7 +68,7 @@ exec
 
 ## 次のアクション
 
-1. 第 1 便の差分をオーガナイザーが照合してから push する。その後、第 2 便（store の変更）に入る
+1. 便 2A の差分をオーガナイザーが確認する。その指示の後、便 2B（凍結 fixture、要素数の上限、終了までの予約）に入る
 2. （2026-12-25 に承認済み、履歴）Human が plan.md「For the Human at C-3」の 9 件を確認し、新しいハッシュ（`status.md`）で C-3 を判断する:
    - #1391 のファイルを #1672 で変更する（案 B、`VALIDATOR_REF` /2、`TypeError` の修正）
    - 200 ms の合否は実際に使う形だけ（決定済み、R-202）。特殊な形は遅くなりうるという残存リスク（R-203）。「合否あり」の形も CI で不合格になる可能性がある（R-221）

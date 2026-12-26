@@ -1,8 +1,27 @@
 # TASK-1392 Status
 
+## 2026-12-26 14:53 JST 実装 第 2 便の前半（便 2A、store の変更 A1〜A5）
+
+以下の過去記録に優先する。`27adf94e` で測定。push は未実施。便 2B（凍結 fixture、要素数の上限、終了までの予約）には入っていない。
+
+| 項目 | commit | 結果 | 変異確認 |
+|---|---|---|---|
+| A1 lock 作成の競合（ST-55 / 55a） | `3be4170e` | `ENOENT` のときだけ期限内で再試行。Linux は未確認 | 5/5 |
+| A2 書く前の検査（ST-54〜54d / 57 / 64a） | `7913646b` | JSON 値・往復・入れ子 12・整数の範囲を create / commit / conflict で検査 | 14/14 |
+| A3 1 commit の上限（ST-62a / 62b / 64 / 64b〜64d） | `fcd35fd0` | 8,192 要素・2 MiB。計算し直した最大の終了 Decision は 5,349 要素で plan と一致 | 11/11 |
+| A4 引数の結果（ST-62 / 65 / 65a / 66〜66b） | `c33f62ab` | 不正な引数は宣言済みの結果だけを返す | 13/13 |
+| A5 schema "4" と増分 API（ST-52 / 52a〜52j / 30f / 58、ST-59b の残り、ST-53c の schema 4 部分） | `27adf94e` | load は `resume_stream` に event 数を渡し、commit と conflict は `append_event` を使う | 28/28 |
+
+- テスト: `test_run_store` 132（33.1 秒。着手前は 85 件・17.9 秒）、`test_incremental` 29、`test_delivery_v2` 86 がすべて OK
+- ST-32 / 32a のローカルの値（8.3 MB、記録のみ。合格とはみなさない）: commit p95 0.061 秒、load 0.030 秒、同時 load 0.073 秒。判定は CI の ST-32b
+- 第 1 便に書いた `commit` の生の `TypeError` 2 件は、store が増分 API に移って `ValidationRejected` になった（`test_former_raw_type_errors_are_rejected`）。`validate_stream` を直接使う `project_run_evidence` の 2 件は**未修正**
+- plan で決まっておらず、ここで決めた扱い: (1) snapshot を読めないときと想定外のファイルは理由コードなし。未知のキー・schema・`run_id`・`snapshot_ref` の不一致は `encoding` (2) tail の bytes は、prefix の後の区切りより後ろから `]` の手前まで (3) ST-64a の下限は自由記述のフィールドだけで確認（`test-cases.md` に記載）
+- 未完了: ST-52k、ST-56 系、ST-60 系、ST-30e の要素数、ST-63（便 2B）、ST-32b と CI（第 3 便）、Linux での確認、保存データの棚卸し。**終了の保証は、ST-60 系・ST-30e・ST-30f・ST-56b がすべて通るまで主張しない**
+- plan.md の SHA-256 は `b785f5ff…` のまま。`delivery_runtime.py` / `run_state.py` は `4350e420` と差分なし。main は `79a03f1f` のまま
+
 ## 2026-12-26 JST 実装 第 1 便（main の取り込みと #1391 側の変更）
 
-以下の過去記録に優先する。push は未実施。
+便 2A の節を除き、以下の過去記録に優先する。
 
 - C-3: APPROVED（Human、`approvals/c3.json`、2026-12-25T06:43:57Z）。`plan_hash` と plan.md の SHA-256 `b785f5ff…` の一致を再開時に照合した
 - 取り込んだ main: `d40d3104`（merge `bd41390a`）の後に、`79a03f1f7880f211c648110752ab9cc861986b5e`（#1785 / #1786、merge `32f39120`）。衝突なし。**実装の base は `79a03f1f7880f211c648110752ab9cc861986b5e`**
