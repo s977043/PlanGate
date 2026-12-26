@@ -106,4 +106,9 @@ exec
 
 ## 変更ファイル一覧（概要）
 
-plan 段階のため実装ファイルは未確定。永続化 module（lock / strict loader / envelope と fold / commit / conflict）とテスト一式。CLI は追加しない。本 PR は canon `docs/ai/ai-loop-v2/artifact-responsibilities.md` §4 も改訂する。
+main `79a03f1f` との差分（`docs/working/TASK-1392/` を除く）。CLI は追加しない。canon `docs/ai/ai-loop-v2/artifact-responsibilities.md` §4 の改訂は #1667 で main に入っている。
+
+- `scripts/ai-loop-v2/run_store.py`（新規）: 永続化 module（lock / strict loader / envelope と fold / commit / conflict / halt）
+- `scripts/ai-loop-v2/test_run_store.py`、`fixtures/snapshot_v4_frozen.json`、`tests/extras/ta-122-ai-loop-v2-run-store.sh`（新規）: テスト一式。凍結 fixture は作り直さない
+- `scripts/ai-loop-v2/run_event.py`、`validator_vectors.json`、`test_incremental.py`: #1391 側の変更（`run-event-validator/2`、prefix の複製の省略）
+- `scripts/ai-loop-v2/run_state.py`、`test_delivery_v2.py`: conflict event の置き換えと境界の検査

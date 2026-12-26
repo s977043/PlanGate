@@ -600,13 +600,16 @@ class WriteCheckTests(WriteCheckBase):
 
                 self.assertEqual(from_deeper(500), committed)
 
-                def one_deeper(doc):
-                    doc["transactions"][1]["events"][0]["payload"]["evidence_delta"] = [
-                        nested(levels + 1, innermost)]
-
-                self.rewrite(one_deeper)
-                error = self.assert_refused(RS.SnapshotInvalid, lambda: RS.load_run(self.root, RID))
-                self.assertEqual(error.reason, "encoding")
+                stored = self.stored()["transactions"]
+                deeper = copy.deepcopy(stored)
+                deeper[1]["events"][0]["payload"]["evidence_delta"] = [nested(levels + 1, innermost)]
+                for tx_count in (0, len(stored)):
+                    with self.subTest(tx_count=tx_count):
+                        self.store(stored, tx_count)
+                        RS.load_run(self.root, RID)
+                        self.store(deeper, tx_count)
+                        error = self.assert_refused(RS.SnapshotInvalid, lambda: RS.load_run(self.root, RID))
+                        self.assertEqual(error.reason, "encoding")
 
     def test_st57_very_deep_values(self):
         self.create()
@@ -1570,6 +1573,11 @@ class CheckpointTests(StoreCase):
                     self.assert_invalid("checkpoint")
         self.store(transactions, 1, checkpoint=lambda value: {**value, **shifted(2, 0)})  # ST-52j
         self.assert_invalid("checkpoint")
+        self.store(transactions, 1, "run-event-validator/0",  # not trusted, so not used either
+                   checkpoint=lambda value: {**value, **shifted(2, 0)})
+        with self.spy_resume() as resume:
+            RS.load_run(self.root, RID)
+        self.assertEqual(resume.call_args.kwargs["verified_prefix"], 0)
         for replacement in ([], None, "x", {}):
             with self.subTest(checkpoint=replacement):
                 self.store(transactions, 2, checkpoint=lambda value: replacement)
@@ -2642,14 +2650,15 @@ class NodeBoundTests(WriteCheckBase):
     def test_st56c_stored_history(self):
         limit = RS.MAX_SNAPSHOT_NODES
         plain, spaced = (lambda data: data), (lambda data: data.replace(b'"r:fill"', b' "r:fill"'))
-        for whole_prefix in (True, False):
+        everything = len(self.start) + 1
+        for tx_count in (0, everything - 1, everything):
             for nodes, stored, reason in ((limit, plain, None), (limit + 1, plain, "capacity"),
                                           (limit, spaced, "encoding"), (limit + 1, spaced, "capacity")):
-                if whole_prefix and stored is spaced:
+                if tx_count == everything and stored is spaced:
                     continue  # the prefix is not encoded again
-                with self.subTest(nodes=nodes, whole_prefix=whole_prefix, reason=reason):
+                with self.subTest(nodes=nodes, tx_count=tx_count, reason=reason):
                     transactions = with_nodes(self.start, nodes)
-                    self.store(transactions, len(transactions) if whole_prefix else 0, stored=stored)
+                    self.store(transactions, tx_count, stored=stored)
                     if reason is None:
                         RS.load_run(self.root, RID)
                         continue
