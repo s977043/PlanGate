@@ -12,7 +12,9 @@ exit 2
 from __future__ import annotations
 
 import errno
+import copy
 import fcntl
+import hashlib
 import json
 import math
 import multiprocessing
@@ -32,7 +34,9 @@ sys.path.insert(0, str(HERE))
 
 import run_store as RS  # noqa: E402
 from limits import MAX_DECISION_EVENT_BYTES, MAX_INPUT_REFS  # noqa: E402
-from run_event import canonical_bytes, digest, finalize_event, validate_stream  # noqa: E402
+from run_event import (  # noqa: E402
+    VALIDATOR_REF, canonical_bytes, digest, finalize_event, validate_stream,
+)
 from run_evidence import project_run_evidence  # noqa: E402
 
 H = "sha256:" + "1" * 64
@@ -85,6 +89,39 @@ def ddraft(last_seq, inputs, state, action, outcome=None, bound_seq=1):
 
 def terminal(last_seq, inputs, state):
     return ddraft(last_seq, inputs, state, "stop", outcome="BLOCKED")
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def snapshot_bytes(transactions, tx_count=0, validator_ref=VALIDATOR_REF, *,
+                   stored=lambda data: data, checkpoint=lambda value: value):
+    """A schema "4" file with every hash recomputed, built without the store's encoder.
+
+    `stored` edits the encoded transactions and `checkpoint` the metadata before hashing.
+    """
+    prefix = stored(canonical_bytes(transactions[:tx_count]))[1:-1]
+    head = canonical_bytes({"checkpoint": checkpoint({
+        "tx_count": tx_count, "prefix_len": len(prefix), "prefix_sha256": sha256(prefix),
+        "validator_ref": validator_ref,
+    }), "run_id": RID, "schema_version": "4"})[:-1]
+    tail = b',"transactions":' + stored(canonical_bytes(transactions)) + b"}"
+    return head + b',"snapshot_ref":"sha256:' + sha256(head + tail).encode() + b'"' + tail
+
+
+def restream(transactions, edit):
+    """`transactions` after `edit`, with fresh event_seq and event_ref (a consistent forgery)."""
+    transactions = copy.deepcopy(transactions)
+    edit(transactions)
+    seq = 0
+    for tx in transactions:
+        for event in tx["events"]:
+            seq += 1
+            if isinstance(event, dict):
+                event["event_seq"] = seq
+                event["event_ref"] = digest({k: v for k, v in event.items() if k != "event_ref"})
+    return transactions
 
 
 RACE_ROUNDS = 200
@@ -142,6 +179,29 @@ class StoreCase(unittest.TestCase):
         snap = RS.commit(self.root, RID, 0, 1, [wdraft(1)], "EXECUTING")["snapshot"]
         return RS.commit(self.root, RID, 1, 2, [vdraft("v1")], "VERIFYING")["snapshot"]
 
+    def full_history(self):
+        """Every envelope kind, every event type the fold reads, a re-binding and an end."""
+        self.to_verifying()
+        with self.assertRaises(RS.StateConflict):
+            RS.commit(self.root, RID, 1, 2, [wdraft(9)])
+        for revision, position, drafts, target, rebinding in (
+            (2, 3, [ddraft(6, ["v1"], "VERIFYING", "repair")], "DIAGNOSING", None),
+            (3, 4, [vdraft("v2", "fail")], None, None),
+            (3, 5, [ddraft(9, ["v2"], "DIAGNOSING", "replan")], "REPLANNING", None),
+            (4, 6, [pdraft("plan:b2"), wdraft(2)], "PLAN_VERIFYING", {"plan_hash": P2}),
+            (5, 7, [wdraft(3)], "EXECUTING", None),
+            (6, 8, [vdraft("v3")], "VERIFYING", None),
+            (7, 9, [ddraft(18, ["v3"], "VERIFYING", "stop", "BLOCKED", bound_seq=12)], None, None),
+        ):
+            RS.commit(self.root, RID, revision, position, drafts, target, rebinding)
+        return self.stored()["transactions"]
+
+    def stored(self):
+        return json.loads(self.path(".json").read_bytes())
+
+    def store(self, *args, **kwargs):
+        self.path(".json").write_bytes(snapshot_bytes(*args, **kwargs))
+
     def last_seq(self, snap):
         return snap["events"][-1]["event_seq"]
 
@@ -167,7 +227,8 @@ class CreateAndCasTests(StoreCase):
         )
         self.assertEqual(snap["events"][0]["event_seq"], 1)
         doc = json.loads(self.path(".json").read_bytes())
-        self.assertEqual(set(doc), {"schema_version", "run_id", "transactions", "snapshot_ref"})
+        self.assertEqual(list(doc), ["checkpoint", "run_id", "schema_version", "snapshot_ref", "transactions"])
+        self.assertEqual(self.path(".json").read_bytes(), snapshot_bytes(doc["transactions"]))
         self.assertEqual(set(doc["transactions"][0]), {"kind", "events"})
 
     def test_st01a_load_before_create(self):
@@ -249,7 +310,6 @@ class CreateAndCasTests(StoreCase):
         self.assertEqual(RS.load_run(self.root, RID), only_events)
 
     def test_st59b_returned_objects_are_not_shared(self):
-        """The adopt_prefix=True spy of ST-59b needs the schema "4" checkpoint."""
         def wipe(node):
             for value in list(node.values() if isinstance(node, dict) else node):
                 if isinstance(value, (dict, list)):
@@ -668,8 +728,7 @@ class CommitLimitTests(WriteCheckBase):
         self.create()
         stored = json.loads(self.path(".json").read_bytes())["transactions"]
         for delta in ([0] * RS.MAX_COMMIT_NODES, ["x" * RS.MAX_COMMIT_BYTES]):
-            self.path(".json").write_bytes(
-                RS._encode_snapshot(RID, stored + [self.envelope([rdraft(delta)])]))
+            self.store(stored + [self.envelope([rdraft(delta)])])
             self.assertEqual(RS.load_run(self.root, RID)["position"], 2)
 
     def test_st62a_walk_stops_early(self):
@@ -693,7 +752,7 @@ class CommitLimitTests(WriteCheckBase):
             seen = {"values": 0, "calls": []}
             real_enter, real_members = RS._enter, RS._members
             spies = [mock.patch.object(RS, name_, side_effect=lambda *a, name_=name_, **k: seen["calls"].append(name_))
-                     for name_ in ("canonical_bytes", "finalize_event", "validate_append")]
+                     for name_ in ("canonical_bytes", "finalize_event", "append_event")]
 
             def enter(*args, **kwargs):
                 view = real_enter(*args, **kwargs)
@@ -1088,7 +1147,7 @@ class StrictLoadTests(StoreCase):
         raw = self.path(".json").read_bytes()
         for bad in (
             raw[:-1] + b',"run_id":"RUN-T1"}',
-            raw.replace(b'"schema_version":"3"', b'"schema_version":"4"'),
+            raw.replace(b'"schema_version":"4"', b'"schema_version":"3"'),
             b"\xff" + raw,
             raw.replace(b'"revision":0', b'"revision":NaN', 1),
             raw.replace(b'"revision":0', b'"revision":Infinity', 1),
@@ -1099,8 +1158,12 @@ class StrictLoadTests(StoreCase):
 
     def test_st53c_unsupported_metadata_is_not_replaced(self):
         original = self.path(".json").read_bytes()
-        for change in ({"schema_version": "2"}, {"schema_version": "4"}, {"schema_version": 3},
-                       {"schema_version": None}, {"validator_ref": "run-event-validator/2"}):
+        checkpoint = json.loads(original)["checkpoint"]
+        for change in ({"schema_version": "3"}, {"schema_version": "5"}, {"schema_version": 4},
+                       {"schema_version": None}, {"validator_ref": "run-event-validator/2"},
+                       {"checkpoint": None}, {"checkpoint": {**checkpoint, "unknown": 1}},
+                       {"checkpoint": {**checkpoint, "tx_count": 1}},
+                       {"checkpoint": {**checkpoint, "validator_ref": "run-event-validator/01"}}):
             with self.subTest(change=change):
                 self.rewrite(lambda doc: doc.update(change))
                 before = self.files()
@@ -1179,17 +1242,7 @@ class StrictLoadTests(StoreCase):
                 self.path(".json").write_bytes(original)
 
     def _restream(self, edit):
-        """Rebuild events with fresh seq/event_ref after `edit` (a consistent forgery)."""
-        doc = json.loads(self.path(".json").read_bytes())
-        edit(doc["transactions"])
-        seq = 0
-        for tx in doc["transactions"]:
-            for i, event in enumerate(tx["events"]):
-                seq += 1
-                event["event_seq"] = seq
-                body = {k: v for k, v in event.items() if k != "event_ref"}
-                event["event_ref"] = digest(body)
-        self.path(".json").write_bytes(RS._encode_snapshot(RID, doc["transactions"]))
+        self.store(restream(self.stored()["transactions"], edit))
 
     def test_st28f_st28g_st08_fold(self):
         def wrong_revision(txs):
@@ -1254,6 +1307,512 @@ class StrictLoadTests(StoreCase):
 
         self._restream(drift)
         self.assert_invalid()
+
+
+def set_event(tx, index, **change):
+    return lambda txs: txs[tx]["events"][index].update(change)
+
+
+def set_payload(tx, index, **change):
+    return lambda txs: txs[tx]["events"][index]["payload"].update(change)
+
+
+def set_decision(tx, **change):
+    return lambda txs: txs[tx]["events"][0]["payload"]["decision"].update(change)
+
+
+def new_event(value, seq, revision, **binding):
+    return finalize_event(value, {"run_id": RID, "revision": revision, **BIND, **binding}, seq)
+
+
+# Edits of `StoreCase.full_history`, each breaking one rule of the stream or the fold.
+INVALID_STREAMS = {
+    "ST-16a event run_id": ("fold", lambda txs: [
+        event.update(run_id="RUN-T2") for tx in txs for event in tx["events"]]),
+    "ST-28c envelope key": ("fold", lambda txs: txs[1].update(revision=1)),
+    "ST-28c event key": ("per_event", set_event(1, 0, kind="commit")),
+    "ST-28d binding drift": ("stream_rule", set_event(5, 0, plan_hash=P2)),
+    "ST-28e unknown kind": ("fold", lambda txs: txs[1].update(kind="batch")),
+    "ST-28e unhashable kind": ("fold", lambda txs: txs[1].update(kind=[])),
+    "ST-28e empty envelope": ("fold", lambda txs: txs[5].update(events=[])),
+    "ST-28e no create": ("fold", lambda txs: txs[0].update(kind="commit")),
+    "ST-28e conflict kind": ("fold", lambda txs: txs[5].update(kind="conflict")),
+    "ST-28e conflict in a commit": ("fold", lambda txs: txs[3].update(kind="commit")),
+    "ST-28f event revision": ("fold", set_event(1, 0, revision=1)),
+    "ST-28f conflict revision": ("fold", set_event(3, 0, revision=1)),
+    "ST-28g edge": ("fold", set_payload(1, 1, to_state="REPAIRING")),
+    "ST-28g from_state": ("fold", set_payload(1, 1, from_state="EXECUTING")),
+    "ST-28k actual token": ("fold", set_payload(3, 0, actual_revision=1)),
+    "ST-28k not stale": ("fold", set_payload(3, 0, expected_revision=2, expected_position=3)),
+    "ST-33 decided_in_state": ("fold", set_decision(4, decided_in_state="PR_CONVERGING")),
+    "ST-34 input_last_event_seq": ("stream_rule", set_decision(4, input_last_event_seq=5)),
+    "ST-35 transition": ("fold", set_payload(4, 1, to_state="PR_CONVERGING")),
+    "ST-36 edge without decision": ("fold", lambda txs: txs[4]["events"].__setitem__(
+        0, new_event(wdraft(8), 7, 2))),
+    "ST-37 two decisions": ("fold", lambda txs: txs.__setitem__(slice(3, None), [
+        {"kind": "commit", "events": [
+            new_event(ddraft(5, ["v1"], "VERIFYING", "repair"), 6, 2), new_event(vdraft("v2"), 7, 2),
+            new_event(terminal(7, ["v2"], "VERIFYING"), 8, 2)]}])),
+    "ST-43a second re-binding": ("fold", lambda txs: txs.__setitem__(slice(7, None), [
+        {"kind": "commit", "events": [
+            new_event(pdraft("plan:b2"), 12, 4, plan_hash=P2),
+            new_event(pdraft("plan:b3"), 13, 4, plan_hash=P2)]}])),
+    "ST-43a manifest": ("stream_rule", set_event(7, 0, harness_manifest_ref=P2)),
+    "ST-44a transition not last": ("fold", lambda txs: txs[1]["events"].reverse()),
+    "ST-45 decision state": ("per_event", set_decision(4, decided_in_state="EXECUTING")),
+    "ST-51 action": ("fold", set_decision(4, action="replan")),
+}
+
+
+class ReadRecorder(dict):
+    """A mapping that records which keys are read from it."""
+
+    def __init__(self, value, where, reads):
+        super().__init__(value)
+        self._where, self._reads = where, reads
+
+    def _child(self, key, value):
+        self._reads.add((self._where, key))
+        if key == "payload":
+            where = dict.__getitem__(self, "event_type")
+        elif key == "decision":
+            where = "decision"
+        else:
+            where = f"{self._where}.{key}"
+        return record_reads(value, where, self._reads)
+
+    def __getitem__(self, key):
+        return self._child(key, super().__getitem__(key))
+
+    def __contains__(self, key):
+        self._reads.add((self._where, key))
+        return super().__contains__(key)
+
+    def get(self, key, default=None):
+        return self._child(key, super().get(key, default))
+
+    def _everything(self):
+        self._reads.add((self._where, "*"))
+
+    def __iter__(self):
+        self._everything()
+        return super().__iter__()
+
+    def items(self):
+        self._everything()
+        return super().items()
+
+    def values(self):
+        self._everything()
+        return super().values()
+
+
+def record_reads(value, where, reads):
+    if isinstance(value, dict):
+        return ReadRecorder(value, where, reads)
+    if isinstance(value, list):
+        return [record_reads(item, where, reads) for item in value]
+    return value
+
+
+class CheckpointTests(StoreCase):
+    """Schema "4" and the verified-prefix checkpoint (ST-52 series, ST-58, ST-30f)."""
+
+    def assert_invalid(self, reason):
+        before = self.files()
+        with self.assertRaises(RS.SnapshotInvalid) as caught:
+            RS.load_run(self.root, RID)
+        self.assertEqual(caught.exception.reason, reason, caught.exception)
+        with self.assertRaises(RS.SnapshotInvalid):
+            RS.commit(self.root, RID, 0, 1, [wdraft(99)])
+        self.assert_unchanged(before)
+
+    def checkpoint(self):
+        return self.stored()["checkpoint"]
+
+    def expected_checkpoint(self, tx_count):
+        return json.loads(snapshot_bytes(self.stored()["transactions"], tx_count))["checkpoint"]
+
+    def spy_resume(self):
+        return mock.patch.object(RS, "resume_stream", side_effect=RS.resume_stream)
+
+    def test_st52_same_result_at_every_checkpoint(self):
+        transactions = self.full_history()
+        expected = None
+        for tx_count in range(len(transactions) + 1):
+            with self.subTest(tx_count=tx_count):
+                self.store(transactions, tx_count)
+                snap = RS.load_run(self.root, RID)
+                self.assertEqual(snap.pop("snapshot_ref"), self.stored()["snapshot_ref"])
+                expected = expected or snap
+                self.assertEqual(snap, expected)
+
+    def test_st52_same_rejection_at_every_checkpoint(self):
+        transactions = self.full_history()
+        self.store(restream(transactions, lambda txs: None), len(transactions))
+        RS.load_run(self.root, RID)
+        for name, (reason, edit) in INVALID_STREAMS.items():
+            invalid = restream(transactions, edit)
+            for tx_count in range(len(invalid) + 1):
+                with self.subTest(stream=name, tx_count=tx_count):
+                    self.store(invalid, tx_count)
+                    self.assert_invalid(reason)
+
+    def test_st52g_event_ref_is_recomputed_outside_the_prefix_only(self):
+        transactions = self.full_history()
+        transactions[1]["events"][0]["event_ref"] = P2
+        for tx_count in range(len(transactions) + 1):
+            with self.subTest(tx_count=tx_count):
+                self.store(transactions, tx_count, "run-event-validator/0")
+                self.assert_invalid("per_event")
+                self.store(transactions, tx_count)
+                if tx_count < 2:
+                    self.assert_invalid("per_event")
+                else:
+                    RS.load_run(self.root, RID)  # accepted residual (R-112)
+
+    def test_st52a_tampered_checkpoint(self):
+        transactions = self.full_history()
+        everything = len(transactions)
+
+        def length(tx_count):
+            return len(canonical_bytes(transactions[:tx_count])) - 2
+
+        def shifted(tx_count, by):
+            size = length(tx_count) + by
+            return {"prefix_len": size,
+                    "prefix_sha256": sha256(canonical_bytes(transactions)[1:-1][:size])}
+
+        cases = [(2, change) for change in (
+            {"tx_count": -1}, {"tx_count": True}, {"tx_count": 2.0}, {"tx_count": "2"},
+            {"tx_count": everything + 1}, {"tx_count": 10**30}, {"tx_count": None},
+            {"prefix_len": -1}, {"prefix_len": True}, {"prefix_len": 10**30}, {"prefix_len": 0},
+            {"prefix_sha256": None}, {"prefix_sha256": sha256(b"")}, {"prefix_sha256": P},
+            {"prefix_sha256": "A" * 64},
+            {"validator_ref": None}, {"validator_ref": ["run-event-validator/2"]},
+            {"validator_ref": "run-event-validator/1234567"}, {"validator_ref": P},
+            {"validator_ref": VALIDATOR_REF + "\n"}, {"validator_ref": "run-event-validator/\u0661"},
+            {"validator_ref": "run-event-validator/01"}, {"extra": 1}, shifted(2, 1), shifted(2, -1),
+        )]
+        cases += [(1, {"tx_count": 1, **shifted(2, 0)})]  # ST-52j
+        cases += [(0, {"prefix_len": 5}), (0, {"prefix_sha256": sha256(b"x")}), (0, shifted(1, 0))]
+        cases += [(everything, shifted(everything, -1)), (everything, shifted(1, 0))]
+        for tx_count, change in cases:
+            with self.subTest(tx_count=tx_count, change=change):
+                self.store(transactions, tx_count, checkpoint=lambda value: {**value, **change})
+                self.assert_invalid("checkpoint")
+        self.store(transactions, 2, "run-event-validator/0",  # checked even when it is not trusted
+                   checkpoint=lambda value: {**value, "tx_count": everything + 1})
+        self.assert_invalid("checkpoint")
+        for replacement in ([], None, "x", {}):
+            with self.subTest(checkpoint=replacement):
+                self.store(transactions, 2, checkpoint=lambda value: replacement)
+                self.assert_invalid("checkpoint")
+        for missing in ("tx_count", "prefix_len", "prefix_sha256", "validator_ref"):
+            with self.subTest(missing=missing):
+                self.store(transactions, 2, checkpoint=lambda value: {
+                    key: item for key, item in value.items() if key != missing})
+                self.assert_invalid("checkpoint")
+        original = json.loads(snapshot_bytes(transactions, 2))["checkpoint"]
+        self.store(restream(transactions, set_payload(1, 0, evidence_ref="w:changed")), 2,
+                   checkpoint=lambda value: original)
+        self.assert_invalid("checkpoint")
+
+    def test_st52a_non_canonical_header_and_tail(self):
+        transactions = self.full_history()
+        for tx_count in (0, 2):
+            with self.subTest(tail_after=tx_count):
+                self.store(transactions, tx_count, stored=lambda data: data.replace(b'"w:3"', b' "w:3"'))
+                self.assert_invalid("encoding")
+        data = snapshot_bytes(transactions, 2)
+        for old, new in ((b'{"checkpoint"', b'{ "checkpoint"'), (b'"run_id":"RUN-T1","schema', b'"run_id":"RUN\\u002dT1","schema'),
+                         (b',"transactions":[', b',"transactions": ['), (b"]}", b"] }"), (b"]}", b"]}\n")):
+            with self.subTest(new=new):
+                head, _, end = data.rpartition(old)
+                changed = head + new + end if end == b"" else data.replace(old, new, 1)
+                stored_ref = b'"snapshot_ref":"' + json.loads(data)["snapshot_ref"].encode() + b'",'
+                body = changed.replace(stored_ref, b"")
+                ref = b'"snapshot_ref":"sha256:' + sha256(body).encode() + b'",'
+                self.path(".json").write_bytes(changed.replace(stored_ref, ref))
+                self.assert_invalid("encoding")
+
+    def test_st52b_validator_ref_mismatch_revalidates_and_reissues(self):
+        self.to_verifying()
+        transactions = self.stored()["transactions"]
+        for write, count in ((lambda: RS.commit(self.root, RID, 2, 3, [wdraft(2)]), 4),
+                             (lambda: RS.commit(self.root, RID, 1, 2, [wdraft(2)]), 4)):
+            self.store(transactions, 2, "run-event-validator/0")
+            before = self.files()
+            with self.spy_resume() as resume:
+                RS.load_run(self.root, RID)
+            self.assertEqual(resume.call_args.kwargs["verified_prefix"], 0)
+            self.assert_unchanged(before)
+            try:
+                write()
+            except RS.StateConflict:
+                pass
+            self.assertEqual(self.checkpoint(), self.expected_checkpoint(count))
+            with self.spy_resume() as resume:
+                RS.load_run(self.root, RID)
+            self.assertEqual(resume.call_args.kwargs["verified_prefix"], 6)
+
+    def test_st52c_malformed_events_have_an_input_reason(self):
+        transactions = self.full_history()
+        surrogate = lambda data: data.replace(b'"SURROGATE"', b'"\\ud800"')  # noqa: E731
+        same, plain = (lambda reason: (reason, reason)), (lambda data: data)
+        cases = {
+            "no payload": (same("per_event"), lambda txs: txs[1]["events"][0].pop("payload"), plain),
+            "no to_state": (same("per_event"), lambda txs: txs[1]["events"][1]["payload"].pop("to_state"), plain),
+            "to_state list": (same("per_event"), set_payload(1, 1, to_state=[]), plain),
+            "payload list": (same("per_event"), set_event(1, 0, payload=[]), plain),
+            "decision list": (same("per_event"), set_payload(4, 0, decision=[]), plain),
+            "event list": (same("per_event"), lambda txs: txs[1]["events"].__setitem__(0, []), plain),
+            "event_type list": (same("per_event"), set_event(1, 0, event_type=[]), plain),
+            "evidence_refs integer": (same("per_event"), set_payload(2, 0, verification=5), plain),
+            "conflict token list": (same("per_event"), set_payload(3, 0, actual_revision=[]), plain),
+            "revision list": (same("per_event"), set_event(1, 0, revision=[]), plain),
+            "revision null": (same("fold"), set_event(1, 0, revision=None), plain),
+            "to_state surrogate": (("fold", "encoding"), set_payload(1, 1, to_state="SURROGATE"), surrogate),
+            "run_id surrogate": (("stream_rule", "encoding"), set_event(1, 0, run_id="SURROGATE"), surrogate),
+        }
+        for name, ((in_prefix, in_tail), edit, stored) in cases.items():
+            for tx_count, reason in ((len(transactions), in_prefix), (0, in_tail)):
+                with self.subTest(shape=name, tx_count=tx_count):
+                    self.store(restream(transactions, edit), tx_count, stored=stored)
+                    self.assert_invalid(reason)
+
+    def fold_nodes(self, transactions):
+        """(shape, mapping) for each mapping the fold reads from the stored events."""
+        for tx in transactions:
+            for event in tx["events"]:
+                yield "event", event
+                kind = event["event_type"]
+                if kind == "plan_contract_bound":
+                    yield kind, event
+                elif kind in RS.FOLD_READS:
+                    yield kind, event["payload"]
+                if kind == "decision_made":
+                    yield "decision", event["payload"]["decision"]
+
+    def test_st52c_fold_rejects_every_wrong_shape_itself(self):
+        transactions = self.full_history()
+        seen = set()
+        for shape, _ in self.fold_nodes(transactions):
+            seen.add(shape)
+        self.assertEqual(seen, set(RS.FOLD_READS))
+        for shape, reads in RS.FOLD_READS.items():
+            for key in reads:
+                for value in (None, [], {}, True, 1.5):
+                    if (key, value) in (("outcome", None), ("payload", {}), ("decision", {})):
+                        continue
+                    with self.subTest(shape=shape, key=key, value=value):
+                        bad = copy.deepcopy(transactions)
+                        dict(reversed(list(self.fold_nodes(bad))))[shape][key] = value
+                        with self.assertRaises(RS._FoldError):
+                            RS._fold(bad)
+                with self.subTest(shape=shape, missing=key):
+                    bad = copy.deepcopy(transactions)
+                    del dict(reversed(list(self.fold_nodes(bad))))[shape][key]
+                    with self.assertRaises(RS._FoldError):
+                        RS._fold(bad)
+
+    def fold_reads(self, transactions):
+        reads = set()
+        RS._fold([{"kind": tx["kind"], "events": record_reads(tx["events"], "event", reads)}
+                  for tx in transactions])
+        return reads
+
+    def test_st52c_fold_reads_only_the_inventory(self):
+        transactions = self.full_history()
+        inventory = {(shape, key) for shape, reads in RS.FOLD_READS.items() for key in reads}
+        inventory |= {("event", key) for key in RS.FOLD_READS["plan_contract_bound"]}
+        self.assertEqual(self.fold_reads(transactions) - inventory, set())
+        real = RS._binding_of
+
+        def one_more_read(event):
+            event["payload"]["evidence_ref"]
+            return real(event)
+
+        with mock.patch.object(RS, "_binding_of", side_effect=one_more_read):
+            self.assertEqual(self.fold_reads(transactions) - inventory,
+                             {("plan_contract_bound", "evidence_ref")})
+
+    def test_st52i_injected_defects_are_internal_exceptions(self):
+        import run_event
+
+        self.to_verifying()
+        for owner, name in ((run_event, "_validate_payload"), (RS, "_binding_of")):
+            for error in (TypeError("injected"), KeyError("injected"), ValueError("injected")):
+                with self.subTest(name=name, error=error), \
+                        mock.patch.object(owner, name, side_effect=error):
+                    self.assert_invalid("internal_exception")
+            with mock.patch.object(owner, name, side_effect=MemoryError), self.assertRaises(MemoryError):
+                RS.load_run(self.root, RID)
+
+    def test_st52d_schema_3(self):
+        self.create()
+        body = {"schema_version": "3", "run_id": RID, "transactions": self.stored()["transactions"]}
+        self.path(".json").write_bytes(canonical_bytes({**body, "snapshot_ref": digest(body)}))
+        self.assert_invalid("encoding")
+
+    def test_checkpoint_advances_on_each_axis(self):
+        self.assertEqual((RS.CHECKPOINT_TAIL_MAX, RS.CHECKPOINT_TAIL_MAX_EVENTS,
+                          RS.CHECKPOINT_TAIL_MAX_BYTES, RS.TERMINAL_RESERVE_BYTES),
+                         (64, 64, 262_144, 27_072))
+        writes = {
+            "create": (0, lambda: self.create()),
+            "commit": (3, lambda: RS.commit(self.root, RID, 2, 3, [wdraft(2), wdraft(3)])),
+            "conflict": (3, lambda: RS.commit(self.root, RID, 1, 2, [wdraft(2)])),
+        }
+
+        def after(name, write, start, **limits):
+            self.tearDown()
+            self.setUp()
+            if name != "create":
+                self.to_verifying()
+                self.store(self.stored()["transactions"], start)
+            with mock.patch.multiple(RS, **{"CHECKPOINT_TAIL_MAX": RS.CHECKPOINT_TAIL_MAX, **limits}):
+                try:
+                    write()
+                except RS.StateConflict:
+                    pass
+            return self.stored()
+
+        for name, (envelopes, write) in writes.items():
+            for start in range(envelopes + 1):
+                doc = after(name, write, start)
+                self.assertEqual(doc["checkpoint"], self.expected_checkpoint(start))
+                tail = doc["transactions"][start:]
+                for axis, size in (
+                    ("CHECKPOINT_TAIL_MAX", len(tail)),
+                    ("CHECKPOINT_TAIL_MAX_EVENTS", sum(len(tx["events"]) for tx in tail)),
+                    ("CHECKPOINT_TAIL_MAX_BYTES", len(canonical_bytes(tail)) - 2),
+                ):
+                    for limit, want in ((size + 1, start), (size, envelopes + 1)):
+                        with self.subTest(write=name, start=start, axis=axis, limit=limit):
+                            after(name, write, start, **{axis: limit})
+                            self.assertEqual(self.checkpoint(), self.expected_checkpoint(want))
+                            RS.load_run(self.root, RID)
+
+    def test_st58_st59b_resume_and_append(self):
+        self.to_verifying()
+        transactions = self.stored()["transactions"]
+        self.assertEqual([len(tx["events"]) for tx in transactions], [1, 2, 2])
+        parsed, real_parse = [], RS._parse_json
+
+        def parse(raw):
+            parsed.append(real_parse(raw))
+            return parsed[-1]
+
+        calls = {
+            "load": (lambda: RS.load_run(self.root, RID), 0),
+            "commit": (lambda: RS.commit(self.root, RID, 2, 3, [wdraft(2), wdraft(3)], None), 2),
+            "conflict": (lambda: RS.commit(self.root, RID, 1, 2, [wdraft(2)]), 1),
+        }
+        for tx_count, events in ((0, 0), (2, 3), (3, 5)):
+            for name, (call, appended) in calls.items():
+                with self.subTest(call=name, tx_count=tx_count):
+                    self.store(transactions, tx_count)
+                    parsed.clear()
+                    with self.spy_resume() as resume, \
+                            mock.patch.object(RS, "_parse_json", side_effect=parse), \
+                            mock.patch.object(RS, "append_event", side_effect=RS.append_event) as append, \
+                            mock.patch.object(RS, "validate_append") as whole:
+                        try:
+                            call()
+                        except RS.StateConflict:
+                            pass
+                    resume.assert_called_once()
+                    self.assertEqual(resume.call_args.kwargs,
+                                     {"verified_prefix": events, "adopt_prefix": True})
+                    mine = [event for tx in parsed[0]["transactions"] for event in tx["events"]]
+                    given = resume.call_args.args[0]
+                    self.assertEqual(list(map(id, given[:5])), list(map(id, mine[:5])))
+                    self.assertEqual(append.call_count, appended)
+                    whole.assert_not_called()
+        self.assertFalse(hasattr(RS, "validate_stream"))
+
+    def test_former_raw_type_errors_are_rejected(self):
+        self.to_verifying()
+
+        def failure(ref):
+            return draft("failure_recorded", {"failure": {
+                "id": "f:1", "observation": "o", "fingerprint": "fp", "evidence_refs": [ref],
+                "verification_ref": "v1", "cause_hypothesis": "h", "repairability": "r", "result": "x"}})
+
+        start = self.path(".json").read_bytes()
+        for bad in ([], {}, ["v1"], {"a": 1}):
+            with self.subTest(value=bad):
+                self.path(".json").write_bytes(start)
+                before = self.files()
+                with self.assertRaises(RS.ValidationRejected):
+                    RS.commit(self.root, RID, 2, 3, [failure(bad)])
+                self.assert_unchanged(before)
+                value = vdraft("v2")
+                value["payload"]["verification"]["verifier_id"] = bad
+                RS.commit(self.root, RID, 2, 3, [value])
+                before = self.files()
+                ready = ddraft(6, ["v2"], "VERIFYING", "stop")
+                ready["payload"]["decision"].update(outcome="MERGE_READY", artifact_ref=A)
+                with self.assertRaises(RS.ValidationRejected):
+                    RS.commit(self.root, RID, 2, 4, [ready])
+                self.assert_unchanged(before)
+        self.path(".json").write_bytes(start)
+        RS.commit(self.root, RID, 2, 3, [failure("v1")])
+
+    def test_st52f_rejected_commit_keeps_the_checkpoint(self):
+        self.to_verifying()
+        transactions = self.stored()["transactions"]
+        bad_event = wdraft(3)
+        bad_event["payload"]["artifact_ref"] = "nope"
+        for tx_count in (3, 0):
+            for later in (bad_event, wdraft(2)):
+                with self.subTest(tx_count=tx_count, later=later), \
+                        mock.patch.object(RS, "CHECKPOINT_TAIL_MAX", 4):
+                    self.store(transactions, tx_count)
+                    before = self.files()
+                    with self.assertRaises(RS.ValidationRejected):
+                        RS.commit(self.root, RID, 2, 3, [wdraft(2), later])
+                    self.assert_unchanged(before)
+                    RS.commit(self.root, RID, 2, 3, [wdraft(2)])
+                    self.assertEqual(self.checkpoint(), self.expected_checkpoint(3 if tx_count else 4))
+
+    def test_st30f_terminal_commit_advances_at_the_byte_bound(self):
+        def largest(seq):
+            value = terminal(seq - 1, ["v1"], "VERIFYING")
+            decision = value["payload"]["decision"]
+            decision["failure_fingerprints"] = ["x"]
+            room = MAX_DECISION_EVENT_BYTES - len(canonical_bytes(new_event(value, seq, 2)))
+            decision["failure_fingerprints"] = ["x" * (room + 1)]
+            return value
+
+        self.to_verifying()
+        transactions = self.stored()["transactions"]
+        widest = "run-event-validator/999999"
+        for stored_ref, current in ((VALIDATOR_REF, VALIDATOR_REF), ("run-event-validator/1", widest)):
+            with self.subTest(current=current):
+                self.store(transactions, 0, stored_ref)
+                size = len(self.path(".json").read_bytes())
+                width = len(canonical_bytes(self.checkpoint()))
+                bound = size + RS.CHECKPOINT_MAX_BYTES - width + RS.TERMINAL_RESERVE_BYTES
+                with mock.patch.multiple(RS, VALIDATOR_REF=current, CHECKPOINT_TAIL_MAX=4):
+                    before = self.files()
+                    with mock.patch.object(RS, "MAX_SNAPSHOT_BYTES", bound - 1), \
+                            self.assertRaises(RS.SnapshotCapacityExceeded):
+                        RS.commit(self.root, RID, 2, 3, [largest(6)])
+                    self.assert_unchanged(before)
+                    with mock.patch.object(RS, "MAX_SNAPSHOT_BYTES", bound):
+                        with self.assertRaises(RS.SnapshotCapacityExceeded):
+                            RS.commit(self.root, RID, 2, 3, [wdraft(2)])
+                        done = RS.commit(self.root, RID, 2, 3, [largest(6)])["snapshot"]
+                        self.assertTrue(done["terminal"])
+                        self.assertEqual(RS.load_run(self.root, RID), done)
+                    self.assertEqual((self.checkpoint()["tx_count"], self.checkpoint()["validator_ref"]),
+                                     (4, current))
+                    self.assertLessEqual(len(self.path(".json").read_bytes()), bound)
+        limit = RS.MAX_SNAPSHOT_BYTES
+        self.assertEqual(RS.CHECKPOINT_MAX_BYTES, len(canonical_bytes({
+            "tx_count": limit, "prefix_len": limit, "prefix_sha256": "0" * 64, "validator_ref": widest})))
 
 
 class MarkerTests(StoreCase):
@@ -1444,6 +2003,42 @@ class FaultTests(StoreCase):
         with self.crash_at("after-replace"), self.assertRaises(Crash):
             RS.commit(self.root, RID, 0, 1, [wdraft(2)])
         self.assertEqual(self.outcome(), "DURABILITY_UNKNOWN")
+
+    def test_st52e_fault_matrix_with_an_advancing_checkpoint(self):
+        old_file, halted, new_file = "old", "halted", "new"
+        expected = {
+            "after-temp-flush": old_file, "after-pending-tmp": old_file, "after-pending-replace": old_file,
+            "after-pending-dir-flush": old_file, "before-replace": old_file,
+            "after-replace": halted, "after-step14": halted,
+            "after-pending-removal": new_file, "after-pending-removal-flush": new_file,
+        }
+        for name, token in (("commit", (0, 2)), ("conflict", (0, 1))):
+            def write():
+                RS.commit(self.root, RID, *token, [wdraft(2)])
+
+            for label, want in expected.items():
+                with self.subTest(write=name, label=label), \
+                        mock.patch.object(RS, "CHECKPOINT_TAIL_MAX", 3):
+                    self.tearDown()
+                    self.setUp()
+                    self.create()
+                    RS.commit(self.root, RID, 0, 1, [wdraft(1)])
+                    old = self.path(".json").read_bytes()
+                    try:
+                        write()
+                    except RS.StateConflict:
+                        pass
+                    new = self.path(".json").read_bytes()
+                    self.assertEqual([json.loads(data)["checkpoint"]["tx_count"] for data in (old, new)],
+                                     [0, 3])
+                    self.path(".json").write_bytes(old)
+                    with self.crash_at(label), self.assertRaises(Crash):
+                        write()
+                    self.assertEqual(self.path(".json").read_bytes(), old if want == old_file else new)
+                    if want == halted:
+                        self.assertEqual(self.outcome(), "DURABILITY_UNKNOWN")
+                    else:
+                        RS.load_run(self.root, RID)
 
     def flush_fails(self, label):
         real = RS._flush
@@ -1780,7 +2375,9 @@ class CapacityTests(StoreCase):
         event = finalize_event(value, context, seq)
         self.assertEqual(len(canonical_bytes(event)), MAX_DECISION_EVENT_BYTES)
         before = self.path(".json").read_bytes()
-        with mock.patch.object(RS, "MAX_SNAPSHOT_BYTES", len(before) + RS.TERMINAL_RESERVE_BYTES):
+        widening = RS.CHECKPOINT_MAX_BYTES - len(canonical_bytes(self.stored()["checkpoint"]))
+        with mock.patch.object(RS, "MAX_SNAPSHOT_BYTES",
+                               len(before) + widening + RS.TERMINAL_RESERVE_BYTES):
             result = RS.commit(self.root, RID, 2, 3, [value])
         self.assertTrue(result["snapshot"]["terminal"])
         self.assertEqual(len(self.path(".json").read_bytes()) - len(before), RS.TERMINAL_RESERVE_BYTES)
@@ -1828,7 +2425,8 @@ class PerformanceTests(StoreCase):
             value = wdraft(seq)
             value["payload"]["evidence_ref"] += "x" * padding
             transactions.append({"kind": "commit", "events": [finalize_event(value, ctx, seq)]})
-        data = RS._encode_snapshot(RID, transactions)
+        # The checkpoint a writer of one-event commits leaves behind.
+        data = snapshot_bytes(transactions, len(transactions) - len(transactions) % RS.CHECKPOINT_TAIL_MAX)
         if padding:
             self.assertGreaterEqual(len(data), RS.MAX_SNAPSHOT_BYTES * 0.98)
             self.assertLessEqual(len(data), RS.MAX_SNAPSHOT_BYTES - RS.TERMINAL_RESERVE_BYTES)

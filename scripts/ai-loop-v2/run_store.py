@@ -37,10 +37,11 @@ import time
 
 from limits import MAX_DECISION_EVENT_BYTES
 from run_event import (
-    EventContractError, canonical_bytes, finalize_event, validate_append, validate_stream,
+    VALIDATOR_REF, EventContractError, append_event, canonical_bytes, finalize_event,
+    resume_stream, validate_append,
 )
 
-SNAPSHOT_SCHEMA_VERSION = "3"
+SNAPSHOT_SCHEMA_VERSION = "4"
 MARKER_SCHEMA_VERSION = "1"
 MAX_EVENTS_PER_RUN = 2048
 MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024
@@ -53,11 +54,21 @@ MAX_EVENT_DEPTH = 12  # nested containers, the RunEvent object counted as 1
 INTEGER_MIN, INTEGER_MAX = -2**63, 2**63 - 1
 MAX_COMMIT_NODES = 8192  # of one new envelope; checked on write only, as is the next
 MAX_COMMIT_BYTES = 2 * 1024 * 1024
+# The checkpoint advances when the tail after a write reaches any of these.
+CHECKPOINT_TAIL_MAX = 64
+CHECKPOINT_TAIL_MAX_EVENTS = 64
+CHECKPOINT_TAIL_MAX_BYTES = 256 * 1024
+CHECKPOINT_MAX_BYTES = len(canonical_bytes({  # every field at its maximum width (R-109)
+    "tx_count": MAX_SNAPSHOT_BYTES, "prefix_len": MAX_SNAPSHOT_BYTES,
+    "prefix_sha256": "0" * 64, "validator_ref": "run-event-validator/999999",
+}))
 MAX_CONFLICTS_PER_POSITION = 8
 LOCK_WAIT_TIMEOUT = 5.0
 PERF_P95_SECONDS = 0.2
 
 SNAPSHOT_REF_RE = re.compile(r"sha256:[0-9a-f]{64}")
+PREFIX_SHA256_RE = re.compile(r"[0-9a-f]{64}")
+VALIDATOR_REF_RE = re.compile(r"run-event-validator/(0|[1-9][0-9]{0,5})")  # declared by #1391
 RUN_ID_RE = re.compile(r"RUN-[A-Z0-9][A-Z0-9_-]{0,63}")
 HALT_REASONS = {"CALLER_STOP", "DURABILITY_UNKNOWN", "RUN_MISSING"}
 KNOWN_SUFFIXES = {".lock", ".json", ".json.tmp", ".halt", ".halt.tmp", ".pending", ".pending.tmp"}
@@ -89,6 +100,21 @@ DECISION_EDGES = {
     if target is not _NO_TRANSITION
 }
 DECISION_STATES = {"VERIFYING", "DIAGNOSING", "PR_CONVERGING"}
+# Everything the fold reads from an event, with the type its use relies on (hashing, set
+# membership, comparison). A read outside this table fails the inventory test (R-148).
+FOLD_READS = {
+    "event": {"event_type": str, "event_seq": int, "revision": int, "payload": dict},
+    "plan_contract_bound": {
+        "harness_manifest_ref": str, "plan_hash": str, "source_sha": (str, int),
+    },
+    "state_transitioned": {"from_state": str, "to_state": str},
+    "state_conflict": {
+        "expected_revision": int, "actual_revision": int,
+        "expected_position": int, "actual_position": int,
+    },
+    "decision_made": {"decision": dict},
+    "decision": {"decided_in_state": str, "action": str, "outcome": (str, type(None))},
+}
 
 
 class RunStoreError(RuntimeError):
@@ -187,20 +213,18 @@ class _FoldError(ValueError):
 
 # --- snapshot encoding and strict loading ---------------------------------
 
-def _frame(run_id, tx_bytes):
-    """Canonical body bytes and file bytes around canonical `transactions` bytes.
+def _frame(run_id, checkpoint, tx_bytes):
+    """snapshot_ref and file bytes around the bytes of `transactions`.
 
-    Keys sort as run_id < schema_version < snapshot_ref < transactions, so both
-    canonical encodings share the prefix and the transactions suffix.
+    Keys sort as checkpoint < run_id < schema_version < snapshot_ref < transactions, so
+    the hashed body and the file share the prefix and the transactions suffix.
     """
-    prefix = canonical_bytes({"run_id": run_id, "schema_version": SNAPSHOT_SCHEMA_VERSION})[:-1] + b","
+    prefix = canonical_bytes({
+        "checkpoint": checkpoint, "run_id": run_id, "schema_version": SNAPSHOT_SCHEMA_VERSION,
+    })[:-1] + b","
     tail = b'"transactions":' + tx_bytes + b"}"
     ref = "sha256:" + hashlib.sha256(prefix + tail).hexdigest()
     return ref, prefix + b'"snapshot_ref":' + canonical_bytes(ref) + b"," + tail
-
-
-def _encode_snapshot(run_id, transactions) -> bytes:
-    return _frame(run_id, canonical_bytes(transactions))[1]
 
 
 def _no_duplicates(pairs):
@@ -237,39 +261,127 @@ def _count_values(value, level):
     return count
 
 
+def _issue_checkpoint(tx_count, tx_bytes):
+    """The checkpoint that declares the first `tx_count` envelopes, all of `tx_bytes`, verified."""
+    prefix = memoryview(tx_bytes)[1:-1]
+    return {
+        "tx_count": tx_count, "prefix_len": len(prefix),
+        "prefix_sha256": hashlib.sha256(prefix).hexdigest(), "validator_ref": VALIDATOR_REF,
+    }
+
+
+def _tail_offset(checkpoint):
+    """Where the tail starts in the transactions bytes: after `[`, the prefix and its `,`."""
+    return checkpoint["prefix_len"] + 2 if checkpoint["tx_count"] else 1
+
+
+def _next_checkpoint(checkpoint, transactions, tx_bytes):
+    """The checkpoint to store with `transactions`; the same rule for every writer (R-110)."""
+    tail = transactions[checkpoint["tx_count"]:]
+    if (
+        checkpoint["validator_ref"] != VALIDATOR_REF
+        or len(tail) >= CHECKPOINT_TAIL_MAX
+        or sum(len(tx["events"]) for tx in tail) >= CHECKPOINT_TAIL_MAX_EVENTS
+        or len(tx_bytes) - 1 - _tail_offset(checkpoint) >= CHECKPOINT_TAIL_MAX_BYTES
+    ):
+        return _issue_checkpoint(len(transactions), tx_bytes)
+    return checkpoint
+
+
+def _check_checkpoint(checkpoint):
+    if not isinstance(checkpoint, dict) or set(checkpoint) != {
+        "tx_count", "prefix_len", "prefix_sha256", "validator_ref",
+    }:
+        raise SnapshotInvalid("checkpoint keys", "checkpoint")
+    for key in ("tx_count", "prefix_len"):
+        if type(checkpoint[key]) is not int or checkpoint[key] < 0:
+            raise SnapshotInvalid("checkpoint " + key, "checkpoint")
+    for key, grammar in (("prefix_sha256", PREFIX_SHA256_RE), ("validator_ref", VALIDATOR_REF_RE)):
+        if not isinstance(checkpoint[key], str) or grammar.fullmatch(checkpoint[key]) is None:
+            raise SnapshotInvalid("checkpoint " + key, "checkpoint")
+
+
+def _check_framing(checkpoint, transactions, tx_bytes):
+    """The prefix ends where envelope `tx_count` ends, as far as bytes show it (R-116)."""
+    tx_count, prefix_len = checkpoint["tx_count"], checkpoint["prefix_len"]
+    if tx_count > len(transactions) or prefix_len > len(tx_bytes) - 2:
+        raise SnapshotInvalid("checkpoint out of range", "checkpoint")
+    if (tx_count == 0) != (prefix_len == 0):
+        raise SnapshotInvalid("checkpoint tx_count / prefix_len", "checkpoint")
+    end = b"]" if tx_count == len(transactions) else b","
+    if tx_count and tx_bytes[prefix_len + 1:prefix_len + 2] != end:
+        raise SnapshotInvalid("checkpoint separator", "checkpoint")
+    prefix = memoryview(tx_bytes)[1:prefix_len + 1]
+    if hashlib.sha256(prefix).hexdigest() != checkpoint["prefix_sha256"]:
+        raise SnapshotInvalid("checkpoint prefix_sha256", "checkpoint")
+
+
+def _check_tail(checkpoint, transactions, tx_bytes, verified):
+    """Envelopes from `verified` on are canonically encoded, starting right after the prefix."""
+    start = _tail_offset(checkpoint) if verified else 1
+    try:
+        if tx_bytes[start:-1] == canonical_bytes(transactions[verified:])[1:-1]:
+            return
+        misplaced = verified and (
+            len(canonical_bytes(transactions[:verified])) - 2 != checkpoint["prefix_len"])
+    except (UnicodeEncodeError, RecursionError) as exc:
+        raise SnapshotInvalid(f"snapshot encoding: {exc}", "encoding") from None
+    if misplaced:
+        raise SnapshotInvalid("checkpoint prefix_len is another envelope boundary", "checkpoint")
+    raise SnapshotInvalid("snapshot is not canonically encoded", "encoding")
+
+
 def _decode_snapshot(raw: bytes, run_id):
+    """Strict load. Every `Exception` becomes `SnapshotInvalid` with a reason (R-113 / R-124)."""
+    try:
+        return _load_view(raw, run_id)
+    except (SnapshotInvalid, MemoryError):
+        raise
+    except EventContractError as exc:
+        raise SnapshotInvalid(str(exc), exc.stage) from None
+    except _FoldError as exc:
+        raise SnapshotInvalid(str(exc), "fold") from None
+    except Exception as exc:
+        raise SnapshotInvalid(f"{type(exc).__name__}: {exc}", "internal_exception") from exc
+
+
+def _load_view(raw, run_id):
     try:
         doc = _parse_json(raw)
     except (ValueError, RecursionError) as exc:
         raise SnapshotInvalid(f"snapshot encoding: {exc}", "encoding") from None
-    if not isinstance(doc, dict) or set(doc) != {"schema_version", "run_id", "transactions", "snapshot_ref"}:
+    if not isinstance(doc, dict) or set(doc) != {
+        "checkpoint", "run_id", "schema_version", "snapshot_ref", "transactions",
+    }:
         raise SnapshotInvalid("snapshot keys", "encoding")
     if doc["schema_version"] != SNAPSHOT_SCHEMA_VERSION or doc["run_id"] != run_id:
         raise SnapshotInvalid("snapshot schema_version / run_id", "encoding")
-    try:
-        tx_bytes = canonical_bytes(doc["transactions"])
-    except (UnicodeEncodeError, RecursionError) as exc:
-        raise SnapshotInvalid(f"snapshot encoding: {exc}", "encoding") from None
-    ref, canonical_file = _frame(run_id, tx_bytes)
+    checkpoint, transactions = doc["checkpoint"], doc["transactions"]
+    _check_checkpoint(checkpoint)
+    tx_bytes = raw[len(_frame(run_id, checkpoint, b"")[1]) - 1:-1]
+    ref, canonical_file = _frame(run_id, checkpoint, tx_bytes)
     if doc["snapshot_ref"] != ref:
         raise SnapshotInvalid("snapshot_ref mismatch", "encoding")
-    if raw != canonical_file:
+    if raw != canonical_file or tx_bytes[:1] != b"[" or tx_bytes[-1:] != b"]":
         raise SnapshotInvalid("snapshot is not canonically encoded", "encoding")
-    _count_values(doc["transactions"], -2)  # transactions > envelope > events > event at 1
-    try:
-        return _derive(run_id, doc["transactions"], tx_bytes=tx_bytes, ref=ref)
-    except (_FoldError, EventContractError) as exc:
-        raise SnapshotInvalid(str(exc)) from None
+    _count_values(transactions, -2)  # transactions > envelope > events > event at 1
+    _check_framing(checkpoint, transactions, tx_bytes)
+    # A prefix verified under another validator is not trusted: validate everything.
+    verified = checkpoint["tx_count"] if checkpoint["validator_ref"] == VALIDATOR_REF else 0
+    _check_tail(checkpoint, transactions, tx_bytes, verified)
+    events = _stream_of(transactions)
+    # #1391 counts events, not envelopes (R-171).
+    events, cursor = resume_stream(
+        events, verified_prefix=sum(len(tx["events"]) for tx in transactions[:verified]),
+        adopt_prefix=True)
+    if events[0]["run_id"] != run_id:
+        raise _FoldError("event run_id")
+    return {**_derive(run_id, transactions, events, checkpoint, tx_bytes, ref), "_cursor": cursor}
 
 
-def _derive(run_id, transactions, validated_stream=None, *, tx_bytes, ref):
-    """Validate envelopes, the #1391 stream and the #1392 fold; return the derived view.
-
-    `validated_stream` is the result of #1391 `validate_append` for exactly these
-    envelopes' events (commit path); it replaces a second full `validate_stream`.
-    `tx_bytes` / `ref` are the canonical transactions bytes and their snapshot_ref.
-    """
-    if not isinstance(transactions, list) or not transactions:
+def _stream_of(transactions):
+    """The events of all envelopes in order, once the envelopes have the stored shape."""
+    if not transactions:
         raise _FoldError("no transactions")
     events = []
     for tx in transactions:
@@ -280,15 +392,11 @@ def _derive(run_id, transactions, validated_stream=None, *, tx_bytes, ref):
         if not isinstance(tx["events"], list) or not tx["events"]:
             raise _FoldError("empty envelope")
         events.extend(tx["events"])
-    if validated_stream is not None and validated_stream == events:
-        events = validated_stream
-    else:
-        try:
-            events = validate_stream(events)
-        except TypeError as exc:
-            raise _FoldError(f"invalid event member type: {exc}") from None
-    if events[0]["run_id"] != run_id:
-        raise _FoldError("event run_id")
+    return events
+
+
+def _derive(run_id, transactions, events, checkpoint, tx_bytes, ref):
+    """The view of `transactions`, whose `events` #1391 has accepted; runs the #1392 fold."""
     fold = _fold(transactions)
     return {
         "run_id": run_id,
@@ -304,11 +412,31 @@ def _derive(run_id, transactions, validated_stream=None, *, tx_bytes, ref):
         "_conflicts_at_position": fold["conflicts_at_position"],
         "_stored": transactions,
         "_tx_bytes": tx_bytes,
+        "_checkpoint": checkpoint,
     }
 
 
 def _binding_of(event):
     return {key: event[key] for key in BINDING_ARG_KEYS}
+
+
+def _check_reads(node, shape):
+    for key, types in FOLD_READS[shape].items():
+        if key not in node or not isinstance(node[key], types) or isinstance(node[key], bool):
+            raise _FoldError(f"{shape} {key}")
+
+
+def _check_fold_shape(event):
+    if not isinstance(event, dict):
+        raise _FoldError("event")
+    _check_reads(event, "event")
+    kind = event["event_type"]
+    if kind == "plan_contract_bound":
+        _check_reads(event, kind)
+    elif kind in ("state_transitioned", "state_conflict", "decision_made"):
+        _check_reads(event["payload"], kind)
+    if kind == "decision_made":
+        _check_reads(event["payload"]["decision"], "decision")
 
 
 def _fold(transactions):
@@ -319,6 +447,8 @@ def _fold(transactions):
     results = []
     for generation, tx in enumerate(transactions, start=1):
         kind, events = tx["kind"], tx["events"]
+        for event in events:
+            _check_fold_shape(event)
         types = [event["event_type"] for event in events]
         if (generation == 1) != (kind == "create"):
             raise _FoldError("create must be the first envelope only")
@@ -689,14 +819,13 @@ def _replace(call, old_ref, data, new_ref):
         pass  # the commit is durable; a resurrected pending halts conservatively (R-085)
 
 
-def _check_capacity(transactions, data, terminal):
-    count = sum(len(tx["events"]) for tx in transactions)
+def _check_capacity(count, size, terminal):
     events_bound, bytes_bound = MAX_EVENTS_PER_RUN, MAX_SNAPSHOT_BYTES
     if not terminal:
         events_bound -= TERMINAL_RESERVE_EVENTS
         bytes_bound -= TERMINAL_RESERVE_BYTES
-    if count > events_bound or len(data) > bytes_bound:
-        raise SnapshotCapacityExceeded(f"{count} events / {len(data)} bytes")
+    if count > events_bound or size > bytes_bound:
+        raise SnapshotCapacityExceeded(f"{count} events / {size} bytes")
 
 
 def _check_envelope(envelope):
@@ -708,19 +837,27 @@ def _check_envelope(envelope):
     return data
 
 
-def _write_transactions(call, old_view, envelope, validated_stream=None):
+def _write_transactions(call, old_view, envelope):
+    """Append `envelope`, whose events #1391 has already accepted after the stored ones."""
     envelope_bytes = _check_envelope(envelope)
     if old_view is None:
-        transactions, tx_bytes = [envelope], b"[" + envelope_bytes + b"]"
+        transactions, events = [envelope], envelope["events"]
+        tx_bytes = b"[" + envelope_bytes + b"]"
+        checkpoint = _issue_checkpoint(0, b"[]")
     else:
         transactions = [*old_view["_stored"], envelope]
+        events = [*old_view["events"], *envelope["events"]]
         tx_bytes = old_view["_tx_bytes"][:-1] + b"," + envelope_bytes + b"]"
-    ref, data = _frame(call.run_id, tx_bytes)
+        checkpoint = old_view["_checkpoint"]
+    checkpoint = _next_checkpoint(checkpoint, transactions, tx_bytes)
+    ref, data = _frame(call.run_id, checkpoint, tx_bytes)
     try:
-        view = _derive(call.run_id, transactions, validated_stream, tx_bytes=tx_bytes, ref=ref)
-    except (_FoldError, EventContractError) as exc:
+        view = _derive(call.run_id, transactions, events, checkpoint, tx_bytes, ref)
+    except _FoldError as exc:
         raise ValidationRejected(str(exc)) from None
-    _check_capacity(transactions, data, view["terminal"])
+    # Counted at its maximum width, so advancing the checkpoint never uses up the reserve.
+    widening = CHECKPOINT_MAX_BYTES - len(canonical_bytes(checkpoint))
+    _check_capacity(len(events), len(data) + widening, view["terminal"])
     _replace(call, old_view["snapshot_ref"] if old_view else None, data, view["snapshot_ref"])
     return view
 
@@ -812,6 +949,13 @@ def _finalize(draft, context, seq):
     return event
 
 
+def _append(cursor, event):
+    try:
+        append_event(cursor, event)
+    except EventContractError as exc:
+        raise ValidationRejected(str(exc)) from None
+
+
 # --- API -------------------------------------------------------------------
 
 def create_run(runtime_root, run_id, binding, plan_event_draft):
@@ -892,7 +1036,6 @@ def commit(runtime_root, run_id, expected_revision, expected_position, event_dra
                 raise ValidationRejected("harness_manifest_ref cannot change")
             binding.update(rebinding)
         _check_values(rebinding, *event_drafts)
-        stream = list(view["events"])
         events = []
         context = {"run_id": run_id, "revision": revision, **binding}
         drafts = list(event_drafts)
@@ -902,13 +1045,10 @@ def commit(runtime_root, run_id, expected_revision, expected_position, event_dra
         for index, value in enumerate(drafts):
             if transition is not None and index == len(drafts) - 1:
                 context = {**context, "revision": revision + 1}
-            event = _finalize(value, context, len(stream) + 1)
-            try:
-                stream = validate_append(stream, event)
-            except EventContractError as exc:
-                raise ValidationRejected(str(exc)) from None
+            event = _finalize(value, context, len(view["events"]) + len(events) + 1)
+            _append(view["_cursor"], event)
             events.append(event)
-        new_view = _write_transactions(call, view, {"kind": "commit", "events": events}, stream)
+        new_view = _write_transactions(call, view, {"kind": "commit", "events": events})
         return {"snapshot": _public(new_view), "transaction": new_view["transactions"][-1]}
 
 
@@ -923,6 +1063,7 @@ def _record_conflict(call, view, expected_revision, expected_position):
         },
     }, {"run_id": call.run_id, "revision": view["revision"], **view["binding"]},
         len(view["events"]) + 1)
+    _append(view["_cursor"], event)
     try:
         _write_transactions(call, view, {"kind": "conflict", "events": [event]})
     except SnapshotCapacityExceeded:
