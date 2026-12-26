@@ -1,8 +1,27 @@
 # TASK-1392 Status
 
+## 2026-12-26 16:24 JST 実装 第 2 便の後半（便 2B、B1〜B5）
+
+以下の過去記録に優先する。`1d3e325a` で測定。push は未実施。第 3 便（ST-32b の計測と CI）には入っていない。
+
+| 項目 | commit | 結果 | 変異確認 |
+|---|---|---|---|
+| B1 凍結した schema "4" の snapshot（ST-52k、ST-53c の残り） | `c29347e3` | `fixtures/snapshot_v4_frozen.json`（SHA-256 `c43abbaf…`）。**作り直さない** | 4/4 |
+| B2 要素数の上限（ST-56〜56e、ST-30e の要素数） | `84b4aad4` | 上限 65,536、終了用の予約 5,376。最大の終了 Decision は 5,349 で予約に収まる | 12/12 |
+| B3 tail の要素数の軸（ST-63） | `8d4adf71` | 4,096 で checkpoint が前進し、4,095 では前進しない | 8/8 |
+| B4 終了までの予約（ST-60〜60g） | `1d3e325a` | `PR_CONVERGING` の遷移なし `continue` の後だけ、証跡 1 件分を追加で残す | 9/10 |
+
+- B4 で検出されない変異 1 件（`steps` の計算で state を見ない）は等価。`_fold` が、遷移なしの非終了 Decision を `PR_CONVERGING` の `continue` に限っている
+- ST-60d: event は 300 履歴、bytes と要素数は各 40 履歴（seed 固定、flush は無効）。3 つの上限それぞれで `steps` を 0 に固定すると落ちる
+- テスト: `test_run_store` 154（63.5 秒。便 2B の前は 136 件・30.3 秒で、増分の約 27 秒は ST-60 系）、`test_incremental` 29、`test_delivery_v2` 86、`test_decision_engine` 76、`test_limits` 7、`test_ratchet` 49、`test_integration_shadow` 2 がすべて OK。TA-87 / 93 / 122 は PASS（TA-122 は単独実行なので性能は計測のみ）
+- **終了の保証**: 条件としていた ST-60 系・ST-30e・ST-30f・ST-56b は、ローカル（macOS）ですべて通った。Linux と CI は未確認。保証の範囲は plan どおり、上限に達した Run は Decision を出せる state なら終了でき、ほかの state では `halt_run` で止められること
+- ST-32 / 32a のローカルの値（8.3 MB、記録のみ。合格とはみなさない）: commit p95 0.062〜0.067 秒、load 0.029〜0.033 秒、同時 load 0.073〜0.075 秒。判定は CI の ST-32b
+- plan との差: なし。plan.md の SHA-256 は `b785f5ff…` のまま。`delivery_runtime.py` / `run_state.py` は `4350e420` と差分なし。main は `79a03f1f` のまま
+- 未完了: ST-32b と CI（第 3 便）、Linux での ST-55 の確認、保存データの棚卸し、`project_run_evidence` の生の `TypeError` 2 件
+
 ## 2026-12-26 14:53 JST 実装 第 2 便の前半（便 2A、store の変更 A1〜A5）
 
-以下の過去記録に優先する。`27adf94e` で測定。push は未実施。便 2B（凍結 fixture、要素数の上限、終了までの予約）には入っていない。
+便 2B の節を除き、以下の過去記録に優先する。`27adf94e` で測定。「未完了」の行はこの時点のもの。
 
 | 項目 | commit | 結果 | 変異確認 |
 |---|---|---|---|
@@ -31,7 +50,7 @@
 
 ## 2026-12-26 JST 実装 第 1 便（main の取り込みと #1391 側の変更）
 
-便 2A の節を除き、以下の過去記録に優先する。
+第 2 便の節を除き、以下の過去記録に優先する。
 
 - C-3: APPROVED（Human、`approvals/c3.json`、2026-12-25T06:43:57Z）。`plan_hash` と plan.md の SHA-256 `b785f5ff…` の一致を再開時に照合した
 - 取り込んだ main: `d40d3104`（merge `bd41390a`）の後に、`79a03f1f7880f211c648110752ab9cc861986b5e`（#1785 / #1786、merge `32f39120`）。衝突なし。**実装の base は `79a03f1f7880f211c648110752ab9cc861986b5e`**
@@ -192,6 +211,7 @@ Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。2026-12-23 の
 | 2026-12-24 15:02 | C-3 待ち | `77cfa65f` の独立レビューの指摘 6 件を反映（R-220〜R-225）。簡易 C-1 は **PASS with WARN**。Human の確認事項 9 件 |
 | 2026-12-26 12:21 | exec | C-3 APPROVED（Human、2026-12-25T06:43:57Z）を照合し、main `79a03f1f` を merge。第 1 便（#1391 側の変更）に着手 |
 | 2026-12-26 12:33 | exec | 第 1 便の実装とローカル検証が完了（`984ffc4f`）。push 前の差分照合待ち。ST-59b と ST-53c の schema 4 部分は第 2 便 |
+| 2026-12-26 16:24 | exec | 第 2 便（便 2A `27adf94e`、便 2B `1d3e325a`）の実装とローカル検証が完了。push 前の差分照合待ち。ST-32b と CI は第 3 便 |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 
