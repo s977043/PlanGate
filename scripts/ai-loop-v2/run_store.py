@@ -422,18 +422,35 @@ class _Call:
                 os.close(fd)
         self.lockfd = self.dirfd = None
 
-    def _lock(self):
+    def _root_stat(self):
+        """lstat of the root path, or None if it is gone; another directory is an error."""
         try:
-            self.lockfd = os.open(
-                self.name(".lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC,
-                0o600, dir_fd=self.dirfd,
-            )
-        except OSError as exc:
-            if exc.errno == errno.ELOOP:
-                raise RuntimePathChanged("lock file is a symlink") from None
-            raise RuntimeUnwritable(f"lock: {exc}") from None
-        _fault("after-lock-open")
+            root = os.lstat(self.root)
+        except OSError:
+            return None
+        held = os.fstat(self.dirfd)
+        if (root.st_dev, root.st_ino) != (held.st_dev, held.st_ino):
+            raise RuntimePathChanged("runtime_root replaced")
+        return root
+
+    def _lock(self):
         deadline = time.monotonic() + LOCK_WAIT_TIMEOUT
+        while True:
+            try:
+                self.lockfd = os.open(
+                    self.name(".lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC,
+                    0o600, dir_fd=self.dirfd,
+                )
+                break
+            except OSError as exc:
+                if exc.errno == errno.ELOOP:
+                    raise RuntimePathChanged("lock file is a symlink") from None
+                # Two first callers can race on O_CREAT; the loser gets ENOENT (R-168).
+                if (exc.errno != errno.ENOENT or self._root_stat() is None
+                        or time.monotonic() >= deadline):
+                    raise RuntimeUnwritable(f"lock: {exc}") from None
+                time.sleep(0.01)
+        _fault("after-lock-open")
         while True:
             try:
                 fcntl.flock(self.lockfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -446,12 +463,7 @@ class _Call:
         locked = os.fstat(self.lockfd)
         if current is None or (current.st_dev, current.st_ino) != (locked.st_dev, locked.st_ino):
             raise RuntimePathChanged("lock file replaced")
-        try:
-            root = os.lstat(self.root)
-        except OSError:
-            root = None
-        held = os.fstat(self.dirfd)
-        if root is None or (root.st_dev, root.st_ino) != (held.st_dev, held.st_ino):
+        if self._root_stat() is None:
             raise RuntimePathChanged("runtime_root replaced")
 
     def lstat(self, suffix):

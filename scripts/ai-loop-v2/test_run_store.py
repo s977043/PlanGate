@@ -11,9 +11,11 @@ exit 2
 # TASK-1392 model B RunState store (test-cases.md ST-01〜ST-51).
 from __future__ import annotations
 
+import errno
 import fcntl
 import json
 import math
+import multiprocessing
 import os
 import pathlib
 import sys
@@ -21,6 +23,7 @@ import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import time
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -82,6 +85,30 @@ def ddraft(last_seq, inputs, state, action, outcome=None, bound_seq=1):
 
 def terminal(last_seq, inputs, state):
     return ddraft(last_seq, inputs, state, "stop", outcome="BLOCKED")
+
+
+RACE_ROUNDS = 200
+
+
+def race_first_lock(root, operation, barrier, results):
+    """One of two processes that open the same missing lock file at the same time (ST-55)."""
+    RS._flush = lambda fd, label: None
+    outcomes = []
+    for n in range(RACE_ROUNDS):
+        run_id = f"RUN-{operation.upper()}-{n}"
+        if operation == "load" and barrier.wait(timeout=30) == 0:
+            RS.create_run(root, run_id, dict(BIND), pdraft())
+            os.unlink(os.path.join(root, run_id + ".lock"))
+        barrier.wait(timeout=30)
+        try:
+            if operation == "create":
+                RS.create_run(root, run_id, dict(BIND), pdraft())
+            else:
+                RS.load_run(root, run_id)
+            outcomes.append("ok")
+        except RS.RunStoreError as exc:
+            outcomes.append(type(exc).__name__)
+    results.put(outcomes)
 
 
 class Crash(BaseException):
@@ -1085,6 +1112,110 @@ class LockTests(StoreCase):
         self.path(".lock").symlink_to(pathlib.Path(self.root) / "other.lock")
         with self.assertRaises(RS.RuntimePathChanged):
             RS.load_run(self.root, RID)
+
+    def test_st55_first_lock_file_is_created_by_two_processes(self):
+        for operation, expected in (("create", ["RunAlreadyExists", "ok"]), ("load", ["ok", "ok"])):
+            with self.subTest(operation=operation):
+                context = multiprocessing.get_context("spawn")
+                barrier, results = context.Barrier(2), context.Queue()
+                workers = [context.Process(target=race_first_lock,
+                                           args=(self.root, operation, barrier, results))
+                           for _ in range(2)]
+                for worker in workers:
+                    worker.start()
+                outcomes = [results.get(timeout=60) for _ in workers]
+                for worker in workers:
+                    worker.join(timeout=60)
+                self.assertEqual([sorted(pair) for pair in zip(*outcomes, strict=True)],
+                                 [expected] * RACE_ROUNDS)
+
+    def lock_open_fails(self, times):
+        """ENOENT from the first `times` opens of the lock file, on a clock that only sleep moves."""
+        real, state = os.open, SimpleNamespace(now=0.0, opens=0, sleeps=0)
+
+        def fake_open(path, *args, **kwargs):
+            if path == RID + ".lock":
+                state.opens += 1
+                if state.opens <= times:
+                    raise FileNotFoundError(errno.ENOENT, "injected")
+            return real(path, *args, **kwargs)
+
+        def sleep(seconds):
+            state.now += seconds
+            state.sleeps += 1
+
+        for patch in (mock.patch.object(RS.os, "open", side_effect=fake_open),
+                      mock.patch.object(RS, "time",
+                                        SimpleNamespace(monotonic=lambda: state.now, sleep=sleep))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return state
+
+    def test_st55a_root_removed(self):
+        gone = pathlib.Path(self.root) / "gone"
+
+        def fault(name):
+            if name == "after-root-open":
+                gone.rmdir()
+
+        gone.mkdir()
+        state = self.lock_open_fails(math.inf)
+        with mock.patch.object(RS, "_fault", side_effect=fault), self.assertRaises(RS.RuntimeUnwritable):
+            RS.load_run(str(gone), RID)
+        self.assertEqual((state.opens, state.sleeps), (1, 0))
+
+    def test_st55a_root_replaced(self):
+        root, moved = (pathlib.Path(self.root) / name for name in ("root", "moved"))
+
+        def fault(name):
+            if name == "after-root-open":
+                root.rename(moved)
+                root.mkdir()
+
+        root.mkdir()
+        state = self.lock_open_fails(math.inf)
+        with mock.patch.object(RS, "_fault", side_effect=fault), self.assertRaises(RS.RuntimePathChanged):
+            RS.create_run(str(root), RID, dict(BIND), pdraft())
+        self.assertEqual((state.opens, state.sleeps), (1, 0))
+        self.assertEqual((os.listdir(root), os.listdir(moved)), ([], []))
+
+    def test_st55a_open_succeeds_after_retries(self):
+        state = self.lock_open_fails(3)
+        self.assertEqual(self.create()["position"], 1)
+        self.assertEqual((state.opens, state.sleeps), (4, 3))
+
+    def test_st55a_missing_until_the_deadline(self):
+        state = self.lock_open_fails(math.inf)
+        with self.assertRaises(RS.RuntimeUnwritable):
+            self.create()
+        self.assertAlmostEqual(state.now, RS.LOCK_WAIT_TIMEOUT, delta=0.011)
+        self.assertEqual(os.listdir(self.root), [])
+
+    def test_st55a_open_and_flock_share_one_deadline(self):
+        self.create()
+        fd = os.open(self.path(".lock"), os.O_RDWR)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        state = self.lock_open_fails(400)
+        with self.assertRaises(RS.RuntimeBusy):
+            RS.load_run(self.root, RID)
+        self.assertEqual(state.opens, 401)
+        self.assertAlmostEqual(state.now, RS.LOCK_WAIT_TIMEOUT, delta=0.011)
+
+    def test_st55a_other_errors_are_not_retried(self):
+        state = self.lock_open_fails(0)
+        for code, outcome in ((errno.ELOOP, RS.RuntimePathChanged), (errno.EACCES, RS.RuntimeUnwritable)):
+            real = RS.os.open
+
+            def fake_open(path, *args, real=real, code=code, **kwargs):
+                if path == RID + ".lock":
+                    raise OSError(code, "injected")
+                return real(path, *args, **kwargs)
+
+            with self.subTest(code=code), mock.patch.object(RS.os, "open", side_effect=fake_open):
+                with self.assertRaises(outcome):
+                    self.create()
+        self.assertEqual(state.sleeps, 0)
 
     def test_st39_lock_replaced_before_flock(self):
         self.create()
