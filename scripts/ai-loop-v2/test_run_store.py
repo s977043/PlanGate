@@ -716,6 +716,7 @@ class CommitLimitTests(WriteCheckBase):
         context = {**BIND, "run_id": "RUN-A", "revision": 0, "source_sha": "3" * 7}
         densest = finalize_event(densest_decision(context, 1, "VERIFYING"), context, 2)
         self.assertEqual(count_values({"kind": "commit", "events": [densest]}), 5349)
+        self.assertLessEqual(5349, RS.TERMINAL_RESERVE_NODES)  # ST-56b
         largest = worst_case_event("HUMAN_ESCALATED", artifact=True, input_count=MAX_INPUT_REFS)
         self.assertEqual(len(canonical_bytes(largest)), MAX_DECISION_EVENT_BYTES)
         events = [densest, largest]
@@ -2485,6 +2486,164 @@ class CapacityTests(StoreCase):
         with mock.patch.object(RS, "_check_capacity", side_effect=AssertionError("capacity")):
             with self.assertRaises(RS.ValidationRejected):
                 RS.commit(self.root, RID, 2, 3, [value])
+
+
+def with_nodes(transactions, nodes):
+    """`transactions` and one evidence envelope, together exactly `nodes` JSON values."""
+    last = transactions[-1]["events"][-1]
+
+    def envelope(size):
+        return {"kind": "commit", "events": [
+            new_event(rdraft([0] * size, "fill"), last["event_seq"] + 1, last["revision"])]}
+
+    free = nodes - count_values(transactions) - count_values(envelope(0))
+    return [*transactions, envelope(free)]
+
+
+SMALL_DRAFTS = {
+    "worker_completed": wdraft(1),
+    "verification_recorded": vdraft("v1"),
+    "failure_recorded": draft("failure_recorded", {"failure": {
+        "id": "f:1", "observation": "o", "fingerprint": "fp", "evidence_refs": ["v1"],
+        "verification_ref": "v1", "cause_hypothesis": "h", "repairability": "r", "result": "x"}}),
+    "artifact_changed": draft("artifact_changed", {
+        "before_artifact_ref": A, "after_artifact_ref": P, "changed_paths": ["a.py"], "evidence_ref": "a:1"}),
+    "repair_attempted": rdraft(["e:1"]),
+    "progress_assessed": draft("progress_assessed", {"progress": {
+        "previous_failure_fingerprint": None, "current_failure_fingerprint": "fp", "artifact_changed": True,
+        "evidence_delta": [], "resolved_blockers": [], "introduced_blockers": [], "no_progress": False}}),
+    "pr_convergence_recorded": draft("pr_convergence_recorded", {
+        "convergence": {"ci": "pass", "required_reviews": "pass", "blocking_threads": 0,
+                        "conflict": False, "scope": "pass"},
+        "observed_artifact_ref": A, "evidence_refs": ["c:1"]}),
+    "policy_verdict_recorded": draft("policy_verdict_recorded", {
+        "verdict": "AUTO_APPROVED", "observed_artifact_ref": A, "evidence_refs": ["p:1"]}),
+    "blockers_observed": draft("blockers_observed", {
+        "observed_artifact_ref": A, "blockers": [], "evidence_refs": ["b:1"]}),
+    "decision_made": ddraft(1, ["v1", "v2"], "VERIFYING", "repair"),
+    "state_transitioned": draft("state_transitioned", {"from_state": "PLAN_VERIFYING", "to_state": "EXECUTING"}),
+    "state_conflict": draft("state_conflict", {"expected_revision": 0, "actual_revision": 0,
+                                               "expected_position": 1, "actual_position": 2}),
+}
+
+
+class NodeBoundTests(WriteCheckBase):
+    """At most MAX_SNAPSHOT_NODES JSON values in one Run (ST-56 series, ST-30e)."""
+
+    def setUp(self):
+        super().setUp()
+        self.to_verifying()
+        self.start = self.stored()["transactions"]
+        self.bound = RS.MAX_SNAPSHOT_NODES - RS.TERMINAL_RESERVE_NODES
+
+    def store_nodes(self, nodes, start=None):
+        transactions = with_nodes(start or self.start, nodes)
+        self.assertEqual(count_values(transactions), nodes)
+        self.store(transactions, len(transactions))
+
+    def nodes(self):
+        return count_values(self.stored()["transactions"])
+
+    def test_st56_non_terminal_commit(self):
+        self.assertEqual((RS.MAX_SNAPSHOT_NODES, RS.TERMINAL_RESERVE_NODES), (65_536, 5_376))
+        commit = lambda: RS.commit(self.root, RID, 2, 4, [wdraft(2)])  # noqa: E731
+        self.store_nodes(self.bound - 16 + 1)
+        self.assert_refused(RS.SnapshotCapacityExceeded, commit)
+        self.store_nodes(self.bound - 16)
+        commit()
+        self.assertEqual(self.nodes(), self.bound)
+        self.assertEqual(RS.load_run(self.root, RID)["position"], 5)
+
+    def test_st56a_conflict_recording(self):
+        def conflict():
+            with self.assertRaises(RS.StateConflict) as caught:
+                RS.commit(self.root, RID, 1, 2, [wdraft(2)])
+            return caught.exception.conflict_evidence
+
+        size = count_values({"kind": "conflict", "events": [
+            new_event(SMALL_DRAFTS["state_conflict"], 7, 2)]})
+        self.store_nodes(self.bound - size + 1)
+        before = self.files()
+        self.assertEqual(conflict(), "suppressed")
+        self.assert_unchanged(before)
+        self.store_nodes(self.bound - size)
+        self.assertNotEqual(conflict(), "suppressed")
+        self.assertEqual(self.nodes(), self.bound)
+
+    def test_st56b_st30e_largest_terminal_decisions_at_the_bound(self):
+        from fixtures.decision_event_worst_case import worst_case_event
+
+        def pf5(last_seq):
+            decision = worst_case_event(
+                "HUMAN_ESCALATED", artifact=True, input_count=MAX_INPUT_REFS)["payload"]["decision"]
+            return draft("decision_made", {"decision": {
+                **decision, "input_last_event_seq": last_seq, "contract_bound_seq": 1,
+                "decided_in_state": "VERIFYING"}})
+
+        context = {"run_id": RID, "revision": 2, **BIND}
+        for name, value in (("most values", densest_decision(context, 7, "VERIFYING")), ("PF-5", pf5(7))):
+            with self.subTest(decision=name):
+                refs = draft("blockers_observed", {
+                    "observed_artifact_ref": A, "blockers": [],
+                    "evidence_refs": value["payload"]["decision"]["inputs"]})
+                self.store_nodes(self.bound, [*self.start, {"kind": "commit", "events": [new_event(refs, 6, 2)]}])
+                self.assert_refused(RS.SnapshotCapacityExceeded,
+                                    lambda: RS.commit(self.root, RID, 2, 5, [wdraft(2)]))
+                done = RS.commit(self.root, RID, 2, 5, [value])["snapshot"]
+                self.assertTrue(done["terminal"])
+                self.assertLessEqual(self.nodes() - self.bound, RS.TERMINAL_RESERVE_NODES)
+                self.assertEqual(RS.load_run(self.root, RID), done)
+
+    def test_st56c_stored_history(self):
+        limit = RS.MAX_SNAPSHOT_NODES
+        plain, spaced = (lambda data: data), (lambda data: data.replace(b'"r:fill"', b' "r:fill"'))
+        for whole_prefix in (True, False):
+            for nodes, stored, reason in ((limit, plain, None), (limit + 1, plain, "capacity"),
+                                          (limit, spaced, "encoding"), (limit + 1, spaced, "capacity")):
+                if whole_prefix and stored is spaced:
+                    continue  # the prefix is not encoded again
+                with self.subTest(nodes=nodes, whole_prefix=whole_prefix, reason=reason):
+                    transactions = with_nodes(self.start, nodes)
+                    self.store(transactions, len(transactions) if whole_prefix else 0, stored=stored)
+                    if reason is None:
+                        RS.load_run(self.root, RID)
+                        continue
+                    error = self.assert_refused(RS.SnapshotInvalid, lambda: RS.load_run(self.root, RID))
+                    self.assertEqual(error.reason, reason)
+
+    def test_st56d_counting_rule(self):
+        counted = []
+        real = RS._check_capacity
+
+        def check(events, size, nodes, *rest):
+            counted.append(nodes)
+            return real(events, size, nodes, *rest)
+
+        with mock.patch.object(RS, "_check_capacity", side_effect=check):
+            self.path(".json").unlink()
+            self.create()
+            self.assertEqual((counted[-1], self.nodes()), (19, 19))
+            self.commit(rdraft([1, 1.5, "x", True, None, [], {}, {"key": [1]}]))
+            self.assertEqual((counted[-1], self.nodes()), (49, 49))
+            self.commit_conflict()
+            self.assertEqual((counted[-1], self.nodes()), (67, 67))
+            RS.commit(self.root, RID, 0, 2, [wdraft(1), vdraft("v1")], "EXECUTING")
+            self.assertEqual(counted[-1], self.nodes())
+
+    def commit_conflict(self):
+        with self.assertRaises(RS.StateConflict):
+            self.commit(wdraft(1))
+
+    def test_st56e_what_fits(self):
+        from run_event import EVENT_PAYLOAD_KEYS
+
+        self.assertEqual({*SMALL_DRAFTS, "plan_contract_bound"}, set(EVENT_PAYLOAD_KEYS))
+        full = {name: 1 + 2046 * count_values({"kind": "commit", "events": [new_event(value, 2, 0)]})
+                for name, value in SMALL_DRAFTS.items()}
+        self.assertEqual((min(full.values()), max(full.values())), (32_737, 55_243))
+        self.assertLessEqual(max(full.values()), self.bound)
+        decision = ddraft(1, SHORT_IDS[:MAX_INPUT_REFS], "VERIFYING", "repair")
+        self.assertEqual(count_values({"kind": "commit", "events": [new_event(decision, 2, 0)]}), 281)
 
 
 class OutcomeTests(unittest.TestCase):

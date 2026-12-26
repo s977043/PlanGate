@@ -45,7 +45,10 @@ SNAPSHOT_SCHEMA_VERSION = "4"
 MARKER_SCHEMA_VERSION = "1"
 MAX_EVENTS_PER_RUN = 2048
 MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024
+MAX_SNAPSHOT_NODES = 65536  # JSON values in `transactions`; also checked on load (R-162)
 TERMINAL_RESERVE_EVENTS = 1
+# The largest terminal Decision has 5,349 values with its envelope, rounded up (R-163).
+TERMINAL_RESERVE_NODES = 5376
 # Keep R-105's event bound separate from bytes the snapshot container adds.
 TERMINAL_RESERVE_BYTES = MAX_DECISION_EVENT_BYTES + len(
     b',{"events":[],"kind":"commit"}'
@@ -244,14 +247,17 @@ def _parse_json(raw: bytes):
     )
 
 
-def _count_values(value, level):
+def _count_values(value, level, limit=math.inf):
     """JSON values in the parsed `value`, itself included; object keys do not count.
 
     Containers nested beyond MAX_EVENT_DEPTH are refused; `value` itself is at `level`.
+    The walk ends as soon as the count is above `limit`.
     """
     count, layer = 0, [value]
     while layer:
         count += len(layer)
+        if count > limit:
+            raise SnapshotInvalid("snapshot above MAX_SNAPSHOT_NODES", "capacity")
         containers = [node for node in layer if type(node) in (dict, list)]
         if containers and level > MAX_EVENT_DEPTH:
             raise SnapshotInvalid("event nested beyond MAX_EVENT_DEPTH", "encoding")
@@ -364,7 +370,8 @@ def _load_view(raw, run_id):
         raise SnapshotInvalid("snapshot_ref mismatch", "encoding")
     if raw != canonical_file or tx_bytes[:1] != b"[" or tx_bytes[-1:] != b"]":
         raise SnapshotInvalid("snapshot is not canonically encoded", "encoding")
-    _count_values(transactions, -2)  # transactions > envelope > events > event at 1
+    # transactions > envelope > events > event at level 1
+    nodes = _count_values(transactions, -2, MAX_SNAPSHOT_NODES)
     _check_framing(checkpoint, transactions, tx_bytes)
     # A prefix verified under another validator is not trusted: validate everything.
     verified = checkpoint["tx_count"] if checkpoint["validator_ref"] == VALIDATOR_REF else 0
@@ -376,7 +383,8 @@ def _load_view(raw, run_id):
         adopt_prefix=True)
     if events[0]["run_id"] != run_id:
         raise _FoldError("event run_id")
-    return {**_derive(run_id, transactions, events, checkpoint, tx_bytes, ref), "_cursor": cursor}
+    return {**_derive(run_id, transactions, events, checkpoint, tx_bytes, ref),
+            "_cursor": cursor, "_nodes": nodes}
 
 
 def _stream_of(transactions):
@@ -819,34 +827,37 @@ def _replace(call, old_ref, data, new_ref):
         pass  # the commit is durable; a resurrected pending halts conservatively (R-085)
 
 
-def _check_capacity(count, size, terminal):
-    events_bound, bytes_bound = MAX_EVENTS_PER_RUN, MAX_SNAPSHOT_BYTES
-    if not terminal:
-        events_bound -= TERMINAL_RESERVE_EVENTS
-        bytes_bound -= TERMINAL_RESERVE_BYTES
-    if count > events_bound or size > bytes_bound:
-        raise SnapshotCapacityExceeded(f"{count} events / {size} bytes")
+def _check_capacity(events, size, nodes, terminal):
+    for used, bound, reserve in (
+        (events, MAX_EVENTS_PER_RUN, TERMINAL_RESERVE_EVENTS),
+        (size, MAX_SNAPSHOT_BYTES, TERMINAL_RESERVE_BYTES),
+        (nodes, MAX_SNAPSHOT_NODES, TERMINAL_RESERVE_NODES),
+    ):
+        if used > bound - (0 if terminal else reserve):
+            raise SnapshotCapacityExceeded(f"{events} events / {size} bytes / {nodes} values")
 
 
 def _check_envelope(envelope):
-    """Per-commit limits on the new envelope as it is stored (R-186); returns its bytes."""
+    """Per-commit limits on the new envelope as it is stored (R-186); its bytes and values."""
     data = canonical_bytes(envelope)
     count = _count_values(envelope, -1)
     if count > MAX_COMMIT_NODES or len(data) > MAX_COMMIT_BYTES:
         raise SnapshotCapacityExceeded(f"one commit: {count} values / {len(data)} bytes")
-    return data
+    return data, count
 
 
 def _write_transactions(call, old_view, envelope):
     """Append `envelope`, whose events #1391 has already accepted after the stored ones."""
-    envelope_bytes = _check_envelope(envelope)
+    envelope_bytes, nodes = _check_envelope(envelope)
     if old_view is None:
         transactions, events = [envelope], envelope["events"]
+        nodes += 1  # the `transactions` array itself
         tx_bytes = b"[" + envelope_bytes + b"]"
         checkpoint = _issue_checkpoint(0, b"[]")
     else:
         transactions = [*old_view["_stored"], envelope]
         events = [*old_view["events"], *envelope["events"]]
+        nodes += old_view["_nodes"]
         tx_bytes = old_view["_tx_bytes"][:-1] + b"," + envelope_bytes + b"]"
         checkpoint = old_view["_checkpoint"]
     checkpoint = _next_checkpoint(checkpoint, transactions, tx_bytes)
@@ -857,7 +868,7 @@ def _write_transactions(call, old_view, envelope):
         raise ValidationRejected(str(exc)) from None
     # Counted at its maximum width, so advancing the checkpoint never uses up the reserve.
     widening = CHECKPOINT_MAX_BYTES - len(canonical_bytes(checkpoint))
-    _check_capacity(len(events), len(data) + widening, view["terminal"])
+    _check_capacity(len(events), len(data) + widening, nodes, view["terminal"])
     _replace(call, old_view["snapshot_ref"] if old_view else None, data, view["snapshot_ref"])
     return view
 
