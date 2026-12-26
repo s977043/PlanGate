@@ -53,12 +53,13 @@
 
 ## Preflight
 - [x] Human decisions R-017 (model B) / R-023 (#1402 run_state excluded) / R-029 (conflicts outside idempotency) / R-034 (Replan re-binding) / R-043 (ask #1391 for re-binding) / R-046 (no idempotency in the first slice) / R-049 (CAS on revision + position) — 2026-09-25
-- [ ] Before execution recheck #1391 binding, segment rebind, projection and decision limits (#1393 PF-5). The branch-local state types are integration work after C-3.
+- [x] Before execution recheck #1391 binding, segment rebind, projection and decision limits (#1393 PF-5). The branch-local state types are integration work after C-3.
 - [ ] After C-3 integrate main and prove ST-53a–f before non-test checkpoint reuse. Decouple test version fixtures from live version. Confirm /1 → /2 in the owner and vector file, including negative controls and a storage compatibility inventory.
 - [x] Incremental API landed via #1735 at e987fec8. #1391 as a whole is not declared complete.
 - [x] exact base SHA: `79a03f1f7880f211c648110752ab9cc861986b5e`
-- [ ] #1329 M-1/M-2/M-3 before/after scope
-- [ ] semantic invalidation YES
+- [x] #1329 M-1/M-2/M-3 before/after scope (status.md; measure once more on the final diff)
+- [x] semantic invalidation YES
+- [ ] inventory of stored data outside the repository (blocks rollout and non-test use, not the isolated tests)
 
 ## RED/GREEN
 - [x] strict loader

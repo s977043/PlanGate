@@ -7,6 +7,19 @@
 - C-3: APPROVED（Human、`approvals/c3.json`、2026-12-25T06:43:57Z）。`plan_hash` と plan.md の SHA-256 `b785f5ff…` の一致を再開時に照合した
 - 取り込んだ main: `d40d3104`（merge `bd41390a`）の後に、`79a03f1f7880f211c648110752ab9cc861986b5e`（#1785 / #1786、merge `32f39120`）。衝突なし。**実装の base は `79a03f1f7880f211c648110752ab9cc861986b5e`**
 
+### Preflight（merge `32f39120` で確認）
+
+| 項目 | 結果 |
+|---|---|
+| #1391 の binding・rebinding・projection | plan と一致。`plan_contract_bound` で segment の binding が切り替わり、`harness_manifest_ref` は固定。`project_run_evidence` は `validate_stream` を使う。ST-06 / 07 / 43 / 43a / 43b のテストは PASS |
+| #1391 の増分 API | `resume_stream` / `append_event` / `VALIDATOR_REF`（`run-event-validator/1`）が main にある。/2 は未使用 |
+| #1393 PF-5 の値 | `limits.py` は `MAX_INPUT_REFS` 256、`MAX_REQUIRED_VERIFIERS` 16、`MAX_REF_CHARS` 71、`MAX_DECISION_EVENT_BYTES` 27,042。TASK-1393 plan（PF-5）と `decision_engine.py` の import も同じ値。`test_limits.py` 7 件 PASS |
+| #1393 S1 の版への依存 | なし。`decision_engine.py` は `run_event` を import せず、テストは `finalize_event` / `validate_stream` だけを使い、`VALIDATOR_REF` も状態 event も参照しない。`VALIDATOR_REF` を進めても許可範囲の外の変更は要らない |
+| #1329 の範囲（before = base `79a03f1f`、branch = merge `32f39120`） | M-1: 変化なし（`schemas/` に該当なし）。M-2: `scripts/ai-loop-v2` のみで変化なし。M-3: branch で増えるのは `run_store.py` と `test_run_store.py`。**semantic invalidation は YES**（RunEvent 契約と永続化を変える） |
+| 保存データの棚卸し | **未完了**。コード上の利用元: `run_store.py` は `test_run_store.py` だけ、旧 `DurableRunStore` は `delivery_runtime.py` とテストだけで、preview（`try_delivery.py`）は一時ディレクトリだけを使う。tracked な保存データは 0 件。repo の外の `runtime_root` は調べていない（広い範囲の検索は許可されなかった）ので、有無は不明。plan Preflight 4 のとおり、隔離したテストは進めてよく、**テスト以外での利用と rollout は不可** |
+
+merge 後のテスト: `test_incremental` 14、`test_delivery_v2` 86、`test_decision_engine` 76、`test_ratchet` 49、`test_integration_shadow` 2 は OK。`test_run_store` は 80 件中 1 件 FAIL（ST-32a、同時 load の p95 0.252 秒 > 0.2 秒、ローカル）。store の変更前なので想定どおりの未達。
+
 ## 2026-12-24 JST 4 回目の改訂（`77cfa65f` の独立レビューの反映）
 
 plan 一式だけを変更した。Human C-3 は未発行で、実装・main の取り込みは未実施。以下の過去記録に優先する。
