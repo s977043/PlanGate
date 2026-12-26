@@ -37,6 +37,15 @@ merge 後のテスト: `test_incremental` 14、`test_delivery_v2` 86、`test_dec
 - ST-32a はこの時点のローカル計測では 0.154 秒で通ったが、同じ store のコードで直前に 0.252 秒で落ちている。**合格とはみなさない**（判定は CI の ST-32b）
 - plan との差: なし。plan.md の SHA-256 は `b785f5ff…` のまま
 - **残っている漏れ（ST-61 の一覧の外、未修正）**: `commit` で次の 2 つは今も生の `TypeError` になる。(1) `failure.evidence_refs` の要素が配列かオブジェクト (2) verification の `verifier_id` が配列かオブジェクトの Run で `MERGE_READY` を出す。`resume_stream` / `append_event` では (2) は契約エラーになる。承認された plan はフィールドを列挙しているので広げなかった。第 2 便で store が増分 API に移ると解消する見込みだが、未確認
+  - `validate_stream` を直接使う `project_run_evidence` でも、(1) と (2) は `invalid` にならず生の `TypeError` になる（配列・オブジェクトの両方で実測）。こちらは store の変更では解消しない
+
+### 第 1 便の追補（`0c31eaea` の独立レビューへの対応、テストのみ）
+
+- ST-59: 拒否の stream を追加（terminal 後の event、`event_ref` の重複、evidence ref の重複、存在しない・後から現れる decision input、`MERGE_READY` での配列の `verifier_id`、`UnicodeError` と `RecursionError` の変換）。`adopt_prefix` の有無で理由・stage・元の例外が同じ
+- ST-53b: `accepted` / `canonical_hex` / `digest` を 1 つずつ変えた履歴、bytes と digest を壊した vector、/9 と /10 の比較を追加
+- ST-61: `stop_reasons` と `verdicts` の 2 番目の要素が配列・オブジェクトの場合を、#1391 の API と `commit` に追加
+- 変異確認: scratchpad の clone で 17 件を注入。追補前のテストはすべて見逃し、追補後はすべて検出
+- テスト: `test_incremental` 29、`test_delivery_v2` 86 が OK。`test_run_store` は 85 件中 1 件 FAIL（ST-32a、ローカル、8.3 MB の形で commit p95 0.304 秒・同時 load p95 0.290 秒 > 0.2 秒）。store の変更前の既知の未達で、他の 84 件は OK。製品コードと vector は変更なし
 
 ## 2026-12-24 JST 4 回目の改訂（`77cfa65f` の独立レビューの反映）
 

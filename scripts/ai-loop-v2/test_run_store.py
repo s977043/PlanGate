@@ -266,6 +266,8 @@ class CreateAndCasTests(StoreCase):
         for bad in ([], {}):
             drafts = [decision(**{key: bad}) for key in ("action", "outcome", "decided_in_state")]
             drafts += [decision(stop_reasons=[bad]), decision(verdicts={"deterministic.tests": bad})]
+            drafts += [decision(stop_reasons=["NO_PROGRESS", bad]),
+                       decision(verdicts={"a": "pass", "b": bad})]
             drafts += [verification(kind=bad), verification(status=bad)]
             drafts += [convergence(**{key: bad}) for key in ("ci", "required_reviews", "scope")]
             drafts += [draft(bad, {}), draft("policy_verdict_recorded", {

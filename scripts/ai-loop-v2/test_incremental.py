@@ -12,12 +12,13 @@ import copy
 import json
 from pathlib import Path
 import subprocess
+import sys
 import types
 import unittest
 from unittest.mock import patch
 import run_event as re
 import test_delivery_v2 as delivery
-from test_delivery_v2 import merge_ready_stream, raw_event, bound_payload, context, B
+from test_delivery_v2 import merge_ready_stream, raw_event, bound_payload, context, A, B
 
 # The last main revision that declares run-event-validator/1.
 PINNED_V1 = "79a03f1f7880f211c648110752ab9cc861986b5e"
@@ -41,7 +42,8 @@ def pinned_validator():
 
 def synthetic(version, **accepted):
     return {"validator_ref": f"run-event-validator/{version}",
-            "vectors": {name: {"accepted": value} for name, value in accepted.items()}}
+            "vectors": {name: {"accepted": value, "canonical_hex": "7b7d", "digest": A}
+                        for name, value in accepted.items()}}
 
 
 class ValidatorVersion(unittest.TestCase):
@@ -131,6 +133,35 @@ class ValidatorVersion(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "version mismatch"):
                     vectors.check()
 
+    def test_st53b_each_recorded_field_is_fixed(self):
+        import validator_vectors as vectors
+        base = synthetic(2, a=True, b=True)
+        for field, value in (("accepted", False), ("canonical_hex", "5b5d"), ("digest", B)):
+            changed = copy.deepcopy(base)
+            changed["vectors"]["b"][field] = value
+            for check, before in ((vectors.check_version, base), (vectors.check_history, [base])):
+                with self.subTest(field=field, check=check.__name__):
+                    with self.assertRaisesRegex(ValueError, "without a validator bump"):
+                        check(before, changed)
+
+    def test_st53b_damaged_encoding_is_rejected(self):
+        import validator_vectors as vectors
+        current = vectors.check()
+        for name in ("state_transitioned", "state_conflict_legacy"):
+            for field, value in (("canonical_hex", "7b7d"), ("digest", A)):
+                damaged = copy.deepcopy(current)
+                damaged["vectors"][name][field] = value
+                with self.subTest(name=name, field=field), patch.object(vectors, "PATH") as path:
+                    path.read_text.return_value = json.dumps(damaged)
+                    with self.assertRaisesRegex(ValueError, "encoding drift: " + name):
+                        vectors.check()
+
+    def test_st53b_versions_are_compared_as_numbers(self):
+        import validator_vectors as vectors
+        vectors.check_version(synthetic(9, a=True), synthetic(10, a=False))
+        with self.assertRaisesRegex(ValueError, "rollback"):
+            vectors.check_version(synthetic(10, a=True), synthetic(9, a=True))
+
 
 class VersionHistory(unittest.TestCase):
     """ST-53f: what may be reverted after /2 has been merged with a vector added at /2."""
@@ -179,16 +210,57 @@ def recorded_streams():
     return streams + [[vector["event"]] for vector in vectors["vectors"].values()]
 
 
+def refused_streams():
+    """(reason, stream, verified prefixes): refusals that must not depend on adopt_prefix."""
+    ready = merge_ready_stream().events
+
+    def ending(count, kind, payload):
+        return [*ready[:count], raw_event(kind, payload, count + 1)]
+
+    same_ref = copy.deepcopy(ready)
+    same_ref[1]["event_ref"] = same_ref[0]["event_ref"]  # only a prefix skips the digest check
+    listed = copy.deepcopy(ready)
+    listed[2]["payload"]["verification"]["verifier_id"] = []
+    listed[2] = raw_event("verification_recorded", listed[2]["payload"], 3)
+    early = ending(4, "decision_made", delivery.decision_payload(5, ["late"], outcome=None))
+    early.append(raw_event("worker_completed", {"artifact_ref": B, "evidence_ref": "late"}, 6))
+    surrogate = copy.deepcopy(ready)
+    surrogate[-1]["run_id"] = chr(0xd800)
+    deep = copy.deepcopy(ready[:2])
+    nested = []
+    for _ in range(sys.getrecursionlimit()):
+        nested = [nested]
+    deep[1]["payload"]["evidence_ref"] = nested
+    encoding = "invalid event encoding or depth"
+    return [
+        ("event after terminal", ending(5, "worker_completed", {"artifact_ref": B}), (0, 3, 6)),
+        ("duplicate event_ref", same_ref, (2, 5)),
+        ("duplicate/empty evidence ref",
+         ending(3, "pr_convergence_recorded", delivery.convergence_payload("v1")), (0, 2, 4)),
+        ("decision input missing/future: none",
+         ending(4, "decision_made", delivery.decision_payload(5, ["none"])), (0, 2, 5)),
+        ("decision input missing/future: late", early, (0, 3, 6)),
+        ("verifier_id", listed, (0, 2, 5)),
+        (encoding, surrogate, (0, 4)),  # the digest raises it, so the event must be in the tail
+        (encoding, deep, (0, 1, 2)),
+    ]
+
+
 class PrefixAdoption(unittest.TestCase):
     """ST-59 / ST-59a: adopt_prefix changes which objects are returned, and nothing else."""
 
     def observe(self, events, k, **kwargs):
         given = copy.deepcopy(events)
+        result = self.outcome(given, k, **kwargs)
+        self.assertEqual(repr(given), repr(events))
+        return result
+
+    def outcome(self, given, k, **kwargs):
         try:
             clean, state = re.resume_stream(given, verified_prefix=k, **kwargs)
             result = [re.canonical_bytes(clean), [re.digest(event) for event in clean]]
-            last = events[-1]
-            for seq in (len(events) + 1, len(events) + 9):
+            last = given[-1]
+            for seq in (len(given) + 1, len(given) + 9):
                 new = raw_event("worker_completed", {"artifact_ref": B, "evidence_ref": "new"},
                                 seq, last)
                 try:
@@ -196,9 +268,21 @@ class PrefixAdoption(unittest.TestCase):
                 except re.EventContractError as error:
                     result.append((str(error), error.stage))
         except re.EventContractError as error:
-            result = (str(error), error.stage)
-        self.assertEqual(repr(given), repr(events))
+            result = (str(error), error.stage, type(error.__cause__))
         return result
+
+    def test_st59_same_refusals(self):
+        causes = set()
+        for reason, events, prefixes in refused_streams():
+            for k in prefixes:
+                with self.subTest(reason=reason, k=k):
+                    # One stream is too deep for the copy in observe.
+                    default = self.outcome(events, k)
+                    self.assertEqual(default[0], reason)
+                    self.assertEqual(self.outcome(events, k, adopt_prefix=False), default)
+                    self.assertEqual(self.outcome(events, k, adopt_prefix=True), default)
+                    causes.add(default[2])
+        self.assertEqual(causes, {type(None), UnicodeEncodeError, RecursionError})
 
     def test_st59_same_results(self):
         accepted = rejected = 0
@@ -270,7 +354,11 @@ def enum_fields():
                                  ("decided_in_state", "VERIFYING"))]
     fields += [
         ("stop_reasons", "decision_made", lambda v: decision(stop_reasons=[v]), "NO_PROGRESS"),
+        ("later stop_reasons", "decision_made",
+         lambda v: decision(stop_reasons=["NO_PROGRESS", v]), "OSCILLATION"),
         ("verdicts", "decision_made", lambda v: decision(verdicts={"x": v}), "fail"),
+        ("later verdicts", "decision_made",
+         lambda v: decision(verdicts={"a": "pass", "b": v}), "fail"),
         ("kind", "verification_recorded", lambda v: verification(kind=v), "policy"),
         ("status", "verification_recorded", lambda v: verification(status=v), "fail"),
         ("policy", "policy_verdict_recorded", policy, "DENIED"),
