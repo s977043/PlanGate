@@ -48,6 +48,10 @@ A = "sha256:" + "a" * 64
 L_REF = "sha256:" + "d" * 64
 RID = "RUN-T1"
 BIND = {"harness_manifest_ref": H, "plan_hash": P, "source_sha": S}
+# A schema "4" file written by the store at run-event-validator/2 (ST-52k). It stands for the
+# snapshots already stored, so it is never regenerated.
+FROZEN_SNAPSHOT = HERE / "fixtures" / "snapshot_v4_frozen.json"
+FROZEN_SNAPSHOT_SHA256 = "c43abbafd8780dfa1e7c641c587970f781cf2182d23d1fe84aa1ec46b8f1b362"
 
 
 def draft(event_type, payload):
@@ -1610,6 +1614,41 @@ class CheckpointTests(StoreCase):
             with self.spy_resume() as resume:
                 RS.load_run(self.root, RID)
             self.assertEqual(resume.call_args.kwargs["verified_prefix"], 6)
+
+    def test_st52k_frozen_snapshot_loads(self):
+        data = FROZEN_SNAPSHOT.read_bytes()
+        self.assertEqual(sha256(data), FROZEN_SNAPSHOT_SHA256, "never regenerate this file (R-128)")
+        doc = json.loads(data)
+        self.assertGreater(doc["checkpoint"]["tx_count"], 0)
+        self.assertFalse(doc["transactions"][0]["events"][0]["payload"]["evidence_ref"].isascii())
+        self.path(".json").write_bytes(data)
+        loaded = RS.load_run(self.root, RID)
+        self.assertEqual((loaded["lifecycle_state"], loaded["revision"], loaded["position"],
+                          loaded["generation"]), ("PLAN_VERIFYING", 5, 8, 9))
+        self.assertEqual(loaded["binding"], {**BIND, "plan_hash": P2})
+
+    def test_st52k_frozen_snapshot_under_another_validator(self):
+        old_ref = "run-event-validator/0"
+        self.assertNotEqual(old_ref, VALIDATOR_REF)
+        self.path(".json").write_bytes(FROZEN_SNAPSHOT.read_bytes())
+        expected = RS.load_run(self.root, RID)
+        doc = self.stored()
+        transactions, tx_count = doc["transactions"], doc["checkpoint"]["tx_count"]
+        self.store(transactions, tx_count, old_ref)
+        self.assertEqual(self.checkpoint(), {**doc["checkpoint"], "validator_ref": old_ref})
+        with self.spy_resume() as resume:
+            loaded = RS.load_run(self.root, RID)
+        self.assertEqual(resume.call_args.kwargs["verified_prefix"], 0)
+        self.assertEqual({**loaded, "snapshot_ref": None}, {**expected, "snapshot_ref": None})
+        RS.commit(self.root, RID, 5, 8, [wdraft(9)])
+        self.assertEqual(self.checkpoint(), self.expected_checkpoint(len(transactions) + 1))
+        self.assertEqual(self.checkpoint()["validator_ref"], VALIDATOR_REF)
+        with self.spy_resume() as resume:
+            loaded = RS.load_run(self.root, RID)
+        self.assertEqual(resume.call_args.kwargs["verified_prefix"], len(loaded["events"]))
+        transactions[1]["events"][0]["event_ref"] = P2  # inside the prefix, ST-53c
+        self.store(transactions, tx_count, old_ref)
+        self.assert_invalid("per_event")
 
     def test_st52c_malformed_events_have_an_input_reason(self):
         transactions = self.full_history()
