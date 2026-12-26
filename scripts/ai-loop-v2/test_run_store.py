@@ -512,6 +512,16 @@ class WriteCheckTests(WriteCheckBase):
                 self.assertEqual(RS.load_run(self.root, RID)["position"], 1)
         self.assertEqual(self.commit(rdraft([1.5]))["snapshot"]["position"], 2)
 
+    def test_st54_the_same_when_the_commit_would_advance_the_checkpoint(self):
+        self.create()
+        with mock.patch.object(RS, "CHECKPOINT_TAIL_MAX", 2):
+            for name, value in NOT_ROUND_TRIPPED.items():
+                with self.subTest(value=name):
+                    self.assert_refused(RS.ValidationRejected, lambda: self.commit(rdraft([value])))
+                    self.assertEqual(RS.load_run(self.root, RID)["position"], 1)
+            self.commit(rdraft([1.5]))
+        self.assertEqual(self.stored()["checkpoint"]["tx_count"], 2)
+
     def test_st54a_create_checks_values_before_1391(self):
         for name, value in NOT_ROUND_TRIPPED.items():
             plan = pdraft()
@@ -817,6 +827,20 @@ class ArgumentTests(WriteCheckBase):
                     self.assert_refused(
                         RS.ValidationRejected,
                         lambda: RS.commit(self.root, RID, 0, position, [wdraft(2)], value))
+
+    def test_st65a_order_of_the_checks(self):
+        def invalid_transition(token):
+            return RS.commit(self.root, RID, *token, [wdraft(2)], "DONE")
+
+        self.assert_refused(RS.RunNotFound, lambda: invalid_transition((0, 1)))
+        self.to_verifying()
+        with self.assertRaises(RS.StateConflict):  # draft values are checked after the token
+            RS.commit(self.root, RID, 1, 2, [rdraft([math.nan])])
+        self.assertEqual(RS.load_run(self.root, RID)["events"][-1]["event_type"], "state_conflict")
+        RS.commit(self.root, RID, 2, 3, [terminal(6, ["v1"], "VERIFYING")])
+        self.assert_refused(RS.ValidationRejected, lambda: invalid_transition((2, 4)))
+        RS.halt_run(self.root, RID, "CALLER_STOP", None)
+        self.assert_refused(RS.RunHalted, lambda: invalid_transition((2, 4)))
 
     def test_st65_state_names(self):
         self.assertEqual(RS.LIFECYCLE_STATES, STATE_NAMES)
@@ -1426,6 +1450,7 @@ class CheckpointTests(StoreCase):
         with self.assertRaises(RS.SnapshotInvalid):
             RS.commit(self.root, RID, 0, 1, [wdraft(99)])
         self.assert_unchanged(before)
+        return str(caught.exception)
 
     def checkpoint(self):
         return self.stored()["checkpoint"]
@@ -1457,6 +1482,34 @@ class CheckpointTests(StoreCase):
                 with self.subTest(stream=name, tx_count=tx_count):
                     self.store(invalid, tx_count)
                     self.assert_invalid(reason)
+
+    def test_st12_snapshot_ref_alone_and_header_order(self):
+        self.to_verifying()
+        data = self.path(".json").read_bytes()
+        ref = b'"snapshot_ref":"' + self.stored()["snapshot_ref"].encode() + b'",'
+        for name, changed in {
+            "another ref": data.replace(ref, b'"snapshot_ref":"' + P.encode() + b'",'),
+            "ref first": b"{" + ref + data.replace(ref, b"")[1:],
+        }.items():
+            with self.subTest(change=name):
+                self.path(".json").write_bytes(changed)
+                self.assert_invalid("encoding")
+
+    def test_st28e_st44a_violation_in_the_last_envelope(self):
+        bound = new_event(pdraft(), 1, 0)
+        moved = new_event(draft("state_transitioned", {
+            "from_state": "PLAN_VERIFYING", "to_state": "EXECUTING"}), 2, 1)
+        for message, transactions in (
+            ("state_transitioned must be the last event", [
+                {"kind": "create", "events": [bound]},
+                {"kind": "commit", "events": [moved, new_event(wdraft(1), 3, 0)]}]),
+            ("create holds exactly plan_contract_bound", [
+                {"kind": "create", "events": [bound, new_event(wdraft(1), 2, 0)]}]),
+        ):
+            for tx_count in range(len(transactions) + 1):
+                with self.subTest(rule=message, tx_count=tx_count):
+                    self.store(transactions, tx_count)
+                    self.assertIn(message, self.assert_invalid("fold"))
 
     def test_st52g_event_ref_is_recomputed_outside_the_prefix_only(self):
         transactions = self.full_history()
@@ -1492,17 +1545,19 @@ class CheckpointTests(StoreCase):
             {"validator_ref": None}, {"validator_ref": ["run-event-validator/2"]},
             {"validator_ref": "run-event-validator/1234567"}, {"validator_ref": P},
             {"validator_ref": VALIDATOR_REF + "\n"}, {"validator_ref": "run-event-validator/\u0661"},
+            {"validator_ref": "run-event-validator/1\u0661"},
             {"validator_ref": "run-event-validator/01"}, {"extra": 1}, shifted(2, 1), shifted(2, -1),
         )]
-        cases += [(1, {"tx_count": 1, **shifted(2, 0)})]  # ST-52j
+        cases += [(1, {"tx_count": True}), (everything - 1, {"tx_count": -1})]  # otherwise consistent
         cases += [(0, {"prefix_len": 5}), (0, {"prefix_sha256": sha256(b"x")}), (0, shifted(1, 0))]
         cases += [(everything, shifted(everything, -1)), (everything, shifted(1, 0))]
-        for tx_count, change in cases:
-            with self.subTest(tx_count=tx_count, change=change):
-                self.store(transactions, tx_count, checkpoint=lambda value: {**value, **change})
-                self.assert_invalid("checkpoint")
-        self.store(transactions, 2, "run-event-validator/0",  # checked even when it is not trusted
-                   checkpoint=lambda value: {**value, "tx_count": everything + 1})
+        for validator_ref in (VALIDATOR_REF, "run-event-validator/0"):  # checked even if not trusted
+            for tx_count, change in cases:
+                with self.subTest(validator_ref=validator_ref, tx_count=tx_count, change=change):
+                    self.store(transactions, tx_count, validator_ref,
+                               checkpoint=lambda value: {**value, **change})
+                    self.assert_invalid("checkpoint")
+        self.store(transactions, 1, checkpoint=lambda value: {**value, **shifted(2, 0)})  # ST-52j
         self.assert_invalid("checkpoint")
         for replacement in ([], None, "x", {}):
             with self.subTest(checkpoint=replacement):

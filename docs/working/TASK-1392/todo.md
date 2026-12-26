@@ -80,7 +80,7 @@
 - [x] fault injection
 - [x] concurrency test
 - [ ] Replan B: snapshot schema "4" + verified-prefix checkpoint (ST-52 / 52a / 52a+ / 52b〜52k, ST-30f; R-122 / R-158), then ST-32b on the CI runner (done: all but ST-52k, `27adf94e`; open: ST-52k, ST-32b) — rollback: before merge, revert the B commits; after merge, rollback is a Human decision naming the `runtime_root`s in use, otherwise a v4→v3 migration (R-129 / R-142 / R-151); revert only the store, never `VALIDATOR_REF` or the vectors (R-170)
-- [x] Write-then-read check and nesting limit on create / commit / conflict (ST-54〜54d, ST-57; R-166 / R-167 / R-173) (`7913646b`) — rollback: revert this commit; stored snapshots are unaffected
+- [x] Write-then-read check and nesting limit on create / commit / conflict (ST-54〜54d, ST-57; R-166 / R-167 / R-173) (`7913646b`; ST-54 (b), a commit that would advance the checkpoint, was only tested in the supplement to 2A) — rollback: revert this commit; stored snapshots are unaffected
 - [ ] Lock creation race: bounded retry on `ENOENT` (ST-55 / 55a; R-168) (done on macOS: `3be4170e`; open: ST-55 on the Linux CI runner) — rollback: revert this commit; no stored data
 - [ ] Node bound `MAX_SNAPSHOT_NODES` / `TERMINAL_RESERVE_NODES` on write and load (ST-56〜56e; R-162 / R-163) — rollback: revert this commit; removing the bound never makes a snapshot unreadable
 - [x] `verified_prefix` passed as an event count, with the mutation control (ST-58; R-171) (`27adf94e`) — rollback: reverted together with Replan B

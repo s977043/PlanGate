@@ -19,6 +19,16 @@
 - 未完了: ST-52k、ST-56 系、ST-60 系、ST-30e の要素数、ST-63（便 2B）、ST-32b と CI（第 3 便）、Linux での確認、保存データの棚卸し。**終了の保証は、ST-60 系・ST-30e・ST-30f・ST-56b がすべて通るまで主張しない**
 - plan.md の SHA-256 は `b785f5ff…` のまま。`delivery_runtime.py` / `run_state.py` は `4350e420` と差分なし。main は `79a03f1f` のまま
 
+### 便 2A の追補（2026-12-26 16:09、`f0c2256e` の独立レビューへの対応、テストと記録のみ）
+
+- 製品コードは変更なし。検査を外しても通っていた箇所にテストを足した: ST-12、ST-28e / 44a、ST-52a、ST-65a、ST-54 (b)。変異 12 件をすべて検出。`test_run_store` は 136 件 OK
+- **ST-54 の訂正**: `7913646b` で確かめたのは (a) だけで、(b)（checkpoint が前進する commit）はこの追補で確かめた
+- **ST-64b の範囲**: 「既存のテストが書く event」は、`test_delivery_v2` が検証に渡す stream と golden vector に限る。`test_run_store` が書く event は対象に入っていない
+- ST-52a の改変の例は、現在の `validator_ref` と `/0` の両方で拒否を確認した。例外は ST-52j（別の envelope の境界を指す `prefix_len`）で、`/0` では checkpoint を使わず全体を検証して読み込む
+- 残存リスク:
+  - ハッシュを再計算して prefix を改変すると、`1e400` が `inf` として読める（plan の Trust limit の範囲）
+  - 呼び出し元のスタックが再帰の上限に近いと、書き込み側で生の `RecursionError` か `ValidationRejected` になる。snapshot と marker は変わらない（変更前からの挙動）
+
 ## 2026-12-26 JST 実装 第 1 便（main の取り込みと #1391 側の変更）
 
 便 2A の節を除き、以下の過去記録に優先する。
