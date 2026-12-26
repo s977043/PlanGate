@@ -77,7 +77,7 @@ COMMON_ACCEPTED_KEYS = {
 }
 
 
-VALIDATOR_REF = "run-event-validator/1"
+VALIDATOR_REF = "run-event-validator/2"
 
 
 class EventContractError(ValueError):

@@ -9,10 +9,126 @@ echo "       Use: python3 $0 [args...]" >&2
 exit 2
 ":"""
 import copy
+import json
+from pathlib import Path
+import subprocess
+import types
 import unittest
 from unittest.mock import patch
 import run_event as re
 from test_delivery_v2 import merge_ready_stream, raw_event, bound_payload, context, B
+
+# The last main revision that declares run-event-validator/1.
+PINNED_V1 = "79a03f1f7880f211c648110752ab9cc861986b5e"
+TRANSITION = ("state_transitioned", {"from_state": "PLAN_VERIFYING", "to_state": "EXECUTING"})
+CONFLICT = ("state_conflict", {"expected_revision": 0, "actual_revision": 1,
+                               "expected_position": 1, "actual_position": 2})
+LEGACY = ("state_conflict_recorded",
+          {"expected_revision": 0, "actual_revision": 1, "evidence_ref": "c:1"})
+
+
+def pinned_source(name):
+    return subprocess.check_output(
+        ["git", "show", f"{PINNED_V1}:./{name}"], cwd=Path(__file__).parent, text=True)
+
+
+def pinned_validator():
+    module = types.ModuleType("run_event_v1")
+    exec(compile(pinned_source("run_event.py"), "run_event_v1", "exec"), module.__dict__)
+    return module
+
+
+def synthetic(version, **accepted):
+    return {"validator_ref": f"run-event-validator/{version}",
+            "vectors": {name: {"accepted": value} for name, value in accepted.items()}}
+
+
+class ValidatorVersion(unittest.TestCase):
+    """ST-53a / ST-53b: the state events are a new version, not a reinterpreted /1."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.v1 = pinned_validator()
+
+    def outcomes(self, module, *pairs):
+        """Full validation, resume from zero, and append after a valid predecessor."""
+        events = [raw_event("plan_contract_bound", bound_payload(), 1)]
+        events += [raw_event(kind, payload, seq) for seq, (kind, payload) in enumerate(pairs, 2)]
+
+        def append():
+            _, state = module.resume_stream(events[:1], verified_prefix=1)
+            for event in events[1:]:
+                module.append_event(state, event)
+
+        result = []
+        for run in (lambda: module.validate_stream(events),
+                    lambda: module.resume_stream(events, verified_prefix=0), append):
+            try:
+                run()
+                result.append(True)
+            except module.EventContractError:
+                result.append(False)
+        return result
+
+    def test_st53a_same_events_on_both_versions(self):
+        self.assertEqual(self.v1.VALIDATOR_REF, "run-event-validator/1")
+        self.assertEqual(re.VALIDATOR_REF, "run-event-validator/2")
+        for pair, old, new in ((TRANSITION, False, True), (CONFLICT, False, True),
+                               (LEGACY, True, False)):
+            with self.subTest(kind=pair[0]):
+                self.assertEqual(self.outcomes(self.v1, pair), [old] * 3)
+                self.assertEqual(self.outcomes(re, pair), [new] * 3)
+
+    def test_st53a_mixed_histories(self):
+        for pairs in ((LEGACY, TRANSITION), (TRANSITION, LEGACY),
+                      (LEGACY, CONFLICT), (CONFLICT, LEGACY)):
+            with self.subTest(kinds=[kind for kind, _ in pairs]):
+                self.assertEqual(self.outcomes(self.v1, *pairs), [False] * 3)
+                self.assertEqual(self.outcomes(re, *pairs), [False] * 3)
+
+    def test_st53a_malformed_state_events(self):
+        cases = []
+        for kind, payload in (TRANSITION, CONFLICT):
+            for key in payload:
+                cases.append((kind, {k: v for k, v in payload.items() if k != key}))
+                for bad in ((1, None, [], {}) if kind == TRANSITION[0] else (True, "1", None, -1)):
+                    cases.append((kind, {**payload, key: bad}))
+        for pair in cases:
+            with self.subTest(pair=pair):
+                self.assertEqual(self.outcomes(re, pair), [False] * 3)
+
+    def test_st53b_v1_vectors_are_kept(self):
+        import validator_vectors as vectors
+        old = json.loads(pinned_source("validator_vectors.json"))
+        current = vectors.check()
+        self.assertEqual({name: current["vectors"][name] for name in old["vectors"]}, old["vectors"])
+        vectors.check_history([old], current)
+
+    def test_st53b_new_semantics_need_a_new_version(self):
+        import validator_vectors as vectors
+        old = json.loads(pinned_source("validator_vectors.json"))
+        current = vectors.check()
+        # The generic history check allows added vectors at /1, so it cannot see this.
+        vectors.check_version(old, dict(current, validator_ref=old["validator_ref"]))
+
+        def accepts(module, event):
+            try:
+                module.validate_stream([event])
+                return True
+            except module.EventContractError:
+                return False
+
+        changed = {name for name, vector in current["vectors"].items()
+                   if accepts(self.v1, vector["event"]) is not vector["accepted"]}
+        self.assertEqual(changed, {"state_transitioned", "state_conflict", "state_conflict_legacy"})
+        self.assertNotEqual(current["validator_ref"], self.v1.VALIDATOR_REF)
+
+    def test_st53b_constant_and_recorded_ref_move_together(self):
+        import validator_vectors as vectors
+        for ref in ("run-event-validator/1", "run-event-validator/3"):
+            with patch.object(re, "VALIDATOR_REF", ref):
+                with self.assertRaisesRegex(ValueError, "version mismatch"):
+                    vectors.check()
 
 
 class Incremental(unittest.TestCase):
@@ -102,13 +218,11 @@ class Incremental(unittest.TestCase):
     def test_golden(self):
         import validator_vectors as vectors
         self.assertRegex(re.VALIDATOR_REF, r"^run-event-validator/[1-9][0-9]{0,5}\Z")
-        base = vectors.check()
-        new = copy.deepcopy(base)
-        new["vectors"]["ascii"]["accepted"] = False
-        with self.assertRaises(ValueError):
-            vectors.check_version(base, new)
-        new["validator_ref"] = "run-event-validator/2"
-        vectors.check_version(base, new)
+        vectors.check()
+        base = synthetic(1, a=True)
+        with self.assertRaisesRegex(ValueError, "without a validator bump"):
+            vectors.check_version(base, synthetic(1, a=False))
+        vectors.check_version(base, synthetic(2, a=False))
 
     def test_verifier_id_deferred(self):
         events = self.events
@@ -138,23 +252,16 @@ class Incremental(unittest.TestCase):
 
     def test_history_guard(self):
         import validator_vectors as vectors
-        base = vectors.check()
-        new = copy.deepcopy(base)
-        new["vectors"]["extra"] = new["vectors"]["ascii"]
-        vectors.check_version(base, new)
-        del new["vectors"]["ascii"]
+        base = synthetic(1, a=True)
+        vectors.check_version(base, synthetic(1, a=True, extra=True))
         with self.assertRaisesRegex(ValueError, "missing golden"):
-            vectors.check_version(base, new)
-        newer = dict(base, validator_ref="run-event-validator/2")
+            vectors.check_version(base, synthetic(1, extra=True))
         with self.assertRaisesRegex(ValueError, "rollback"):
-            vectors.check_version(newer, base)
+            vectors.check_version(synthetic(2, a=True), base)
 
     def test_base_bump_does_not_mask_pr_change(self):
         import validator_vectors as vectors
-        fork = vectors.check()
-        base = dict(fork, validator_ref="run-event-validator/2")
-        merged = copy.deepcopy(base)
-        merged["vectors"]["limit"]["accepted"] = False
+        fork, base, merged = synthetic(1, a=True), synthetic(2, a=True), synthetic(2, a=False)
         with self.assertRaisesRegex(ValueError, "without a validator bump"):
             vectors.check_history([fork, base], merged)
         vectors.check_history([fork, base], base)
