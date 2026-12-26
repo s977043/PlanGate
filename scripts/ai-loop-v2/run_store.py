@@ -65,6 +65,10 @@ OWNER_EVENT_TYPES = {"state_transitioned", "state_conflict"}
 BINDING_ARG_KEYS = {"harness_manifest_ref", "plan_hash", "source_sha"}
 REBINDING_ARG_KEYS = {"harness_manifest_ref", "plan_hash", "source_sha"}
 
+LIFECYCLE_STATES = {  # docs/ai/ai-loop-v2/taxonomy.md
+    "PLANNING", "PLAN_VERIFYING", "EXECUTING", "VERIFYING", "DIAGNOSING", "REPAIRING",
+    "REPLANNING", "PR_CONVERGING", "WAITING_HUMAN", "WAITING_EXTERNAL",
+}
 MECHANICAL_EDGES = {
     ("PLAN_VERIFYING", "EXECUTING"), ("PLAN_VERIFYING", "REPLANNING"),
     ("EXECUTING", "VERIFYING"), ("REPAIRING", "VERIFYING"),
@@ -820,7 +824,7 @@ def create_run(runtime_root, run_id, binding, plan_event_draft):
     with _Call(runtime_root, run_id) as call:
         if _enter(call, need_snapshot=False) is not None:
             raise RunAlreadyExists(run_id)
-        _check_values(plan_event_draft)
+        _check_values(binding, plan_event_draft)
         event = _finalize(plan_event_draft, {"run_id": run_id, "revision": 0, **binding}, 1)
         try:
             validate_append([], event)
@@ -838,12 +842,15 @@ def load_run(runtime_root, run_id):
 
 def halt_run(runtime_root, run_id, reason, evidence):
     _check_run_id(run_id)
-    if reason not in HALT_REASONS:
+    if not isinstance(reason, str) or reason not in HALT_REASONS:
         raise ValidationRejected("halt reason")
     try:
-        canonical_bytes(evidence)
-    except (TypeError, ValueError):
-        raise ValidationRejected("halt evidence") from None
+        _check_values(evidence)
+        oversized = len(canonical_bytes(evidence)) > MAX_COMMIT_BYTES
+    except (SnapshotCapacityExceeded, UnicodeEncodeError) as exc:
+        raise ValidationRejected(f"halt evidence: {exc}") from None
+    if oversized:
+        raise ValidationRejected("halt evidence above MAX_COMMIT_BYTES")
     with _Call(runtime_root, run_id) as call:
         try:
             _write_halt(call, reason, evidence)
@@ -857,17 +864,19 @@ def commit(runtime_root, run_id, expected_revision, expected_position, event_dra
     _check_token(expected_revision, "expected_revision")
     _check_token(expected_position, "expected_position")
     _check_drafts(event_drafts)
-    if transition is not None and not isinstance(transition, str):
-        raise ValidationRejected("transition")
     with _Call(runtime_root, run_id) as call:
         view = _enter(call, need_snapshot=True)
+        if transition is not None and (
+            not isinstance(transition, str) or transition not in LIFECYCLE_STATES
+        ):
+            raise ValidationRejected("transition is not a Lifecycle State")
         if not event_drafts and transition is None:
             raise ValidationRejected("empty commit")
         if view["terminal"]:
             raise RunTerminal(run_id)
         revision, position = view["revision"], view["position"]
         if expected_revision > revision or expected_position > position:
-            raise InvalidExpectedRevision(f"({expected_revision}, {expected_position}) is ahead")
+            raise InvalidExpectedRevision("the expected token is ahead")
         if (expected_revision, expected_position) != (revision, position):
             _record_conflict(call, view, expected_revision, expected_position)
         binding = dict(view["binding"])
@@ -882,7 +891,7 @@ def commit(runtime_root, run_id, expected_revision, expected_position, event_dra
             ]:
                 raise ValidationRejected("harness_manifest_ref cannot change")
             binding.update(rebinding)
-        _check_values(*event_drafts)
+        _check_values(rebinding, *event_drafts)
         stream = list(view["events"])
         events = []
         context = {"run_id": run_id, "revision": revision, **binding}

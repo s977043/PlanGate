@@ -727,6 +727,127 @@ class CommitLimitTests(WriteCheckBase):
         self.assertIsNot(first, second)
 
 
+HUGE = 10**5000
+LONE_SURROGATE = chr(0xd800)
+STATE_NAMES = {
+    "PLANNING", "PLAN_VERIFYING", "EXECUTING", "VERIFYING", "DIAGNOSING", "REPAIRING",
+    "REPLANNING", "PR_CONVERGING", "WAITING_HUMAN", "WAITING_EXTERNAL",
+}
+INVALID_TRANSITIONS = {
+    "list": ["EXECUTING"], "object": {"to": "EXECUTING"}, "integer": 1,
+    "surrogate": LONE_SURROGATE, "unknown name": "DONE",
+}
+
+
+class ArgumentTests(WriteCheckBase):
+    """Every argument value ends in a declared outcome (R-182 / R-193 / R-194)."""
+
+    def test_st62_huge_tokens(self):
+        self.create()
+        for token in ((HUGE, 1), (0, HUGE), (HUGE, HUGE)):
+            error = self.assert_refused(RS.InvalidExpectedRevision,
+                                        lambda: RS.commit(self.root, RID, *token, [wdraft(1)]))
+            self.assertNotRegex(str(error), r"\d")
+
+    def test_st65_st65a_transition_values(self):
+        self.create()
+        self.commit(wdraft(1))
+        for position, token in ((2, "current"), (1, "stale")):
+            for name, value in INVALID_TRANSITIONS.items():
+                with self.subTest(transition=name, token=token):
+                    self.assert_refused(
+                        RS.ValidationRejected,
+                        lambda: RS.commit(self.root, RID, 0, position, [wdraft(2)], value))
+
+    def test_st65_state_names(self):
+        self.assertEqual(RS.LIFECYCLE_STATES, STATE_NAMES)
+        for name in sorted(STATE_NAMES):
+            with self.subTest(transition=name):
+                self.tearDown()
+                self.setUp()
+                self.create()
+                self.commit(wdraft(1))
+                with self.assertRaises(RS.StateConflict):  # a known name reaches the token
+                    RS.commit(self.root, RID, 0, 1, [], name)
+                call = lambda: RS.commit(self.root, RID, 0, 2, [], name)
+                if name in ("EXECUTING", "REPLANNING"):
+                    self.assertEqual(call()["snapshot"]["lifecycle_state"], name)
+                else:
+                    self.assert_refused(RS.ValidationRejected, call)
+
+    def test_st65_binding_values(self):
+        invalid = {"huge integer": HUGE, "2**63": 2**63, "list": [S], "surrogate": LONE_SURROGATE}
+
+        def create(source):
+            return RS.create_run(self.root, RID, {**BIND, "source_sha": source}, pdraft())
+
+        for name, value in invalid.items():
+            with self.subTest(binding=name):
+                self.assert_refused(RS.ValidationRejected, lambda: create(value))
+        create(1234567)
+        self.commit(wdraft(1)) and RS.commit(self.root, RID, 0, 2, [wdraft(2)], "REPLANNING")
+
+        def rebind(source):
+            return RS.commit(self.root, RID, 1, 3, [pdraft("plan:b2")], rebinding={"source_sha": source})
+
+        for name, value in invalid.items():
+            with self.subTest(rebinding=name):
+                self.assert_refused(RS.ValidationRejected, lambda: rebind(value))
+        rebind(7654321)
+        RS.load_run(self.root, RID)
+
+    def test_st62a_rebinding_shares_the_request_budget(self):
+        self.create()
+        self.commit(wdraft(1)) and RS.commit(self.root, RID, 0, 2, [wdraft(2)], "REPLANNING")
+        text = "x" * (RS.MAX_COMMIT_BYTES // 2)
+        with mock.patch.object(RS, "finalize_event") as finalize:
+            self.assert_refused(RS.SnapshotCapacityExceeded, lambda: RS.commit(
+                self.root, RID, 1, 3, [pdraft(text)], rebinding={"source_sha": text}))
+            finalize.assert_not_called()
+
+    def test_st66_halt_reason(self):
+        for reason in (["CALLER_STOP"], {"reason": "CALLER_STOP"}, "UNREADABLE"):
+            with self.subTest(reason=reason):
+                self.assert_refused(RS.ValidationRejected,
+                                    lambda: RS.halt_run(self.root, RID, reason, None))
+
+    def halted_reason(self):
+        with self.assertRaises(RS.RunHalted) as caught:
+            RS.load_run(self.root, RID)
+        return caught.exception.reason
+
+    def test_st66a_halt_evidence_values(self):
+        shared = []
+        for _ in range(5):  # 37,449 values within nesting 6
+            shared = [shared] * 8
+        invalid = {
+            "nesting": nested(RS.MAX_EVENT_DEPTH + 1, []), "NaN": math.nan, "surrogate": LONE_SURROGATE,
+            "integer": 2**63, "set": {1}, "shared references": shared,
+            "text": "x" * (RS.MAX_COMMIT_BYTES + 1),
+        }
+        for name, evidence in invalid.items():
+            with self.subTest(evidence=name):
+                self.tearDown()
+                self.setUp()
+                self.assert_refused(RS.ValidationRejected,
+                                    lambda: RS.halt_run(self.root, RID, "RUN_MISSING", evidence))
+                RS.halt_run(self.root, RID, "RUN_MISSING", None)
+                self.assertEqual(self.halted_reason(), "RUN_MISSING")
+        self.tearDown()
+        self.setUp()
+        RS.halt_run(self.root, RID, "CALLER_STOP", nested(RS.MAX_EVENT_DEPTH, []))
+        self.assertEqual(self.halted_reason(), "CALLER_STOP")
+
+    def test_st66b_halt_evidence_bytes_after_encoding(self):
+        size = RS.MAX_COMMIT_BYTES - len(canonical_bytes(""))
+        for evidence in ("x" * (size + 1), "\x01" * 1_500_000):
+            self.assertLessEqual(len(evidence), RS.MAX_COMMIT_BYTES)
+            self.assert_refused(RS.ValidationRejected,
+                                lambda: RS.halt_run(self.root, RID, "CALLER_STOP", evidence))
+        RS.halt_run(self.root, RID, "CALLER_STOP", "x" * size)
+        self.assertEqual(self.halted_reason(), "CALLER_STOP")
+
+
 class TransitionTests(StoreCase):
     def test_st27_st28_st08_10_unsupported_edges(self):
         self.create()
