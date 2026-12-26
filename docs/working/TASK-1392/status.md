@@ -33,9 +33,23 @@
   - 密な tail の要素数: 4,073 → 4,077。ほかの形も、上限により近くまで詰めた（要素数 60,132〜60,142）
   - 最大の terminal Decision: 5,300 要素・27,069 bytes → 5,340 要素・27,068 bytes（どちらも計算値で、上限 5,349 要素の範囲内）
 - plan との差: なし。plan.md の SHA-256 は `b785f5ff…` のまま。`run_store.py` ほかの製品コードは変更なし
-- 未完了: ST-32b の CI 実測、CI ジョブの追加（`.github/workflows/test.yml` は HO 対象なので Human が適用）、第 3 便の独立レビュー、Linux での ST-55、保存データの棚卸し、`project_run_evidence` の生の `TypeError` 2 件
+- 未完了: ST-32b の CI 実測、CI ジョブの追加（`.github/workflows/test.yml` は HO 対象なので Human が適用）、Linux での ST-55、保存データの棚卸し、`project_run_evidence` の生の `TypeError` 2 件
 
-plan で決まっておらず、解釈で決めた点（1〜6 は進行役が確認済み。7〜9 は実装中に決めたもので**未確認**）:
+### 第 3 便の追補（`adaec254`、`4828211c` の独立レビューへの対応。計測コードの守りだけ）
+
+**ST-32b の CI は未実施のまま。** 計測の形・標本数・しきい値・区分は変えていない。
+
+- 終了コード: import とモジュール直下の組み立ての失敗も 2（traceback は出る）。例外は `perf_run_store.py` 自身の構文エラーで、Python が実行前に 1 で終わる。`test_run_store` が同じファイルを import するので、そちらで落ちる
+- 途中で失敗した群: error 行に group / shape / path / n / seconds を残す。200 ms を超えた値があれば、最終行の `errors_above_limit` に最大値を出す。群は欠けた扱い（2）のまま
+- fixture の assert: 密な event 1 件の tail は、conflict 記録の後にちょうど 4,095 要素（commit 形の履歴にも効く）。最大の terminal Decision は、`inputs` が 2 文字以下の ref 256 件で、要素数が上限の bytes から計算した最大に一致する。軽くした fixture がそれぞれ拒否されることを確認
+- 同時 load: 2 つの呼び出しの区間が重ならなければエラー（2）。手元では 2 形 × 100 組がすべて重なった
+- conflict の標本: 経過時間を確定した後に traceback を切り、循環参照を残さない
+- meta: `tmpdir` と `tmpdir_filesystem`（Linux は `/proc/mounts`。macOS では null）。Linux での実際の値は未確認
+- テスト: 9 件追加（実装前に落ちることを確認）。変異 15/15 を検出し、検出できない変異はなし
+- 試走（2 標本、`RUN_STORE_PERF_GATE=0`、記録のみ）: 124 群がそろい、エラー 0、exit 0、29.3 秒。全群の fixture の値は前回の試走と同じ
+- `test_run_store` 168 件 OK（64.6 秒）。TA-70 / TA-93 / TA-122 は PASS
+
+plan で決まっておらず、解釈で決めた点（1〜6 は進行役が確認済み。7〜9 は実装中に決め、独立レビューで「そのままでよい」と確認済み）:
 
 1. 密な tail でない形の checkpoint は、書き込み 1 件の後も前進しない範囲で tail が最長になる位置に置く
 2. 大きな `plan_contract_bound` は 1 commit の上限の 2 MiB ちょうど。測るのは load だけ
@@ -260,6 +274,7 @@ Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。2026-12-23 の
 | 2026-12-26 12:33 | exec | 第 1 便の実装とローカル検証が完了（`984ffc4f`）。push 前の差分照合待ち。ST-59b と ST-53c の schema 4 部分は第 2 便 |
 | 2026-12-26 16:24 | exec | 第 2 便（便 2A `27adf94e`、便 2B `1d3e325a`）の実装とローカル検証が完了。push 前の差分照合待ち。ST-32b と CI は第 3 便 |
 | 2026-12-26 18:19 | exec | 第 3 便（C0〜C5、`c240c7cf` まで）の計測コードと手元の試走が完了。ST-32b は CI 未実施。独立レビュー待ち（push 前） |
+| 2026-12-26 19:24 | exec | 第 3 便の追補（`adaec254`、計測コードの守り）が完了。ST-32b は CI 未実施。確認待ち（push 前） |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 

@@ -13,7 +13,7 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 exec
 
-> **2026-12-26 JST 現在**: Human C-3 は APPROVED（2026-12-25、`plan_hash` = plan.md の SHA-256 `b785f5ff…`）。第 1 便（main `79a03f1f` の取り込み、#1391 側の変更）と第 2 便（便 2A: schema "4" を含む store の変更、便 2B: 凍結 fixture・要素数の上限・終了までの予約）に続き、第 3 便（ST-32b の計測コードと手元の試走）まで commit 済み（独立レビュー待ち、push 前）。**ST-32b はコードあり、CI は未実施**。詳細は `status.md` の先頭の節。
+> **2026-12-26 JST 現在**: Human C-3 は APPROVED（2026-12-25、`plan_hash` = plan.md の SHA-256 `b785f5ff…`）。第 1 便（main `79a03f1f` の取り込み、#1391 側の変更）と第 2 便（便 2A: schema "4" を含む store の変更、便 2B: 凍結 fixture・要素数の上限・終了までの予約）に続き、第 3 便（ST-32b の計測コードと手元の試走）と、その独立レビューへの追補（`adaec254`）まで commit 済み（追補の確認待ち、push 前）。**ST-32b はコードあり、CI は未実施**。詳細は `status.md` の先頭の節。
 
 > **2026-12-24 JST 時点（4 回目の改訂、履歴）**: `77cfa65f` の独立レビューの指摘 6 件を R-220〜R-225 として plan 一式に反映した。設計・上限・200 ms は変えていない。普通の値だけの大きな commit と ST-32b の残りの計測を「合否あり」にした。147 ms は最小値からの換算で、p95 では約 267〜302 ms になるため、CI で不合格になる可能性がある。C-3・実装は未承認。確認事項 9 件は plan.md 冒頭の「For the Human at C-3」。この改訂自体の独立レビューは未実施。
 
