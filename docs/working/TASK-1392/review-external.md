@@ -858,3 +858,21 @@ Three lanes (product code, measurement, specification and records), each finding
 | R-227 | accepted, open | handoff §2 | workflow = HO path |
 | R-228 | deferred | handoff §3 | |
 | R-229 / R-230 | reflected | (handoff commit, 2026-12-27) | |
+
+## Independent review of the handoff and the PR text (2026-12-27 / reviewed head `d0292873`)
+
+Two reviewers, documents only. **Major 3, minor 4** after merging duplicates; no defect in the product code. The author received the organizer's list of corrections, not the reports. The list gives the total of 3 major but not which findings they are, so the severity per row is the author's reading. Each finding was checked against plan.md and the code before the correction, and all of them hold.
+
+| ID | severity | finding | evidence | disposition |
+|---|---|---|---|---|
+| R-231 | major | the unhalt procedure removes `.pending` for every reason, also for `CALLER_STOP`, without comparing the snapshot with an independent record. `halt_run` does not resolve a pending marker, so it can be the only sign of unknown durability | plan lines 90, 107, 109; `_write_halt`, `_resolve_pending` | corrected: `.pending` is looked at first and leads to the `DURABILITY_UNKNOWN` steps whatever the reason → handoff §5 |
+| R-232 | major | the directory flush before the marker is removed is asked for only after a restore | plan line 90 ("make the directory durable with a fresh flush, then remove the marker") | corrected: always flushed, and nothing is removed if it fails → handoff §5 |
+| R-233 | major | "remove only the store and its tests" after the merge breaks CI: `StateOwnerBoundaryTests.SCANNED` reads `run_store.py`, and the `run-store-latency` job runs `perf_run_store.py` | rehearsed on a `git archive` copy of `d0292873`: `test_delivery_v2` fails with 2 errors while the `SCANNED` entry stays, and passes (86 tests) without it; the job's command ends with exit code 2 | corrected with the full list, what stays at /2, and the migration condition → handoff §5, PR text. Other tests, the history check and the whole CI were not run |
+| R-234 | minor | `.halt.tmp` alone also halts the Run (`UNREADABLE`), but the procedure does not name it | plan line 85; `_check_halt` | corrected → handoff §5 |
+| R-235 | minor | the window in which a crash always needs a Human is given as "pending write to directory flush". It runs from the snapshot replace to the end of the pending removal | plan lines 101, 106, 113; `_replace`, `_resolve_pending` | corrected → handoff §2, todo. Older rows of this file keep their wording |
+| R-236 | minor | the bound for `RuntimeBusy` (`MAX_BUSY_RETRIES`) and the action beyond both bounds are missing | plan lines 191 / 192 | corrected → handoff §5 |
+| R-237 | minor | the content of the terminal Decision, and that `decision_core.decide()` cannot build it, are missing | plan line 202 | corrected; the Human still confirms the reason before #1395 uses it → handoff §5 |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-231〜R-237 | reflected | (document correction commit, 2026-12-27) | the correction itself has had no independent review |

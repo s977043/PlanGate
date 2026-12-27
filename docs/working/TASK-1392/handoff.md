@@ -81,7 +81,7 @@ Critical と major はない。
 - **改ざん**: root に書ける者による snapshot と marker の改変。ハッシュを計算し直して prefix を変えると、`1e400` が `inf` として読まれる
 - **クラッシュ**: 実際の OS クラッシュと電源断は未確認。電源断は、デバイスが flush を守る範囲だけ
 - **flush エラー**: macOS と Linux 4.13 未満では、別の Run がディレクトリの flush エラーを先に受け取ることがある
-- **可用性**: 共有ディレクトリの I/O エラー 1 回で、動いている Run がすべて止まりうる。pending の書き込みから directory flush の完了までに落ちた Run は、必ず Human の確認待ちになる。lock を持ったまま固まった処理があると、`halt_run` も `RuntimeBusy` になり続ける
+- **可用性**: 共有ディレクトリの I/O エラー 1 回で、動いている Run がすべて止まりうる。snapshot を置き換えてから `.pending` の削除が終わるまでに落ちた Run は、データが無事でも Human の確認待ちになる。置き換えの前に落ちた場合は、次の呼び出しが `.pending` を消して続行する。lock を持ったまま固まった処理があると、`halt_run` も `RuntimeBusy` になり続ける
 - **root の差し替え**: lock の後に 1 回だけ照合する。その後の移動・差し替えは運用の誤りとして扱う
 - **再帰の上限**: 呼び出し元のスタックが上限に近いと、load は `SnapshotInvalid`、書き込みは生の `RecursionError` か `ValidationRejected` になる。snapshot は変わらない
 - **`event_ref` の先回り**: 将来の event の `event_ref` を証拠として先に登録すると、その event は拒否される。書き込みの権限が要る
@@ -127,10 +127,10 @@ CI の実測で合否ありの形がすべて 200 ms に収まったので、`MA
 
 正本は plan.md の「Retry after a lost response」の表。
 
-- **回復**: 応答の消失・自分の crash・`StateConflict`・`RunAlreadyExists` では、送った内容を捨て、`load_run` してから次の操作を導き直す（`MAX_REDERIVE_PER_POSITION` 回まで）。古い draft を新しいトークンで再送しない。`RuntimeBusy` は同じ呼び出しを再試行する
+- **回復**: 応答の消失・自分の crash・`StateConflict`・`RunAlreadyExists` では、送った内容を捨て、`load_run` してから次の操作を導き直す（`position` が進まない間は `MAX_REDERIVE_PER_POSITION` 回まで）。古い draft を新しいトークンで再送しない。`RuntimeBusy` は待って同じ呼び出しを再試行する（連続 `MAX_BUSY_RETRIES` 回まで）。どちらも上限を超えたら `halt_run(CALLER_STOP)`
 - **Run がないとき**: `create_run` してよいのは、一度も作成・読み込みに成功していない `run_id` だけ。それ以外は `halt_run(RUN_MISSING)`
 - **停止の完了**: `halt_run` が成功したときだけ（R-226 の例外に注意）。`RuntimeBusy` は `MAX_HALT_BUSY_RETRIES` 回まで再試行し、証拠が原因の `ValidationRejected` は `evidence = null` で 1 回だけやり直す。それでも失敗したら自動で再開せず、Human に渡す
-- **容量の上限**: `VERIFYING` / `DIAGNOSING` / `PR_CONVERGING` では、終了の Decision を #1395 が自分で組み立てる。直前の Decision より新しい ref を引用する。ほかの 4 つの state と `create_run` では `halt_run(CALLER_STOP)`。停止した Run に Terminal Outcome はなく、RunEvidence は `partial`
+- **容量の上限**: `VERIFYING` / `DIAGNOSING` / `PR_CONVERGING` では、終了の Decision を #1395 が自分で組み立てる: `action = stop`、`outcome = HUMAN_ESCALATED`、`stop_reasons = [BUDGET_EXHAUSTED]`。`decision_core.decide()` では作れない（容量の入力がなく、必須の検証結果がないと `DecisionError` になる）。直前の Decision より新しい ref を引用する。ほかの 4 つの state と `create_run` では `halt_run(CALLER_STOP)`。停止した Run に Terminal Outcome はなく、RunEvidence は `partial`
 - **`continue` の直後の終了**: 先に証拠 1 件を 4,096 bytes・64 要素以内で書く。拒否されたら、最小の形（ref は 1 件まで、id は 71 文字まで）で 1 回だけやり直す
 - **それ以外の結果**: すべて `halt_run(CALLER_STOP)`。`RunHalted` なら何もせず止まる
 - **終了の理由**: `BUDGET_EXHAUSTED` を推奨（R-188）。個別に確認した記録はないので、#1395 で使う前に Human に確かめる
@@ -143,12 +143,21 @@ CI の実測で合否ありの形がすべて 200 ms に収まったので、`MA
 
 ### Human の停止解除手順
 
-1. 理由ごとに確かめる
-   - `CALLER_STOP`: 原因が解消したこと
-   - `RUN_MISSING`: 既知の写しから復元するか、その `run_id` を捨てる。作り直させるために marker を消さない
-   - `DURABILITY_UNKNOWN` / `UNREADABLE` / `.pending` だけが残っている: 独立した記録と snapshot を照合する
-2. 復元した snapshot は、ファイルを flush してからディレクトリを flush する
-3. `.halt` と、残っていれば `.pending` / `.pending.tmp` を消し、もう一度ディレクトリを flush する
+正本は plan.md の「Human unhalt procedure」。Run を動かす側を止めてから行う。停止の印は `.halt` と `.halt.tmp` で、`.halt.tmp` だけが残っていても停止扱いになる（理由は `UNREADABLE`）。
+
+**先に `.pending` の有無を見る。** 残っていれば、`halt` の理由にかかわらず、下の B で扱う。snapshot が永続化されたか分からないことを示す唯一の印のことがあるので、照合の前に消さない。
+
+- **A. `CALLER_STOP` で、`.pending` がない**
+  1. 停止の原因が解消したことを確かめる
+  2. 停止の印だけを消し、ディレクトリを flush する
+- **B. `DURABILITY_UNKNOWN` / `UNREADABLE` / `.pending` が残っている**（停止の印がない場合も含む）
+  1. 独立した記録と snapshot を照合する。合わなければ、既知の写しから復元する（古い状態を受け入れることになる）。理由が `CALLER_STOP` なら原因の解消も確かめる。`RUN_MISSING` なら、復元しない限り何も消さない
+  2. 復元した場合は、snapshot のファイルを flush する
+  3. 復元の有無によらず、ディレクトリを flush する。**失敗したら、何も消さずに止める**
+  4. 停止の印と、残っていれば `.pending` / `.pending.tmp` を消す
+  5. もう一度ディレクトリを flush する
+- **C. `RUN_MISSING` で、`.pending` がない**
+  - 既知の写しから復元したら、B の 2 から進める。復元しないなら、その `run_id` を捨てて印を残す。作り直させるために印を消さない
 
 ### 触れないでほしいファイル
 
@@ -159,8 +168,20 @@ CI の実測で合否ありの形がすべて 200 ms に収まったので、`MA
 ### 次に手を入れるなら
 
 - `MAX_SNAPSHOT_NODES` を下げると、保存済みの snapshot が読めなくなりうる。Human の判断が要る
-- merge の後に戻すときは、store とそのテストだけを外す。PR 全体の revert は #1391 の履歴の検査で落ちる。使っている `runtime_root` を Human が名指しする
 - 性能に関わる変更では、CI のジョブの緑ではなく `verdict` 行を見る
+
+### merge の後に戻すとき
+
+戻すかどうかは、毎回 Human が、使っている `runtime_root` を名指しして決める。テスト以外の root に schema "4" の snapshot があれば、そのままは戻せない。先に移行を用意する。
+
+1. 外すもの（同じ変更で）
+   - `scripts/ai-loop-v2/` の `run_store.py`、`test_run_store.py`、`perf_run_store.py`、`fixtures/snapshot_v4_frozen.json`
+   - `tests/extras/ta-122-ai-loop-v2-run-store.sh`
+   - `test_delivery_v2.py` の `StateOwnerBoundaryTests.SCANNED` にある `run_store.py` の項目。残すとテストが落ちる
+   - `.github/workflows/test.yml` の `run-store-latency` ジョブ。HO 対象なので Human が外す。残すと `perf_run_store.py` がなくて失敗する
+2. 残すもの: `run_event.py`、`VALIDATOR_REF`、`validator_vectors.json`（/2 のまま）。PR 全体の revert は #1391 の履歴の検査で落ちる
+
+確かめたこと（2026-12-27、`d0292873` の写し）: `test.yml` 以外の 1 を外すと `test_delivery_v2` の 86 件が通り、`SCANNED` の項目を残すと落ちる。`docs/working/` を除いて残る参照は、`test.yml` のジョブと、`test_decision_engine.py` の import 検査用の文字列（ファイルは読まない）だけ。未確認: ほかのテスト、履歴の検査、CI 全体。
 
 ### 参照リンク
 

@@ -102,7 +102,7 @@ verify（L-0 / V-1〜V-4）
 | test-cases.md | exec, review | テストケース定義（ST-01〜ST-66 と ST-32b の計測表。取り下げた ST は冒頭の注記を参照） |
 | review-self.md | C-3, review | C-1 結果（最新の節が有効） |
 | handoff.md | review, 引き継ぎ | 判定、既知課題と残存リスク、#1395 への引き継ぎ（draft） |
-| review-external.md | C-3, review | R-001〜R-230、Human 決定、残存脅威モデル（追記専用） |
+| review-external.md | C-3, review | R-001〜R-237、Human 決定、残存脅威モデル（追記専用） |
 | evidence/st32b/README.md | review | ST-32b の CI 実測の要約と生の値 |
 | evidence/node-bound/summary.md | C-3, review | 要素数の上限の計算と、R-162〜R-218 のローカル計測の要約 |
 | current-state.md | status, 復旧 | 現在状態スナップショット |

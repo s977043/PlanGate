@@ -13,6 +13,7 @@
   - `test.yml` の計測ジョブは Human が採用を決め（「推奨案で採用」、2026-12-27）、Human がパッチの適用と commit を行った（`10393f48`）。push は Human の「更新して」を受けて進行役が実行。CI は 16 件すべて成功
   - この節の commit は未 push。`10393f48` の後に変えたのは `docs/working/TASK-1392/` だけ
 - 最終の独立レビュー（head `10393f48`、3 観点と別担当の検証）: critical / major は 0。R-226〜R-230 を `review-external.md` に記録した。R-226（`halt_run` の成功と永続化）は、直すなら plan の改訂が要るので Human が判断する
+- handoff と PR 本文の独立レビュー（head `d0292873`、2 名）: major 3、minor 4。製品コードの不具合はない。停止解除の手順、merge 後の戻し方などを直し、R-231〜R-237 として記録した。戻し方は写しで `test_delivery_v2` だけを確かめた。直した後の独立レビューは未実施
 - #1329 の範囲を最終の差分で測り直した: M-1 と M-2 は変化なし。M-3 で増えるのは `run_store.py`、`test_run_store.py`、`fixtures/snapshot_v4_frozen.json`。canon（`docs/ai/ai-loop-v2/`）の変更はない
 - **V-1: 条件付き PASS**（`handoff.md` §1。13 基準中 12 件 PASS、1 件 WARN）
 - `bin/plangate doctor --check-settings` は **FAIL**（この worktree に `.claude/settings.json` がない）。タスクロックにより、V-1 と handoff は完了扱いにしない。解消は Human の `sh scripts/apply-claude-settings.sh`
@@ -296,6 +297,7 @@ Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。2026-12-23 の
 | 2026-12-26 19:24 | exec | 第 3 便の追補（`adaec254`、計測コードの守り）が完了。ST-32b は CI 未実施。確認待ち（push 前） |
 | 2026-12-27 18:36 | verify（L-0 / V-1〜V-4） | `10393f48` の CI で ST-32b が合格。65,536 を確定し、ST-32 / 32a の BLOCKED を解除 |
 | 2026-12-27 18:50 | verify（L-0 / V-1〜V-4） | 最終レビュー（critical / major 0）と CI の証拠を記録し、`handoff.md` を draft で作成。V-1 は **条件付き PASS**。settings のタスクロックが FAIL |
+| 2026-12-27 19:10 | verify（L-0 / V-1〜V-4） | handoff と PR 本文の独立レビュー（major 3、minor 4）を反映。V-1 の判定は変わらない |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 
