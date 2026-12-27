@@ -839,3 +839,22 @@ Not verified: the ST-60g outcome for the node bound after a conflict (arithmetic
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-220〜R-225 | reflected | (independent review revision commit, 2026-12-24) | this revision itself has had no independent review |
+
+## Final independent review of the implementation (2026-12-27 / reviewed head `10393f48`)
+
+Three lanes (product code, measurement, specification and records), each finding checked by a separate reviewer. **Critical 0, major 0.** The author received the organizer's list, not the full report. R-226〜R-228 were read again in the code and the workflow before recording: the described behaviour is there. No code was changed.
+
+| ID | source | severity | finding | disposition |
+|---|---|---|---|---|
+| R-226 | product-1 | minor | when `halt_run` fails in the directory flush, `.halt` stays; the next `halt_run` sees it and returns success without a flush. A success therefore does not always mean that the stop is durable. This agrees with "already present" in the plan's list of `halt_run` outcomes (line 88), but not with "Stopping is complete only when `halt_run` succeeds" and "the stop is persisted by the halt marker" (lines 204 / 206). It matters only if an OS crash follows directly | not fixed in this PR, known issue. A fix needs a change of the plan text, so the Human decides → handoff §2 |
+| R-227 | measure-1 | minor | on a push to main the job compares only with the previous push, so after a cancelled measurement or a miss an unrelated push ends as "success without a measurement". It does not happen on a PR, which compares with the merge base | known issue. A green job is not evidence by itself: check the `verdict` line → handoff §2, `evidence/st32b/README.md` |
+| R-228 | measure-2 | info | a write path without a matching `Write` in the fixture would be timed as a load. None of the 124 groups does this today | V2 candidate (one check) → handoff §3 |
+| R-229 | spec-1 | minor | the records are older than the state of the branch | corrected in status / INDEX / current-state / todo |
+| R-230 | spec-2 | info | the same subject (the list gives one text for both) | corrected together with R-229 |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-226 | accepted, open | handoff §2 | Human decision |
+| R-227 | accepted, open | handoff §2 | workflow = HO path |
+| R-228 | deferred | handoff §3 | |
+| R-229 / R-230 | reflected | (handoff commit, 2026-12-27) | |
