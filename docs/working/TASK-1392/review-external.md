@@ -891,3 +891,22 @@ Not a reviewer round: findings from the second CI run of ST-32b and from checkin
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-238〜R-241 | reflected in the documents | (latency replan commit, 2026-12-28) | not implemented; needs Human C-3 on the new plan. The revision itself has had no independent review |
+
+## Independent review of `303bbcd1` (2026-12-28)
+
+Three lanes and a refutation pass, run by the organizer (Workflow run `wf_9afb0415-79e`). **Major 1, minor 6, info 1.** The author received the organizer's list, not the reports, and checked each finding against the code, on copies, or by recomputing before the correction. All of them hold. R-242 is a new failure class: until now the reviews of the halt marker looked at a stop that is not written, not at a failed stop that removes an existing one.
+
+| ID | severity | finding | evidence | disposition |
+|---|---|---|---|---|
+| R-242 | major | a Run halted only by `.halt.tmp` is no longer halted after a further `halt_run` fails: the failure path of `_write_halt` unlinks the entry although it was there before the call. Older than this revision | `run_store.py` `_write_halt`; reproduced on a copy with an empty file and a failing file flush, and with a dangling symlink without injection: `evidence/latency-replan/summary.md` §4 | only an entry that this call created is removed; an existing regular file is overwritten in place, an entry that cannot be opened stays → plan "Halt marker", flush failure table, item 13; ST-48n; LR-1 / LR-2; handoff §2 |
+| R-243 | minor | "same outcome as today" for `_walk_keys` is too wide: the recursive walk depends on the caller's stack, the iterative one does not | measured again: 989 / 489 / 189 → 997 levels with 0 / 500 / 800 extra frames, `adopt_prefix=True` only (the review measured 990 / 490 / 190 → 1,000; the offset is the harness): summary §3 | scope corrected, reason for /2 stated → plan "Speed-ups", item 11; ST-67; LR-5 |
+| R-244 | minor | the number of runs and which runs count are ambiguous, and the implementation review came after the CI runs | plan "fixing the value" of `303bbcd1`, item 12, LR-8 / LR-9 | one rule in plan "fixing the value": two runs, up to three more, five at most; document-only runs count, cancelled ones and runs with 2,048 events do not, code changes start again. Other places refer to it. The review is LR-7a, before LR-8 |
+| R-245 | minor | the alternatives of item 10 are not compared on the same basis, and the computed points are not stated | recomputed from the jsonl of run 2: 0.1631 / 0.1824 / 0.1778 s, residual 0.0114 s, largest error 0.0313 s | the same range for all three, and the points → plan item 10, "Event bound"; handoff §4 |
+| R-246 | minor | item 10 does not say that a stored Run above the new bound cannot be ended, and no test covers it | `_check_capacity` (write side only); 2,046-event file on a copy | item 10, ST-30g, LR-3 |
+| R-247 | minor | order and rollback of LR-1 / LR-3 / LR-6: numbers that depend on the bound were in LR-1 and LR-6 | todo of `303bbcd1` | LR-1 holds ST-48m / ST-48n / ST-67 only; ST-32 and ST-56e moved to LR-3; LR-3 and LR-6 are reverted together |
+| R-248 | minor | the local measurements quoted in the plan have no evidence file | — | `evidence/latency-replan/summary.md`, with the environment, the method and the summary values. The single durations were not kept, and the file says so |
+| R-249 | info | the commit estimate mixes two conversions | fit of the 18 single loads of run 2: 0.0204 s per 1,024 events; 0.1847 − 0.020 = about 0.165 s | plan "Commit margin". The row of the C-1 re-run in `review-self.md` keeps its wording |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-242〜R-249 | reflected in the documents | (review reflection commit, 2026-12-28) | not implemented; the reflection has not been checked by anyone but the author |

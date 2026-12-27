@@ -430,3 +430,23 @@ Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WA
 | independent review of this revision | WARN — not done |
 
 Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WARN items above visible (plan.md sha256 `53e08959d53135b32f2ba3f88df4a6ce851fb47e15316e67ffd7932d2433791a`).
+
+## C-1 simple re-run after the independent review of `303bbcd1` (2026-12-28)
+
+| item | result |
+|---|---|
+| the eight findings are reflected as R-242〜R-249, one row each; 200 ms, 40 samples, the judged / recorded groups, 8 MiB, 65,536 nodes, the input limits, the integrity checks and the proposed 1,024 events unchanged | PASS |
+| R-242: plan "Halt marker", flush failure table, item 13, ST-48n, LR-1 / LR-2 and handoff §2 agree; no step of the design unlinks an existing `.halt.tmp` | PASS (failure and fix seen on copies for the file flush and the symlink; write and rename faults not tried) |
+| R-243: "Speed-ups", item 11, ST-67 and LR-5 state the same scope; the reason for /2 is given | PASS on a copy; the implementation is judged by ST-67 |
+| R-244: the counting rule is stated only in plan "fixing the value"; item 12, ST-32b, the matrix and LR-8 agree with it (two to five runs); the implementation review (LR-7a) comes before the CI runs | PASS |
+| R-245 / R-249: the estimates were recomputed from the jsonl of run 2; the three alternatives use the same basis | PASS |
+| R-246 / R-247: item 10, ST-30g and LR-3 agree; tests that depend on the bound are in LR-3; LR-3 and LR-6 name each other for the rollback; every item has a checkpoint or a rollback | PASS |
+| R-248: the evidence states environment, method and summary values, and that the single durations were not kept | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): one judged p95 above 200 ms in any run; at most five runs | PASS |
+| append-only files only appended; R and ST references resolve; fences, table columns and links consistent; no local path (script check) | PASS |
+| judged load with 1,024 events | WARN — about 0.163〜0.175 s from a fit over run 2 (0.194 s with its largest error), not measured on CI |
+| judged commit at both limits | WARN — 0.1847 s in run 2, expected about 0.165 s, not measured |
+| recorded shapes, events a real Run needs, open Human items 5, 9 and 10〜13 | WARN — unchanged from the section above |
+| convergence | WARN — one new failure class (R-242); the reflection has not been checked by anyone but the author |
+
+Verdict: **PASS with WARN** — not a C-3 approval. After the check of this reflection it can be put to the Human with the WARN items above visible (plan.md sha256 `36fe89991919e0abb15f786918895cc39e5d29f39e0be56bc402c93fbb3350b9`).

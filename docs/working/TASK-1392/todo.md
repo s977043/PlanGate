@@ -48,7 +48,8 @@
 - [x] Human decision on the scope of the 200 ms verdict (2026-12-24); reflected with the re-review as R-202〜R-219
 - [x] Independent review of `77cfa65f` (2026-12-24); its six findings reflected as R-220〜R-225
 - [x] Revision 2026-12-28 after the miss of ST-32b run 2: reflected as R-238〜R-241 (documents only)
-- [ ] Independent review of the revision of 2026-12-28 (recommended before C-3; not done)
+- [x] Independent review of the revision of 2026-12-28 (`303bbcd1`): major 1, minor 6, info 1; reflected as R-242〜R-249
+- [ ] Check of the reflection of R-242〜R-249 by someone other than the author (not done)
 - [ ] 👤 **Human C-3 re-approval for the revision of 2026-12-28**: decide items 10〜13 of plan "For the Human at C-3" and issue `approvals/c3.json` with the new `plan_hash`. The approval of 2026-12-25 does not cover the new text. No implementation before it
 - [ ] Human check of plan "For the Human at C-3" (items 1〜9): the Human approved C-3 for the previous plan on 2026-12-25 (`approvals/c3.json`, `plan_hash` `b785f5ff…`). There is no record that the 9 items were confirmed one by one. Still to be settled by the Human before the use they concern: item 5 (stop reason, before #1395 uses it) and item 9 (stored v2 data, before any non-test use)
 - [x] Human C-3 re-approval for Replan B (2026-12-25, for the plan before the revision of 2026-12-28) — `approvals/c3.json` with the reflected plan's `plan_hash` (Human-issued)
@@ -98,24 +99,25 @@
 - [x] Q-2(b): adapter switch and fixture migration assigned to a separate #1395 PR.
 - [x] Preserve 4350e420 legacy entry points and verify TA-87 / TA-93 unchanged. Run TA-122 sequentially with the performance gate enabled. (all in the CI of `10393f48`)
 
-## Latency replan (2026-12-28, R-238〜R-241) — BLOCKED until the Human C-3 above
+## Latency replan (2026-12-28, R-238〜R-249) — BLOCKED until the Human C-3 above
 
 Owner: agent, unless marked 👤. In this order; LR-1 and LR-2 are RED first. No stored data is involved in any rollback, as long as no snapshot exists outside tests.
 
-- [ ] LR-1 RED (files: `test_run_store.py`, `test_incremental.py`): add ST-48m and ST-67, and set the expected numbers of ST-32 (1,023 events) and ST-56e (1,022 events, 16,353〜27,595 nodes). 🚩 ST-48m (a) and (b) fail on the present code because the second `halt_run` returns success without a flush; (c) passes. ST-67 passes with the recursive walk as its own reference and fails for a walk without the depth stop — rollback: revert the test commit
-- [ ] LR-2 `halt_run` (`run_store.py`, `_write_halt`): flush the directory when `.halt` already exists; a failure is `RuntimeUnwritable`. The two internal callers (`_replace`, `_resolve_pending`) keep ignoring the error. 🚩 ST-48 series green — rollback: revert this commit; existing markers stay valid
-- [ ] LR-3 `MAX_EVENTS_PER_RUN = 1024`. 🚩 ST-30, ST-56 and ST-60 series green; the largest Decision event is still 27,042 bytes — rollback: set it back to 2,048 (raising it never makes a stored Run unusable; then ST-32b misses again)
+- [ ] LR-1 RED (files: `test_run_store.py`, `test_incremental.py`): add ST-48m, ST-48n and ST-67, nothing else. 🚩 ST-48m (a) and (b) fail on the present code because the second `halt_run` returns success without a flush; (c) passes. ST-48n (a)〜(c) fail because the failed call removes `.halt.tmp`; (d) passes. ST-67 passes with the recursive walk as its own reference and fails for a walk without the depth stop — rollback: revert the test commit
+- [ ] LR-2 `halt_run` (`run_store.py`, `_write_halt`): flush the directory when `.halt` already exists; a failure is `RuntimeUnwritable` (R-240). On a failure, remove `.halt.tmp` only if this call created it (R-242). The two internal callers (`_replace`, `_resolve_pending`) keep ignoring the error. 🚩 ST-48 series green — rollback: revert this commit; existing markers stay valid
+- [ ] LR-3 `MAX_EVENTS_PER_RUN = 1024`, together with the tests that depend on it in `test_run_store.py`: ST-32 (1,023 events, padding 3,520 → about 7,640), ST-56e (1,022 events, 16,353〜27,595 nodes) and the new ST-30g. 🚩 ST-30 (incl. ST-30g), ST-32 / 32a (measure only), ST-56 and ST-60 series green; the largest Decision event is still 27,042 bytes — rollback: **revert together with LR-6**, back to 2,048 (raising it never makes a stored Run unusable; then ST-32b misses again)
 - [ ] LR-4 `_no_duplicates` through the `dict` length, lock poll 1 ms in both waits of `_lock`. 🚩 ST-14, ST-47, ST-55 / 55a green — rollback: revert this commit
-- [ ] LR-5 iterative `_walk_keys` in `run_event.py` (#1391-owned) with the depth stop. 🚩 ST-67, the golden vectors and the history check green; `VALIDATOR_REF` and `validator_vectors.json` unchanged — rollback: revert this commit; no version change is needed because no result changes
-- [ ] LR-6 fixtures for the new bound. `perf_run_store.py`: the event counts written as numbers (2,045, 1,019, 2,039) become values derived from `MAX_EVENTS_PER_RUN`. `test_run_store.py`: the padding of ST-32 (3,520 → about 7,640). 🚩 all 124 groups are built and reach the same bounds as before (event counts in test-cases "ST-32b measurement matrix"); measure-only run without errors — rollback: revert together with LR-3
+- [ ] LR-5 iterative `_walk_keys` in `run_event.py` (#1391-owned) with the depth stop. 🚩 ST-67, the golden vectors and the history check green; `VALIDATOR_REF` and `validator_vectors.json` unchanged — rollback: revert this commit; no version change is needed, because nothing #1392 can store and no golden vector is judged differently (the one difference, for direct callers with a deep stack, is in plan "Speed-ups", R-243)
+- [ ] LR-6 ST-32b fixtures for the new bound (`perf_run_store.py`): the event counts written as numbers (2,045, 1,019, 2,039) become values derived from `MAX_EVENTS_PER_RUN`. 🚩 all 124 groups are built and reach the same bounds as before (event counts in test-cases "ST-32b measurement matrix"); measure-only run without errors — rollback: **revert together with LR-3**
 - [ ] LR-7 local tests: `test_run_store`, `test_incremental`, `test_delivery_v2`, TA-70 / 87 / 93 / 122, one at a time — rollback: 不要（検証のみ）
-- [ ] LR-8 👤 push approved by the Human, then CI with ST-32b. Report every run with its CPU. Confirmed only by plan "fixing the value" (two passing runs, one on an EPYC 7763; at most three additional runs while all pass). **Any judged miss: stop and return to the Human, no rerun** — rollback: 不要（計測）
-- [ ] LR-9 independent review of the implementation, then update handoff, status and evidence — rollback: 不要（文書）
+- [ ] LR-7a independent review of the implementation, findings closed. Before the CI runs, because a change of the code or the fixtures starts the count of runs again — rollback: 不要（レビュー）
+- [ ] LR-8 👤 push approved by the Human, then CI with ST-32b. Which runs count, how many and when the values are confirmed: plan "fixing the value" (at most five runs). Report every run with its CPU. **Any judged miss: stop and return to the Human, no rerun** — rollback: 不要（計測）
+- [ ] LR-9 update handoff, status and evidence — rollback: 不要（文書）
 
 ## Review
 - [x] full CI (`10393f48`, 16 checks). `a89434c9`: the ST-32b job failed (run 52111162811)
 - [x] independent review of the implementation (`10393f48`, critical / major 0; R-226〜R-230)
 - [x] machine evidence (`evidence/st32b/`)
 - [ ] settings task lock: `doctor --check-settings` is FAIL in this worktree (Human: `sh scripts/apply-claude-settings.sh`)
-- [ ] Human review/merge boundary (R-226 is decided: fixed in this PR, LR-2)
+- [ ] Human review/merge boundary (R-226 is decided: fixed in this PR, LR-2, together with R-242)
 - [ ] handoff to #1395 (written: `handoff.md` §5; the "#1395 handoff" items above stay open until #1395 takes them over)

@@ -53,13 +53,14 @@ v1_release: ""
 
 ## 2. 既知課題一覧
 
-Critical はない。**major が 1 件、対応中**（R-238）。
+Critical はない。**major が 2 件、対応中**（R-238、R-242）。
 
 ### 最終レビューと CI で分かったもの
 
 | 課題 | Severity | 状態 | V2 候補か |
 |---|---|---|---|
 | R-238: 今のコード（event の上限 2,048）では、event 数・要素数・bytes が全部上限の履歴の同時 load が、遅い CPU で 200 ms を超える | **major** | 対応中。event の上限を 1,024 に下げ、処理を 3 点速くする改訂が C-3 待ち（plan「Event bound」「Speed-ups」）。収まるかは未計測 | No（この PR で直す） |
+| R-242: `.halt.tmp` だけで停止している Run で、次の `halt_run` が失敗すると（書き込みか flush の失敗、`.halt.tmp` が symlink）、失敗の処理が `.halt.tmp` を消し、**停止が解ける**。以前からの不具合 | **major** | **今回の改訂で直す**（C-3 の後に実装。今のコードにはまだ残っている）。それまで、`halt_run` が失敗した Run は「停止している」と見なさない | No（この PR で直す） |
 | R-226 / R-240: `halt_run` が directory flush に失敗しても `.halt` は残り、次の `halt_run` は flush せずに成功を返す。成功しても、停止が永続化済みとは限らない。直後に OS クラッシュが重なったときだけ影響する | minor | **今回の改訂で直す**（Human 決定 2026-12-28。C-3 の後に実装。今のコードにはまだ残っている） | No（この PR で直す） |
 | R-227: main への push では直前の push との差だけで計測の要否を決める。取り消された計測や超過の後に、無関係な push が「計測なしの成功」になる。PR では起きない | minor | open。緑だけを証拠にせず、`verdict` 行を確かめる | Yes（workflow は Human が適用） |
 | 記録のみの群が 200 ms を超えた（1 回目 3 群、2 回目 12 群）。2 回目の最大は、escape-packed non-ASCII keys, dense tail の同時 load 0.3765 秒と、both, keys, heavy history の commit 0.2726 秒（全部の値は [evidence](evidence/st32b/README.md)） | minor | accepted。plan は合否の対象にしていない（R-202）。遅くなるだけで、結果と整合性の検査は同じ。**見つけた形の値で、上限ではない** | No |
@@ -115,7 +116,7 @@ Critical はない。**major が 1 件、対応中**（R-238）。
 | 検証済み prefix の checkpoint | 全件の再検証 | 旧実装は CI で commit 0.263〜0.292 秒、同時 load 0.296〜0.300 秒だった。その代わり、prefix の event ごとの検証は commit 時の 1 回だけになる |
 | 200 ms の合否を、実際に使う形に限る | 最悪条件でも 200 ms を守る | 特殊な形は上限を下げても収まらない（R-202 / R-203）。**最初の依頼より狭い** |
 | 要素数 65,536、1 commit 8,192 要素・2 MiB、入れ子 12 段、整数 64 bit | 上限なし | 時間は bytes より要素数で決まる。今は通る入力の一部が拒否される。**65,536 は未確定** |
-| event の上限を 2,048 から 1,024 に下げる（C-3 待ち） | 1,536 にする、要素数を 49,152 に下げる、200 ms を緩める | 見積もりで余裕が最も大きい（約 0.163 秒。ほかは 0.182 / 0.178 秒）。200 ms は変えない。1 つの Run に入る event が半分になる |
+| event の上限を 2,048 から 1,024 に下げる（C-3 待ち） | 1,536 にする、要素数を 49,152 に下げる、200 ms を緩める | 見積もりで余裕が最も大きい（同時 load は約 0.163〜0.175 秒。1,536 は約 0.182〜0.194 秒、49,152 は約 0.178〜0.189 秒。未検証）。200 ms は変えない。1 つの Run に入る event が半分になる |
 
 ## 5. 引き継ぎ文書
 
@@ -123,7 +124,7 @@ Critical はない。**major が 1 件、対応中**（R-238）。
 
 ai-loop v2 の Run の状態と event を、1 ファイルの snapshot に安全に保存する `scripts/ai-loop-v2/run_store.py` を追加した。同時書き込み、途中のクラッシュ、壊れたファイル、容量の上限を扱う。**まだどこからも使われていない。** 既存の `delivery_runtime.py` は暫定ストアのままで、切り替えは #1395 の別 PR。
 
-**ST-32b（200 ms の合否）は不合格で、対応中。** CI の 1 回目は合格、2 回目は遅い CPU で 2 群が超えた。`MAX_SNAPSHOT_NODES` = 65,536 を含め、暫定値はどれも確定していない。plan を改訂し、C-3 を待っている。実装はまだ。PR #1672 は Draft で、merge は Human が判断する。
+**ST-32b（200 ms の合否）は不合格で、対応中。** CI の 1 回目は合格、2 回目は遅い CPU で 2 群が超えた。`MAX_SNAPSHOT_NODES` = 65,536 を含め、暫定値はどれも確定していない。plan を改訂し、独立レビューの指摘（R-242〜R-249、major 1）も反映して、C-3 を待っている。反映の後の再確認と実装はまだ。PR #1672 は Draft で、merge は Human が判断する。
 
 ### #1395 への引き継ぎ
 
@@ -131,7 +132,7 @@ ai-loop v2 の Run の状態と event を、1 ファイルの snapshot に安全
 
 - **回復**: 応答の消失・自分の crash・`StateConflict`・`RunAlreadyExists` では、送った内容を捨て、`load_run` してから次の操作を導き直す（`position` が進まない間は `MAX_REDERIVE_PER_POSITION` 回まで）。古い draft を新しいトークンで再送しない。`RuntimeBusy` は待って同じ呼び出しを再試行する（連続 `MAX_BUSY_RETRIES` 回まで）。どちらも上限を超えたら `halt_run(CALLER_STOP)`
 - **Run がないとき**: `create_run` してよいのは、一度も作成・読み込みに成功していない `run_id` だけ。それ以外は `halt_run(RUN_MISSING)`
-- **停止の完了**: `halt_run` が成功したときだけ（今のコードには R-226 の例外がある。LR-2 の実装の後は、成功なら flush 済み）。`RuntimeBusy` は `MAX_HALT_BUSY_RETRIES` 回まで再試行し、証拠が原因の `ValidationRejected` は `evidence = null` で 1 回だけやり直す。それでも失敗したら自動で再開せず、Human に渡す
+- **停止の完了**: `halt_run` が成功したときだけ（今のコードには R-226 の例外がある。LR-2 の実装の後は、成功なら flush 済みで、失敗しても前からの停止は解けない）。`RuntimeBusy` は `MAX_HALT_BUSY_RETRIES` 回まで再試行し、証拠が原因の `ValidationRejected` は `evidence = null` で 1 回だけやり直す。それでも失敗したら自動で再開せず、Human に渡す
 - **容量の上限**: `VERIFYING` / `DIAGNOSING` / `PR_CONVERGING` では、終了の Decision を #1395 が自分で組み立てる: `action = stop`、`outcome = HUMAN_ESCALATED`、`stop_reasons = [BUDGET_EXHAUSTED]`。`decision_core.decide()` では作れない（容量の入力がなく、必須の検証結果がないと `DecisionError` になる）。直前の Decision より新しい ref を引用する。ほかの 4 つの state と `create_run` では `halt_run(CALLER_STOP)`。停止した Run に Terminal Outcome はなく、RunEvidence は `partial`
 - **`continue` の直後の終了**: 先に証拠 1 件を 4,096 bytes・64 要素以内で書く。拒否されたら、最小の形（ref は 1 件まで、id は 71 文字まで）で 1 回だけやり直す
 - **それ以外の結果**: すべて `halt_run(CALLER_STOP)`。`RunHalted` なら何もせず止まる
