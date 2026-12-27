@@ -450,3 +450,15 @@ Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WA
 | convergence | WARN — one new failure class (R-242); the reflection has not been checked by anyone but the author |
 
 Verdict: **PASS with WARN** — not a C-3 approval. After the check of this reflection it can be put to the Human with the WARN items above visible (plan.md sha256 `36fe89991919e0abb15f786918895cc39e5d29f39e0be56bc402c93fbb3350b9`).
+
+## C-1 simple re-run after the check of `5b70a86f` (2026-12-28)
+
+| item | result |
+|---|---|
+| R-250〜R-253 are reflected, wording only; design, numbers and limits unchanged | PASS |
+| R-250 / R-251: plan "fixing the value", item 12 and LR-8 agree on incomplete runs and on the five runs | PASS |
+| R-252 / R-253: plan "Halt marker" and ST-67; the outcomes for the cyclic list were run on copies with both walks | PASS |
+| append-only files only appended; references, tables, links and local paths (script check) | PASS |
+| WARN items of the section above | WARN — unchanged, except that the reflection of R-242〜R-249 has now been checked by others (critical / major 0); the organizer compares the wording of R-250〜R-253 |
+
+Verdict: **PASS with WARN** — not a C-3 approval (plan.md sha256 `73fb2237e2f1111cda3cea7ecc4533c904302b9b08bf4c1862b12592d0880fa2`).

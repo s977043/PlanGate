@@ -11,14 +11,16 @@
 - 改訂の内容（R-238〜R-241）: event の上限 2,048 → 1,024、処理の高速化 3 点、`halt_run` が印のあるときも flush する修正、値の確定条件の厳格化。200 ms・標本数・合否の区分・ほかの上限は変えていない
 - 見込みは同時 load が約 0.163〜0.175 秒、commit が約 0.165 秒（2 回目の値への当てはめ、**未検証**）
 - plan.md が変わったので、2026-12-25 の C-3（`b785f5ff…`）は無効。新しい SHA-256 は `review-self.md` の最後の節
-- **独立レビューは実施済み**（`303bbcd1`、3 観点と反証）: major 1、minor 6、info 1。すべて確かめて R-242〜R-249 として反映した（07:10）。major は R-242: `.halt.tmp` だけで停止している Run で `halt_run` が失敗すると停止が解ける（以前からの不具合。LR-2 で直す）。**反映の後の、作成者以外による再確認は未実施**
+- **独立レビューは実施済み**（`303bbcd1`、3 観点と反証）: major 1、minor 6、info 1。すべて確かめて R-242〜R-249 として反映した（07:10）。major は R-242: `.halt.tmp` だけで停止している Run で `halt_run` が失敗すると停止が解ける（以前からの不具合。LR-2 で直す）。
+- **反映の再確認も実施済み**（`5b70a86f`、作成者以外の 2 名と反証）: critical / major 0、minor 2、info 2。文言 4 点を R-250〜R-253 として直した（07:25）。この 4 点の修正は進行役が照合する
 - 簡易 C-1: 反映の後にやり直し、PASS with WARN（`review-self.md`）
 - 手元の計測の要約は `evidence/latency-replan/summary.md`（1 回ごとの値は残っていない）
 - 変えたのは `docs/working/TASK-1392/` の文書だけ。コード・テスト・workflow は `10393f48` のまま。commit は未 push
 
 ### 残タスク
 
-- [ ] R-242〜R-249 の反映の再確認（作成者以外）
+- [x] R-242〜R-249 の反映の再確認（作成者以外）
+- [ ] R-250〜R-253 の文言の照合（進行役）
 - [ ] 改訂した plan の Human C-3（plan「For the Human at C-3」の項目 10〜13）。それまで実装は BLOCKED
   - `blocker`: 新しい `plan_hash` の `approvals/c3.json` がない / `owner`: human / `unblock_condition`: C-3 APPROVED
 - [ ] 実装 LR-1〜LR-9（`todo.md`「Latency replan」）

@@ -49,7 +49,8 @@
 - [x] Independent review of `77cfa65f` (2026-12-24); its six findings reflected as R-220〜R-225
 - [x] Revision 2026-12-28 after the miss of ST-32b run 2: reflected as R-238〜R-241 (documents only)
 - [x] Independent review of the revision of 2026-12-28 (`303bbcd1`): major 1, minor 6, info 1; reflected as R-242〜R-249
-- [ ] Check of the reflection of R-242〜R-249 by someone other than the author (not done)
+- [x] Check of the reflection of R-242〜R-249 (`5b70a86f`) by two reviewers other than the author, with a refutation pass: critical / major 0, minor 2, info 2; reflected as R-250〜R-253
+- [ ] The organizer compares the wording of R-250〜R-253 with the findings
 - [ ] 👤 **Human C-3 re-approval for the revision of 2026-12-28**: decide items 10〜13 of plan "For the Human at C-3" and issue `approvals/c3.json` with the new `plan_hash`. The approval of 2026-12-25 does not cover the new text. No implementation before it
 - [ ] Human check of plan "For the Human at C-3" (items 1〜9): the Human approved C-3 for the previous plan on 2026-12-25 (`approvals/c3.json`, `plan_hash` `b785f5ff…`). There is no record that the 9 items were confirmed one by one. Still to be settled by the Human before the use they concern: item 5 (stop reason, before #1395 uses it) and item 9 (stored v2 data, before any non-test use)
 - [x] Human C-3 re-approval for Replan B (2026-12-25, for the plan before the revision of 2026-12-28) — `approvals/c3.json` with the reflected plan's `plan_hash` (Human-issued)
@@ -111,7 +112,7 @@ Owner: agent, unless marked 👤. In this order; LR-1 and LR-2 are RED first. No
 - [ ] LR-6 ST-32b fixtures for the new bound (`perf_run_store.py`): the event counts written as numbers (2,045, 1,019, 2,039) become values derived from `MAX_EVENTS_PER_RUN`. 🚩 all 124 groups are built and reach the same bounds as before (event counts in test-cases "ST-32b measurement matrix"); measure-only run without errors — rollback: **revert together with LR-3**
 - [ ] LR-7 local tests: `test_run_store`, `test_incremental`, `test_delivery_v2`, TA-70 / 87 / 93 / 122, one at a time — rollback: 不要（検証のみ）
 - [ ] LR-7a independent review of the implementation, findings closed. Before the CI runs, because a change of the code or the fixtures starts the count of runs again — rollback: 不要（レビュー）
-- [ ] LR-8 👤 push approved by the Human, then CI with ST-32b. Which runs count, how many and when the values are confirmed: plan "fixing the value" (at most five runs). Report every run with its CPU. **Any judged miss: stop and return to the Human, no rerun** — rollback: 不要（計測）
+- [ ] LR-8 👤 push approved by the Human, then CI with ST-32b. Which runs count, how many and when the values are confirmed: plan "fixing the value" (at most five runs to reach the confirmation). Report every run with its CPU. **Any judged miss: stop and return to the Human, no rerun** — rollback: 不要（計測）
 - [ ] LR-9 update handoff, status and evidence — rollback: 不要（文書）
 
 ## Review

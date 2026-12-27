@@ -910,3 +910,19 @@ Three lanes and a refutation pass, run by the organizer (Workflow run `wf_9afb04
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-242〜R-249 | reflected in the documents | (review reflection commit, 2026-12-28) | not implemented; the reflection has not been checked by anyone but the author |
+
+## Check of the reflection `5b70a86f` (2026-12-28)
+
+Two reviewers other than the author and a refutation pass, run by the organizer. **Critical / major 0, minor 2, info 2.** The organizer also reports that ST-48m and ST-48n, including the write and rename faults, were implemented on a copy: they fail on the present code and pass after the fix (macOS only, not a test of this repository; the author has not seen the output).
+
+| ID | severity | finding | evidence | disposition |
+|---|---|---|---|---|
+| R-250 | minor | the rule does not say what a judged miss inside an incomplete or cancelled run means | `perf_run_store.py` `judge`: `judged_above_limit` is filled although the result is `incomplete` | not counted for the confirmation, but a fully measured judged group above 200 ms is a miss and returns to the Human → plan "fixing the value" |
+| R-251 | minor | it is unclear whether runs started by later pushes are among the five, and item 12 leaves out their cost | plan "fixing the value" and item 12 of `5b70a86f` | the five are the runs to reach the confirmation; document-only runs before it are among them, runs after it are not, but are reported and a miss returns to the Human; cost per later push added → plan, item 12, LR-8 |
+| R-252 | info | overwriting `.halt.tmp` loses the reason and evidence it held | plan "Halt marker" | stated; only `.halt` keeps the first reason |
+| R-253 | info | ST-67 names one outcome for the cyclic list, but it depends on the function | run by the author on copies: `finalize_event` `RecursionError`, `resume_stream` `EventContractError`, the same with both walks | ST-67 |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-242〜R-249 | reflection checked | `5b70a86f` | by two reviewers other than the author; not implemented |
+| R-250〜R-253 | reflected in the documents | (wording commit, 2026-12-28) | the organizer compares the wording; needs Human C-3 |
