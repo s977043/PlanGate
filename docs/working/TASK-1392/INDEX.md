@@ -1,6 +1,6 @@
 # TASK-1392 INDEX
 
-> 最終更新: 2026-12-26
+> 最終更新: 2026-12-27
 > 更新契約: `.claude/rules/working-context.md`「INDEX.md（L0 索引）の鮮度契約」に従い、
 > plan 完了時に生成し、**以降はフェーズ遷移のたびに更新する**
 > （C-3 承認 / plan 確定反映・再編集 / exec 完了 / V-1 判定確定 / WF-05 発行 / BLOCKED 化・解除）。
@@ -11,9 +11,11 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 ## 現在のフェーズ
 
-exec
+verify（L-0 / V-1〜V-4）
 
-> **2026-12-26 JST 現在**: Human C-3 は APPROVED（2026-12-25、`plan_hash` = plan.md の SHA-256 `b785f5ff…`）。第 1 便（main `79a03f1f` の取り込み、#1391 側の変更）と第 2 便（便 2A: schema "4" を含む store の変更、便 2B: 凍結 fixture・要素数の上限・終了までの予約）に続き、第 3 便（ST-32b の計測コードと手元の試走）と、その独立レビューへの追補（`adaec254`）まで commit 済み（追補の確認待ち、push 前）。**ST-32b はコードあり、CI は未実施**。詳細は `status.md` の先頭の節。
+> **2026-12-27 JST 現在**: V-1 は**条件付き PASS**（`handoff.md` §1、draft）。ST-32b は `10393f48` の CI で合格し、要素数の上限 65,536 は確定。最終レビューは critical / major 0。残る条件は、リポジトリの外の保存データの棚卸し（テスト以外での利用と rollout は不可）と、settings のタスクロック（`doctor --check-settings` が FAIL）。plan.md は `b785f5ff…` のままで、C-3 の `plan_hash` と一致。詳細は `status.md` の先頭の節。
+
+> **2026-12-26 JST 時点（履歴）**: Human C-3 は APPROVED（2026-12-25、`plan_hash` = plan.md の SHA-256 `b785f5ff…`）。第 1 便（main `79a03f1f` の取り込み、#1391 側の変更）と第 2 便（便 2A: schema "4" を含む store の変更、便 2B: 凍結 fixture・要素数の上限・終了までの予約）に続き、第 3 便（ST-32b の計測コードと手元の試走）と、その独立レビューへの追補（`adaec254`）まで commit 済み（追補の確認待ち、push 前）。**ST-32b はコードあり、CI は未実施**。詳細は `status.md` の先頭の節。
 
 > **2026-12-24 JST 時点（4 回目の改訂、履歴）**: `77cfa65f` の独立レビューの指摘 6 件を R-220〜R-225 として plan 一式に反映した。設計・上限・200 ms は変えていない。普通の値だけの大きな commit と ST-32b の残りの計測を「合否あり」にした。147 ms は最小値からの換算で、p95 では約 267〜302 ms になるため、CI で不合格になる可能性がある。C-3・実装は未承認。確認事項 9 件は plan.md 冒頭の「For the Human at C-3」。この改訂自体の独立レビューは未実施。
 
@@ -68,8 +70,8 @@ exec
 
 ## 次のアクション
 
-1. 第 3 便の独立レビュー → Human の承諾を得て push → Human が CI ジョブ（`.github/workflows/test.yml`）を適用 → CI で ST-32b を実測。合否ありが 1 群でも 200 ms を超えたら、値を付けて Human に戻す
-2. （2026-12-25 に承認済み、履歴）Human が plan.md「For the Human at C-3」の 9 件を確認し、新しいハッシュ（`status.md`）で C-3 を判断する:
+1. 文書の確認 → Human の承諾を得て push と PR #1672 の本文の更新 → 新しい head の CI を確認 → Human が R-226 の扱い・settings の適用・Draft の解除・merge を判断
+2. （2026-12-25 に C-3 は APPROVED。9 件を個別に確かめた記録はない。履歴）Human が plan.md「For the Human at C-3」の 9 件を確認し、新しいハッシュ（`status.md`）で C-3 を判断する:
    - #1391 のファイルを #1672 で変更する（案 B、`VALIDATOR_REF` /2、`TypeError` の修正）
    - 200 ms の合否は実際に使う形だけ（決定済み、R-202）。特殊な形は遅くなりうるという残存リスク（R-203）。「合否あり」の形も CI で不合格になる可能性がある（R-221）
    - 新しい上限で拒否される入力（R-186 / R-211）、1 回の上限を超えた Run は余裕があっても終了か停止（R-207）、上限で止まる正当な履歴（R-164）
@@ -99,7 +101,9 @@ exec
 | todo.md | exec | タスク一覧・進捗（Preflight に #1391 consumable の条件） |
 | test-cases.md | exec, review | テストケース定義（ST-01〜ST-66 と ST-32b の計測表。取り下げた ST は冒頭の注記を参照） |
 | review-self.md | C-3, review | C-1 結果（最新の節が有効） |
-| review-external.md | C-3, review | R-001〜R-225、Human 決定、残存脅威モデル（追記専用） |
+| handoff.md | review, 引き継ぎ | 判定、既知課題と残存リスク、#1395 への引き継ぎ（draft） |
+| review-external.md | C-3, review | R-001〜R-230、Human 決定、残存脅威モデル（追記専用） |
+| evidence/st32b/README.md | review | ST-32b の CI 実測の要約と生の値 |
 | evidence/node-bound/summary.md | C-3, review | 要素数の上限の計算と、R-162〜R-218 のローカル計測の要約 |
 | current-state.md | status, 復旧 | 現在状態スナップショット |
 | decision-log.jsonl | 監査, 振返り | 判断履歴（append-only） |
@@ -111,5 +115,6 @@ main `79a03f1f` との差分（`docs/working/TASK-1392/` を除く）。CLI は�
 - `scripts/ai-loop-v2/run_store.py`（新規）: 永続化 module（lock / strict loader / envelope と fold / commit / conflict / halt）
 - `scripts/ai-loop-v2/test_run_store.py`、`fixtures/snapshot_v4_frozen.json`、`tests/extras/ta-122-ai-loop-v2-run-store.sh`（新規）: テスト一式。凍結 fixture は作り直さない
 - `scripts/ai-loop-v2/perf_run_store.py`（新規）: ST-32b の計測と判定（124 群）。テストの自動実行には入らない
+- `.github/workflows/test.yml`: ST-32b の計測ジョブ。HO 対象なので Human が適用・commit した（`10393f48`）
 - `scripts/ai-loop-v2/run_event.py`、`validator_vectors.json`、`test_incremental.py`: #1391 側の変更（`run-event-validator/2`、prefix の複製の省略）
 - `scripts/ai-loop-v2/run_state.py`、`test_delivery_v2.py`: conflict event の置き換えと境界の検査

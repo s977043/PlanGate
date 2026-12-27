@@ -32,8 +32,8 @@
 - [ ] #1395 handoff (source of truth = the outcome table in plan "Retry after a lost response"): lost response / own crash / `StateConflict` / `RunAlreadyExists` → discard, `load_run`, re-derive from the stream (≤ `MAX_REDERIVE_PER_POSITION`); `RuntimeBusy` → retry the same call (≤ `MAX_BUSY_RETRIES`); `RunNotFound` from `load_run` → `create_run` only for a run_id never successfully created or loaded, else `halt_run(RUN_MISSING)`; `RunNotFound` from `commit` → `halt_run(RUN_MISSING)`; `RunHalted` → stop; a Decision `ValidationRejected` only because of a later stale conflict → rebuild the input (R-222); `SnapshotCapacityExceeded` → the item above; everything else → `halt_run(CALLER_STOP)`; stopping completes only when `halt_run` succeeds (busy retried; other failures → Human, never auto-resume); record issued / observed run_ids and intents durably; never resend old drafts with a re-read token; Human unhalt procedure per reason (incl. pending-only and file flush of restored snapshots); `halt_run` busy bounded by `MAX_HALT_BUSY_RETRIES`, then Human; do not interrupt a commit with #1395's own timeouts or signals (a kill between the pending write and step 14 always halts the Run) (R-060 / R-065〜R-067 / R-072〜R-074 / R-080〜R-082 / R-091〜R-094)
 - [x] reflect Codex consultation: durability definition / size bound / CAS scope / initial state
 - [x] C-3 preparation revision (R-099〜R-104): #1422 owner freeze (B-3 / B-4 / B-5), `SnapshotInvalid` stricter than INCONCLUSIVE, #1393 I-11 / PF-5 reference, #1391 status re-check, Human decisions P1〜P4 (2026-10-21)
-- [ ] handoff: state the accepted residual threat model (Human decision P4, R-103)
-- [ ] handoff: state that 200 ms is judged on ordinary shapes only, with the CI times of the recorded shapes (local estimate: load about 320 ms, commit about 305 ms, the largest found and not an upper bound) (R-202 / R-203 / R-221)
+- [x] handoff: state the accepted residual threat model (Human decision P4, R-103) (`handoff.md` §2)
+- [x] handoff: state that 200 ms is judged on ordinary shapes only, with the CI times of the recorded shapes (R-202 / R-203 / R-221) (`handoff.md` §2; on CI: load with two readers at most 0.2523 s, commit at most 0.2086 s, the largest found and not an upper bound)
 - [ ] before the first production adapter: Git common-dir resolver + primary / linked worktree same-lock-domain test (Human decision P2, R-103)
 - [x] Replan B (Human 2026-12-09): prototype measured under 200 ms (CI-converted), reflected once in plan / todo / test-cases
 - [x] Revised plan reviewed independently in design and adversarial lanes (two rounds, see status.md).
@@ -47,17 +47,17 @@
 - [x] Independent re-review of the R-186〜R-201 revision, design and counterexample lanes (2026-12-24)
 - [x] Human decision on the scope of the 200 ms verdict (2026-12-24); reflected with the re-review as R-202〜R-219
 - [x] Independent review of `77cfa65f` (2026-12-24); its six findings reflected as R-220〜R-225
-- [ ] Human check of plan "For the Human at C-3" (9 items). The R-220〜R-225 revision itself has had no independent review; the Human or the organizer decides whether one comes first
+- [ ] Human check of plan "For the Human at C-3" (9 items): the Human approved C-3 for this plan on 2026-12-25 (`approvals/c3.json`, `plan_hash` `b785f5ff…`). There is no record that the 9 items were confirmed one by one. Still to be settled by the Human before the use they concern: item 5 (stop reason, before #1395 uses it) and item 9 (stored v2 data, before any non-test use)
 - [x] Human C-3 re-approval for Replan B — `approvals/c3.json` with the reflected plan's `plan_hash` (Human-issued)
 - [x] Verify the Human-issued approval against the exact revised plan bytes before execution. Prior scope decisions do not substitute for this approval.
 
 ## Preflight
 - [x] Human decisions R-017 (model B) / R-023 (#1402 run_state excluded) / R-029 (conflicts outside idempotency) / R-034 (Replan re-binding) / R-043 (ask #1391 for re-binding) / R-046 (no idempotency in the first slice) / R-049 (CAS on revision + position) — 2026-09-25
 - [x] Before execution recheck #1391 binding, segment rebind, projection and decision limits (#1393 PF-5). The branch-local state types are integration work after C-3.
-- [ ] (open: the schema "4" part of ST-53c and the storage inventory; the rest is done, see status.md) After C-3 integrate main and prove ST-53a–f before non-test checkpoint reuse. Decouple test version fixtures from live version. Confirm /1 → /2 in the owner and vector file, including negative controls and a storage compatibility inventory.
+- [ ] (open: the storage inventory; the rest is done, see status.md) After C-3 integrate main and prove ST-53a–f before non-test checkpoint reuse. Decouple test version fixtures from live version. Confirm /1 → /2 in the owner and vector file, including negative controls and a storage compatibility inventory.
 - [x] Incremental API landed via #1735 at e987fec8. #1391 as a whole is not declared complete.
 - [x] exact base SHA: `79a03f1f7880f211c648110752ab9cc861986b5e`
-- [x] #1329 M-1/M-2/M-3 before/after scope (status.md; measure once more on the final diff)
+- [x] #1329 M-1/M-2/M-3 before/after scope (status.md; measured once more on `10393f48`, 2026-12-27)
 - [x] semantic invalidation YES
 - [ ] inventory of stored data outside the repository (blocks rollout and non-test use, not the isolated tests)
 
@@ -74,14 +74,14 @@
 - [x] conflict evidence
 - [x] conflict evidence bound
 - [x] atomic replace/fsync (platform flush table, fail closed)
-- [ ] size bound / terminal reserve / performance fixture — bound と reserve は済み。performance fixture（ST-32）は CI の実測待ち
+- [x] size bound / terminal reserve / performance fixture — ST-32 / 32a と ST-32b は `10393f48` の CI で合格
 - [x] halt marker (`halt_run`, `RunHalted`, `lstat` presence, check after lock, `DURABILITY_UNKNOWN` on flush failure)
 - [x] pending marker (write before replace, resolve on every operation)
 - [x] fault injection
 - [x] concurrency test
-- [ ] Replan B: snapshot schema "4" + verified-prefix checkpoint (ST-52 / 52a / 52a+ / 52b〜52k, ST-30f; R-122 / R-158), then ST-32b on the CI runner (done: `27adf94e`, ST-52k `c29347e3`; open: ST-32b) — rollback: before merge, revert the B commits; after merge, rollback is a Human decision naming the `runtime_root`s in use, otherwise a v4→v3 migration (R-129 / R-142 / R-151); revert only the store, never `VALIDATOR_REF` or the vectors (R-170)
+- [x] Replan B: snapshot schema "4" + verified-prefix checkpoint (ST-52 / 52a / 52a+ / 52b〜52k, ST-30f; R-122 / R-158), then ST-32b on the CI runner (`27adf94e`, ST-52k `c29347e3`, ST-32b on `10393f48`) — rollback: before merge, revert the B commits; after merge, rollback is a Human decision naming the `runtime_root`s in use, otherwise a v4→v3 migration (R-129 / R-142 / R-151); revert only the store, never `VALIDATOR_REF` or the vectors (R-170)
 - [x] Write-then-read check and nesting limit on create / commit / conflict (ST-54〜54d, ST-57; R-166 / R-167 / R-173) (`7913646b`; ST-54 (b), a commit that would advance the checkpoint, was only tested in the supplement to 2A) — rollback: revert this commit; stored snapshots are unaffected
-- [ ] Lock creation race: bounded retry on `ENOENT` (ST-55 / 55a; R-168) (done on macOS: `3be4170e`; open: ST-55 on the Linux CI runner) — rollback: revert this commit; no stored data
+- [x] Lock creation race: bounded retry on `ENOENT` (ST-55 / 55a; R-168) (`3be4170e`; passed on macOS and on the Linux CI runner at `10393f48`) — rollback: revert this commit; no stored data
 - [x] Node bound `MAX_SNAPSHOT_NODES` / `TERMINAL_RESERVE_NODES` on write and load (ST-56〜56e; R-162 / R-163) (`84b4aad4`) — rollback: revert this commit; removing the bound never makes a snapshot unreadable
 - [x] `verified_prefix` passed as an event count, with the mutation control (ST-58; R-171) (`27adf94e`) — rollback: reverted together with Replan B
 - [x] #1391 `resume_stream(adopt_prefix=)`: skip the prefix copy in `_prepare` and `StreamState._accept`, default unchanged (ST-59 / 59a, `c39a6329`); `run_store.py` passes `True` (ST-59b, `27adf94e`) (R-176 / R-177) — rollback: stop passing `True` in `run_store.py`; no stored data and no `VALIDATOR_REF` change
@@ -91,13 +91,14 @@
 - [x] Reserve until termination for events, bytes and nodes, one step in `PR_CONVERGING` only (ST-60〜60g; R-175 / R-187 / R-216 / R-222) (`1d3e325a`) — rollback: revert this commit; stored snapshots stay readable (the reserve is a write-side check)
 - [x] Early stop of the value walk; no number formatting in `InvalidExpectedRevision` (ST-62〜62b; R-182 / R-183) (`fcd35fd0`, `c33f62ab`) — rollback: revert this commit; no stored data
 - [x] Tail node axis `CHECKPOINT_TAIL_MAX_NODES` (ST-63; R-180) (`8d4adf71`) — rollback: revert this commit; existing checkpoints stay valid
-- [ ] ST-32b measurement matrix on the CI runner (judged: 11 history and 4 commit shapes, and the further measurements of the ST-32b row; recorded without a verdict: 9 history and 4 commit shapes; ≥ 40 samples each; the fixture asserts state, `steps` and event count; a missing recorded shape fails); up to about 922 s, so record the added job time and stop if it does not fit the 10-minute limit (R-165 / R-174 / R-179 / R-185 / R-190〜R-192 / R-202 / R-218〜R-220 / R-223) (code done: `9c813510`〜`c240c7cf` and `adaec254`, all 124 groups run locally, measure-only; open: the CI job, applied by the Human, and the CI measurement) — rollback: 不要（計測）
+- [x] ST-32b measurement matrix on the CI runner (judged: 11 history and 4 commit shapes, and the further measurements of the ST-32b row; recorded without a verdict: 9 history and 4 commit shapes; ≥ 40 samples each; the fixture asserts state, `steps` and event count; a missing recorded shape fails); up to about 922 s, so record the added job time and stop if it does not fit the 10-minute limit (R-165 / R-174 / R-179 / R-185 / R-190〜R-192 / R-202 / R-218〜R-220 / R-223) (code: `9c813510`〜`c240c7cf` and `adaec254`; CI job applied by the Human as a separate job with a 40-minute limit: `10393f48`; measured in 509.4 s, all 84 judged groups within 200 ms, `evidence/st32b/`) — rollback: 不要（計測）
 - [x] Q-2(b): adapter switch and fixture migration assigned to a separate #1395 PR.
-- [ ] Preserve 4350e420 legacy entry points and verify TA-87 / TA-93 unchanged. Run TA-122 sequentially with the performance gate enabled.
+- [x] Preserve 4350e420 legacy entry points and verify TA-87 / TA-93 unchanged. Run TA-122 sequentially with the performance gate enabled. (all in the CI of `10393f48`)
 
 ## Review
-- [ ] full CI
-- [ ] I0 runtime review
-- [ ] machine evidence
-- [ ] Human review/merge boundary
-- [ ] handoff to #1395
+- [x] full CI (`10393f48`, 16 checks; the document commits after it are not pushed yet)
+- [x] independent review of the implementation (`10393f48`, critical / major 0; R-226〜R-230)
+- [x] machine evidence (`evidence/st32b/`)
+- [ ] settings task lock: `doctor --check-settings` is FAIL in this worktree (Human: `sh scripts/apply-claude-settings.sh`)
+- [ ] Human review/merge boundary (incl. R-226: change the plan text and fix, or keep as a known issue)
+- [ ] handoff to #1395 (written: `handoff.md` §5; the "#1395 handoff" items above stay open until #1395 takes them over)

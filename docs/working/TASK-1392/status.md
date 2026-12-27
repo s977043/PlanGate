@@ -1,8 +1,27 @@
 # TASK-1392 Status
 
+## 2026-12-27 CI の実測、最終レビュー、handoff（第 4 便、文書だけ）
+
+以下の過去記録に優先する。
+
+- **ST-32b は合格**（`10393f48`、[run 52088055368](https://github.com/s977043/PlanGate/actions/runs/52088055368) attempt 1）。合否ありの 84 群はすべて p95 ≤ 200 ms で、最大は 0.1261 秒（largest terminal Decision の commit）。記録のみの 40 群もすべて測れ、3 群が 200 ms を超えた（最大 0.2523 秒、合否の対象外）。生の値は `evidence/st32b/`
+- **`MAX_SNAPSHOT_NODES` = 65,536 を確定**（plan「Node bound」の「fixing the value」のとおり）。記録のみの形については何も保証しない
+- ST-32 / 32a も同じ CI の逐次実行で通った（20 標本、8,309,401 bytes）: commit p95 0.130 秒、load 0.060 秒、同時 load 0.124 秒。これで 2026-12-09 からの BLOCKED を解除
+- ST-55（lock 作成の競合、200 回）は Linux の CI でも成功。終了の保証の条件（ST-60 系・ST-30e・ST-30f・ST-56b）も Linux で成功
+- push と CI:
+  - `d37d87ed` まで push（Human「push して」、2026-12-27）。CI は 15 件すべて成功
+  - `test.yml` の計測ジョブは Human が採用を決め（「推奨案で採用」、2026-12-27）、Human がパッチの適用と commit を行った（`10393f48`）。push は Human の「更新して」を受けて進行役が実行。CI は 16 件すべて成功
+  - この節の commit は未 push。`10393f48` の後に変えたのは `docs/working/TASK-1392/` だけ
+- 最終の独立レビュー（head `10393f48`、3 観点と別担当の検証）: critical / major は 0。R-226〜R-230 を `review-external.md` に記録した。R-226（`halt_run` の成功と永続化）は、直すなら plan の改訂が要るので Human が判断する
+- #1329 の範囲を最終の差分で測り直した: M-1 と M-2 は変化なし。M-3 で増えるのは `run_store.py`、`test_run_store.py`、`fixtures/snapshot_v4_frozen.json`。canon（`docs/ai/ai-loop-v2/`）の変更はない
+- **V-1: 条件付き PASS**（`handoff.md` §1。13 基準中 12 件 PASS、1 件 WARN）
+- `bin/plangate doctor --check-settings` は **FAIL**（この worktree に `.claude/settings.json` がない）。タスクロックにより、V-1 と handoff は完了扱いにしない。解消は Human の `sh scripts/apply-claude-settings.sh`
+- plan との差: なし。plan.md の SHA-256 は `b785f5ff…` のまま
+- 未完了: 保存データの棚卸し（テスト以外での利用と rollout は不可）、settings の適用、`project_run_evidence` の生の `TypeError` 2 件（承認範囲の外）、PR 本文の更新・Draft の解除・merge（Human）
+
 ## 2026-12-26 実装 第 3 便（ST-32b の計測、C0〜C5）
 
-以下の過去記録に優先する。push は未実施。
+2026-12-27 の節を除き、以下の過去記録に優先する。「CI は未実施」「push は未実施」はこの時点のもの。
 
 ### C0 便 2B の追補（独立レビューの指摘。製品コードの変更なし）
 
@@ -275,6 +294,8 @@ Replan B と Q-2(b) の方針を反映。Human C-3 は未発行。2026-12-23 の
 | 2026-12-26 16:24 | exec | 第 2 便（便 2A `27adf94e`、便 2B `1d3e325a`）の実装とローカル検証が完了。push 前の差分照合待ち。ST-32b と CI は第 3 便 |
 | 2026-12-26 18:19 | exec | 第 3 便（C0〜C5、`c240c7cf` まで）の計測コードと手元の試走が完了。ST-32b は CI 未実施。独立レビュー待ち（push 前） |
 | 2026-12-26 19:24 | exec | 第 3 便の追補（`adaec254`、計測コードの守り）が完了。ST-32b は CI 未実施。確認待ち（push 前） |
+| 2026-12-27 18:36 | verify（L-0 / V-1〜V-4） | `10393f48` の CI で ST-32b が合格。65,536 を確定し、ST-32 / 32a の BLOCKED を解除 |
+| 2026-12-27 18:50 | verify（L-0 / V-1〜V-4） | 最終レビュー（critical / major 0）と CI の証拠を記録し、`handoff.md` を draft で作成。V-1 は **条件付き PASS**。settings のタスクロックが FAIL |
 
 ## 2026-12-04 Model B（`scripts/ai-loop-v2/run_store.py`）
 
@@ -306,7 +327,7 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 ## 残る作業と判断事項
 
 - **Q-2(b) 決定済み**。#1672 は暫定 adapter と run_state.py を維持。移行は #1395 の別 PR に分離。
-- ST-32 は CI の実測待ち（未達なら Replan trigger として停止）
+- ST-32 は CI の実測待ち（未達なら Replan trigger として停止）→ 2026-12-27 に合格（先頭の節）
 - **Q-3（ST-32 / 32a、2026-12-08）**: CI run 47752079107（head `abceb924`、merge ref）の `plangate CLI tests` は 1772 passed / 1 failed。失敗は ta-61 の `TC-12: ta-122-ai-loop-v2-run-store stage-1 classification failed — rc=1 is neither 0 nor 3`（ログ 1787 行）。
   - **事実**: 通常の extras 実行（逐次、ログ 739〜799 行）では TA-122 は 80 件 PASS。ただし境界（8,309,226 bytes）の `ST-32 concurrent load p95=0.200s` で閾値 0.2 秒と余裕ゼロ（commit 0.172 秒、load 0.100 秒）。ta-61 の stage-1 は TA-122 を他の TA と `xargs -P` で並行に再実行し、その出力（`out1`）はログに出ないため、**落ちたテスト名はログでは特定できない**。
   - **手元の対照**: stage-1 と同じ env（`PG_EXTRA_CONTRACT_PROBE=` / `PG_EXTRA_CONTRACT_TARGET=`）で TA-122 を単独実行すると rc=0（80 件 OK、境界の同時 load p95 0.176 秒）。性能以外で rc=1 になる経路は見つからなかった。→ **主因は ST-32 の閾値超過と推定（未確定）**。
@@ -355,9 +376,10 @@ S14 空 commit（fold の空 envelope 検査）、S15 harness の再束縛（#13
 - [x] Q-1 の決定
 - [x] todo RED/GREEN: strict loader 〜 concurrency（`run_store.py`）
 - [x] Q-3 の決定（(a)、2026-12-09）と実装
-- [ ] ST-32 / 32a の逐次実行での未達 — **BLOCKED**（Q-3 = (c) Replan。`blocker` CI 逐次実行で commit p95 0.263〜0.292 秒・同時 load 0.296〜0.300 秒 / `owner` human（C-3 再承認）/ `unblock_condition` `replan-proposal.md` の案を反映した plan の C-3 APPROVED）
+- [x] ST-32 / 32a の逐次実行での未達 — **解除**（2026-12-27、`10393f48` の CI で合格。C-3 は 2026-12-25 に APPROVED）。以前の記録: BLOCKED（Q-3 = (c) Replan。`blocker` CI 逐次実行で commit p95 0.263〜0.292 秒・同時 load 0.296〜0.300 秒 / `owner` human（C-3 再承認）/ `unblock_condition` `replan-proposal.md` の案を反映した plan の C-3 APPROVED）
 - [x] Q-2(b) 分離決定。移行自体は #1395 で未実施。
-- [ ] handoff.md（残存脅威モデルの明記を含む。P4）
+- [x] handoff.md（残存脅威モデルの明記を含む。P4）。draft。settings のタスクロックが解けるまで完了扱いにしない
+- [ ] リポジトリの外の保存データの棚卸し
 
 ## 2026-12-07 再検証
 
