@@ -876,3 +876,18 @@ Two reviewers, documents only. **Major 3, minor 4** after merging duplicates; no
 | ID | status | reflected_in | notes |
 |---|---|---|---|
 | R-231〜R-237 | reflected | (document correction commit, 2026-12-27) | the correction itself has had no independent review |
+
+## ST-32b run 2 and the latency replan (2026-12-28 / measured head `a89434c9`)
+
+Not a reviewer round: findings from the second CI run of ST-32b and from checking the revision that answers it. The Human answered "推奨案で改訂" on 2026-12-28. That covers the revision of the documents, not C-3. **Major 2, minor 2.** The checks marked "copy" were made on copies of the code outside the repository; nothing in `scripts/` was changed.
+
+| ID | source | severity | finding | evidence | disposition |
+|---|---|---|---|---|---|
+| R-238 | CI run 52111162811 attempt 1 (AMD EPYC 7763) | major | ST-32b misses 200 ms in 2 of 84 judged groups: concurrent load of "events, nodes and bytes" 0.2131 s, the same with a dense tail 0.2062 s. The next Replan trigger of the plan fires | `evidence/st32b/run-52111162811-attempt-1.jsonl`; 124 groups × 40 samples, nothing missing; `scripts`, `.github` and `tests` are identical to run 1 | `MAX_EVENTS_PER_RUN` 2,048 → 1,024, `_no_duplicates` through the `dict` length, iterative `_walk_keys`, lock poll 1 ms → plan "Event bound" / "Speed-ups", test-cases, todo LR-3〜LR-6. The effect (0.202 → about 0.163 s fitted) is unverified; ST-32b decides. Threshold, samples and groups unchanged |
+| R-239 | organizer | major | 65,536 nodes were declared confirmed after one passing run. That run was on a faster CPU (Xeon 6973P-C); the median ratio of all p95 values, run 2 to run 1, is 1.42 | both jsonl files; plan "fixing the value" before this revision asked for one run only | the confirmation is withdrawn everywhere. New rule: two passing runs, one on an EPYC 7763; one judged miss is Replan; at most three additional runs while all pass → plan "fixing the value" / "Exit evidence" / next Replan trigger, test-cases ST-32b, todo LR-8. For the Human at C-3 (item 12) |
+| R-240 | Human decision 2026-12-28 | minor | change of the disposition of R-226: it was to stay a known issue (Human, 2026-12-27) and is now fixed in this PR | copy: on the present code the second `halt_run` returns success without a flush, also when that flush would fail; with the fix it flushes, or returns `RuntimeUnwritable`, and the first marker keeps its content | plan "Halt marker" / "Pending marker" / flush failure table, ST-48d / ST-48m, todo LR-1 / LR-2. The row of R-226 above keeps its wording |
+| R-241 | author, while checking the iterative `_walk_keys` | minor | a plain iterative walk is not equivalent for very deep input: with `adopt_prefix=True`, a prefix event nested 1,100 levels is accepted instead of refused, and a list that contains itself never ends. Today the recursion limit stops both | copy: lists and objects at 10〜100,000 levels, with and without `adopt_prefix`; with a depth stop at the recursion limit every outcome equals today's. #1392 refuses more than 12 levels before #1391 | the depth stop is required → plan "Speed-ups", ST-67, todo LR-5. `VALIDATOR_REF` stays at /2 |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-238〜R-241 | reflected in the documents | (latency replan commit, 2026-12-28) | not implemented; needs Human C-3 on the new plan. The revision itself has had no independent review |

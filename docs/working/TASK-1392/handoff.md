@@ -11,7 +11,8 @@ v1_release: ""
 
 # TASK-1392 Handoff
 
-> 測定値は `issued_at_commit` の時点のもの。コードとテストは、CI で測った head `10393f48c5a48b184d7c91c0cfc1bc7a6a555dd1` から変わっていない。
+> **2026-12-28 の訂正**: ST-32b の 2 回目の CI が不合格になった。この文書の「合格」「65,536 は確定」は取り消し、下の本文も直した。plan は改訂済みで **C-3 待ち**。承認と実装の後に、この handoff をもう一度直す。
+> 測定値は、断りがなければ `issued_at_commit` の時点のもの。コードとテストは、CI で測った head `10393f48c5a48b184d7c91c0cfc1bc7a6a555dd1` から変わっていない。
 > `status: draft` の理由は、settings のタスクロック（`bin/plangate doctor --check-settings`）がこの worktree で FAIL のため。§2 を参照。
 
 ## メタ情報
@@ -40,27 +41,28 @@ v1_release: ""
 | 書いたものは必ず読み戻せる。入力の上限を守る | PASS | ST-54 系、ST-57、ST-62 系、ST-64〜66 系 |
 | 上限に達した Run は、Decision を出せる state なら終了でき、ほかの state なら停止できる | PASS | ST-30 系、ST-56 系、ST-60 系（macOS と Linux の CI） |
 | lock file を同時に作っても失敗しない | PASS | ST-55 / 55a（macOS と Linux の CI で各 200 回） |
-| 合否ありの形で p95 ≤ 200 ms | PASS | ST-32b: 84 群の最大 0.1261 秒（[evidence](evidence/st32b/README.md)） |
+| 合否ありの形で p95 ≤ 200 ms | **FAIL** | ST-32b: 1 回目は合格（最大 0.1261 秒）、2 回目は 84 群のうち 2 群が超過（0.2131 秒 / 0.2062 秒、AMD EPYC 7763）（[evidence](evidence/st32b/README.md)、R-238） |
 | 暫定ストア（`delivery_runtime.py` / `run_state.py`）を `4350e420` から変えない | PASS | ST-53d: 差分なし、TA-87 / TA-93 PASS。main との差は `run_state.py` だけ（conflict event の型と、引数・専用型の draft・未来の revision の拒否） |
 | 保存データの棚卸し（ST-53c / Preflight 4） | **WARN** | リポジトリ内は 0 件。リポジトリの外は未調査 |
 | repository 全体のテスト（ST-29） | PASS | `10393f48` の CI 16 件すべて成功 |
 
-**総合**: 13 基準中 12 件 PASS、1 件 WARN。**判定は条件付き PASS。**
-**残る条件**: 保存データの棚卸し（テスト以外での利用と rollout を止める）、settings のタスクロック。
+**総合**: 13 基準中 11 件 PASS、1 件 FAIL、1 件 WARN。**判定は不合格（対応中）。**
+**残る条件**: 改訂した plan の C-3、その実装、ST-32b の確定条件（plan「fixing the value」）、保存データの棚卸し（テスト以外での利用と rollout を止める）、settings のタスクロック。
 
 テストしていない ST: ST-11 は、store が `event_seq` を自分で割り当てるので、到達する入力がない。ST-48l と ST-49a は #1395 の担当。ST-50a は任意で、エラーを注入できるデバイスが要る。
 
 ## 2. 既知課題一覧
 
-Critical と major はない。
+Critical はない。**major が 1 件、対応中**（R-238）。
 
 ### 最終レビューと CI で分かったもの
 
 | 課題 | Severity | 状態 | V2 候補か |
 |---|---|---|---|
-| R-226: `halt_run` が directory flush に失敗しても `.halt` は残り、次の `halt_run` は flush せずに成功を返す。成功しても、停止が永続化済みとは限らない。直後に OS クラッシュが重なったときだけ影響する | minor | open。直すには plan の文言の改訂が要るので、Human が判断 | Human の判断による |
+| R-238: 今のコード（event の上限 2,048）では、event 数・要素数・bytes が全部上限の履歴の同時 load が、遅い CPU で 200 ms を超える | **major** | 対応中。event の上限を 1,024 に下げ、処理を 3 点速くする改訂が C-3 待ち（plan「Event bound」「Speed-ups」）。収まるかは未計測 | No（この PR で直す） |
+| R-226 / R-240: `halt_run` が directory flush に失敗しても `.halt` は残り、次の `halt_run` は flush せずに成功を返す。成功しても、停止が永続化済みとは限らない。直後に OS クラッシュが重なったときだけ影響する | minor | **今回の改訂で直す**（Human 決定 2026-12-28。C-3 の後に実装。今のコードにはまだ残っている） | No（この PR で直す） |
 | R-227: main への push では直前の push との差だけで計測の要否を決める。取り消された計測や超過の後に、無関係な push が「計測なしの成功」になる。PR では起きない | minor | open。緑だけを証拠にせず、`verdict` 行を確かめる | Yes（workflow は Human が適用） |
-| 記録のみの 3 群が 200 ms を超えた: escape-packed non-ASCII keys, dense tail の同時 load 0.2523 秒 / escape-packed non-ASCII keys の同時 load 0.2248 秒 / both, keys, heavy history の commit 0.2086 秒 | minor | accepted。plan は合否の対象にしていない（R-202）。遅くなるだけで、結果と整合性の検査は同じ。**見つけた形の値で、上限ではない** | No |
+| 記録のみの群が 200 ms を超えた（1 回目 3 群、2 回目 12 群）。2 回目の最大は、escape-packed non-ASCII keys, dense tail の同時 load 0.3765 秒と、both, keys, heavy history の commit 0.2726 秒（全部の値は [evidence](evidence/st32b/README.md)） | minor | accepted。plan は合否の対象にしていない（R-202）。遅くなるだけで、結果と整合性の検査は同じ。**見つけた形の値で、上限ではない** | No |
 | settings のタスクロック: この worktree に `.claude/settings.json` がなく、`doctor --check-settings` が FAIL | — | open。Human が `sh scripts/apply-claude-settings.sh` を実行するまで、V-1 と handoff を完了扱いにしない | No |
 | `project_run_evidence` で、`failure.evidence_refs` の要素か、`MERGE_READY` を出す Run の `verifier_id` が配列・オブジェクトのとき、生の `TypeError` になる（2 件） | minor | open。承認範囲の外 | Yes |
 
@@ -87,7 +89,7 @@ Critical と major はない。
 - **`event_ref` の先回り**: 将来の event の `event_ref` を証拠として先に登録すると、その event は拒否される。書き込みの権限が要る
 - **検証の版**: golden vector が通らない挙動の変更を版を上げずに出すか、2 つの branch が同じ番号で違う変更を出すと、古い checkpoint を信頼してしまう。守るのは #1391 のレビューと golden vector
 - **版の混在**: 1 つの root に違う `VALIDATOR_REF` で書くのは保証の外。版を上げた直後の load と commit は全体の検証になる。終了した Run は書き直せないので、load がずっと遅いまま
-- **長い Run**: 256 件の `inputs` を持つ Decision と verification の組は、最大 199 回で要素数の上限に達する（R-164）
+- **長い Run**: 256 件の `inputs` を持つ Decision と verification の組は、最大 199 回で要素数の上限に達する（R-164）。改訂の後は、1 つの Run に入る event が半分になる（終了の Decision の前に 1,023 件。1 周 10 event の修理ループなら約 100 周）
 - **Plan 作成の途中**からは Run を始められない。開始は常に `PLAN_VERIFYING`
 - **テストしていないこと**: load の要素数の走査が、上限を超えた時点で止まること（結果は同じで、時間とメモリだけが変わる）
 - **計測コード**: `perf_run_store.py` 自身の構文エラーは、終了コードが「超過」と同じ 1 になる。同じファイルを import する `test_run_store` でも検出できる
@@ -98,7 +100,6 @@ Critical と major はない。
 |---|---|---|---|
 | `delivery_runtime` をこのストアに切り替える | Q-2(b) で分離済み | High | #1395 |
 | Git common-dir の resolver | 最初の production adapter の前提（P2） | High | #1395 |
-| R-226 の修正と plan の文言の改訂 | 承認済みの plan と食い違う 2 箇所を先に決める | Medium | Human |
 | R-227: main への push で計測が抜ける場合の扱い | workflow の変更 | Medium | Human が適用 |
 | `project_run_evidence` の `TypeError` 2 件 | 承認範囲の外 | Medium | #1391 |
 | R-228: 計測コードで、書き込みの経路に対応する `Write` があることを確かめる（1 行） | 今の 124 群では起きていない | Low | — |
@@ -113,7 +114,8 @@ Critical と major はない。
 | 永続性が不明なら停止し、Human が確認する | 後の flush の成功で復帰する | 後の成功は、書けていた証拠にならない（R-071 / R-077） |
 | 検証済み prefix の checkpoint | 全件の再検証 | 旧実装は CI で commit 0.263〜0.292 秒、同時 load 0.296〜0.300 秒だった。その代わり、prefix の event ごとの検証は commit 時の 1 回だけになる |
 | 200 ms の合否を、実際に使う形に限る | 最悪条件でも 200 ms を守る | 特殊な形は上限を下げても収まらない（R-202 / R-203）。**最初の依頼より狭い** |
-| 要素数 65,536、1 commit 8,192 要素・2 MiB、入れ子 12 段、整数 64 bit | 上限なし | 時間は bytes より要素数で決まる。今は通る入力の一部が拒否される |
+| 要素数 65,536、1 commit 8,192 要素・2 MiB、入れ子 12 段、整数 64 bit | 上限なし | 時間は bytes より要素数で決まる。今は通る入力の一部が拒否される。**65,536 は未確定** |
+| event の上限を 2,048 から 1,024 に下げる（C-3 待ち） | 1,536 にする、要素数を 49,152 に下げる、200 ms を緩める | 見積もりで余裕が最も大きい（約 0.163 秒。ほかは 0.182 / 0.178 秒）。200 ms は変えない。1 つの Run に入る event が半分になる |
 
 ## 5. 引き継ぎ文書
 
@@ -121,7 +123,7 @@ Critical と major はない。
 
 ai-loop v2 の Run の状態と event を、1 ファイルの snapshot に安全に保存する `scripts/ai-loop-v2/run_store.py` を追加した。同時書き込み、途中のクラッシュ、壊れたファイル、容量の上限を扱う。**まだどこからも使われていない。** 既存の `delivery_runtime.py` は暫定ストアのままで、切り替えは #1395 の別 PR。
 
-CI の実測で合否ありの形がすべて 200 ms に収まったので、`MAX_SNAPSHOT_NODES` = 65,536 は確定した。記録のみの形は対象外。PR #1672 は Draft で、merge は Human が判断する。
+**ST-32b（200 ms の合否）は不合格で、対応中。** CI の 1 回目は合格、2 回目は遅い CPU で 2 群が超えた。`MAX_SNAPSHOT_NODES` = 65,536 を含め、暫定値はどれも確定していない。plan を改訂し、C-3 を待っている。実装はまだ。PR #1672 は Draft で、merge は Human が判断する。
 
 ### #1395 への引き継ぎ
 
@@ -129,7 +131,7 @@ CI の実測で合否ありの形がすべて 200 ms に収まったので、`MA
 
 - **回復**: 応答の消失・自分の crash・`StateConflict`・`RunAlreadyExists` では、送った内容を捨て、`load_run` してから次の操作を導き直す（`position` が進まない間は `MAX_REDERIVE_PER_POSITION` 回まで）。古い draft を新しいトークンで再送しない。`RuntimeBusy` は待って同じ呼び出しを再試行する（連続 `MAX_BUSY_RETRIES` 回まで）。どちらも上限を超えたら `halt_run(CALLER_STOP)`
 - **Run がないとき**: `create_run` してよいのは、一度も作成・読み込みに成功していない `run_id` だけ。それ以外は `halt_run(RUN_MISSING)`
-- **停止の完了**: `halt_run` が成功したときだけ（R-226 の例外に注意）。`RuntimeBusy` は `MAX_HALT_BUSY_RETRIES` 回まで再試行し、証拠が原因の `ValidationRejected` は `evidence = null` で 1 回だけやり直す。それでも失敗したら自動で再開せず、Human に渡す
+- **停止の完了**: `halt_run` が成功したときだけ（今のコードには R-226 の例外がある。LR-2 の実装の後は、成功なら flush 済み）。`RuntimeBusy` は `MAX_HALT_BUSY_RETRIES` 回まで再試行し、証拠が原因の `ValidationRejected` は `evidence = null` で 1 回だけやり直す。それでも失敗したら自動で再開せず、Human に渡す
 - **容量の上限**: `VERIFYING` / `DIAGNOSING` / `PR_CONVERGING` では、終了の Decision を #1395 が自分で組み立てる: `action = stop`、`outcome = HUMAN_ESCALATED`、`stop_reasons = [BUDGET_EXHAUSTED]`。`decision_core.decide()` では作れない（容量の入力がなく、必須の検証結果がないと `DecisionError` になる）。直前の Decision より新しい ref を引用する。ほかの 4 つの state と `create_run` では `halt_run(CALLER_STOP)`。停止した Run に Terminal Outcome はなく、RunEvidence は `partial`
 - **`continue` の直後の終了**: 先に証拠 1 件を 4,096 bytes・64 要素以内で書く。拒否されたら、最小の形（ref は 1 件まで、id は 71 文字まで）で 1 回だけやり直す
 - **それ以外の結果**: すべて `halt_run(CALLER_STOP)`。`RunHalted` なら何もせず止まる
@@ -162,13 +164,14 @@ CI の実測で合否ありの形がすべて 200 ms に収まったので、`MA
 ### 触れないでほしいファイル
 
 - `scripts/ai-loop-v2/fixtures/snapshot_v4_frozen.json`: 作り直すと、保存形式の互換性を確かめられなくなる
-- `docs/working/TASK-1392/plan.md`: 1 byte でも変えると `plan_hash` が合わなくなり、C-3 が無効になる
+- `docs/working/TASK-1392/plan.md`: 2026-12-28 の改訂で、2026-12-25 の C-3 は無効になった。再承認の後は、1 byte でも変えると `plan_hash` が合わなくなり、また無効になる
 - `VALIDATOR_REF` と `validator_vectors.json`: merge の後は /1 に戻さない。受理の条件を変えるときは /3 に進める
 
 ### 次に手を入れるなら
 
 - `MAX_SNAPSHOT_NODES` を下げると、保存済みの snapshot が読めなくなりうる。Human の判断が要る
-- 性能に関わる変更では、CI のジョブの緑ではなく `verdict` 行を見る
+- `MAX_EVENTS_PER_RUN` を下げると、上限を超えた保存済みの Run は、読めるが終了できなくなる（`halt_run` だけができる）。Human の判断が要る
+- 性能に関わる変更では、CI のジョブの緑ではなく `verdict` 行を見る。1 回の合格で決めない。CPU によって p95 は中央値で 1.4 倍違った
 
 ### merge の後に戻すとき
 
@@ -190,15 +193,16 @@ CI の実測で合否ありの形がすべて 200 ms に収まったので、`MA
 
 ## 6. テスト結果サマリ
 
-`10393f48` の CI（[run 52088055368](https://github.com/s977043/PlanGate/actions/runs/52088055368)、Linux）。カバレッジは測っていない。
+`10393f48` の CI（[run 52088055368](https://github.com/s977043/PlanGate/actions/runs/52088055368)、Linux）。ST-32b だけは 2 回目（`a89434c9` の [run 52111162811](https://github.com/s977043/PlanGate/actions/runs/52111162811)）も載せる。カバレッジは測っていない。
 
 | レイヤー | 件数 | PASS | FAIL / SKIP |
 |---|---:|---:|---:|
 | store（TA-122、`test_run_store`） | 168 | 168 | 0 |
 | event 契約と Delivery（`test_incremental` + `test_delivery_v2`） | 115 | 115 | 0 |
 | repository 全体（`plangate CLI tests (main)`） | 1,735 | 1,735 | 0 |
-| ST-32b の合否あり | 84 群 | 84 | 0 |
-| ST-32b の記録のみ | 40 群 | 計測済み | 合否なし（3 群が 200 ms を超過） |
+| ST-32b の合否あり、1 回目 | 84 群 | 84 | 0 |
+| ST-32b の合否あり、2 回目 | 84 群 | 82 | **FAIL 2** |
+| ST-32b の記録のみ | 40 群 | 計測済み | 合否なし（200 ms の超過は 1 回目 3 群、2 回目 12 群） |
 
 `plangate CLI tests (ta-61)` も成功。変異の注入の結果は `status.md` の各便の節にある。
 

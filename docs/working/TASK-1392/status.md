@@ -1,8 +1,31 @@
 # TASK-1392 Status
 
+## 2026-12-28 06:58 ST-32b の 2 回目が不合格、計画を改訂（文書だけ）— フェーズ: C-3 待ち
+
+以下の過去記録に優先する。**2026-12-27 の節の「ST-32b は合格」「65,536 を確定」「V-1: 条件付き PASS」「plan との差: なし」は、この節で取り消す。**
+
+- **ST-32b は不合格**（`a89434c9`、[run 52111162811](https://github.com/s977043/PlanGate/actions/runs/52111162811) attempt 1、AMD EPYC 7763）。合否ありの 84 群のうち 2 群が 200 ms を超えた: events, nodes and bytes の同時 load 0.2131 秒、同 dense tail 0.2062 秒。1 回目の合格は速い CPU（Xeon 6973P-C）でのもの。2 回の生の値は `evidence/st32b/`
+- **`MAX_SNAPSHOT_NODES` = 65,536 の確定を取り消した。** 確定した暫定値はない（R-239）
+- **V-1: 不合格（対応中）**（`handoff.md` §1。13 基準中 11 件 PASS、1 件 FAIL、1 件 WARN）
+- Human が「推奨案で改訂」と回答（2026-12-28）。計画の改訂と PR ブランチへの push の承諾で、**C-3 ではない**
+- 改訂の内容（R-238〜R-241）: event の上限 2,048 → 1,024、処理の高速化 3 点、`halt_run` が印のあるときも flush する修正、値の確定条件の厳格化。200 ms・標本数・合否の区分・ほかの上限は変えていない
+- 見込みは約 0.16〜0.18 秒（2 回目の値への当てはめ、**未検証**）
+- plan.md が変わったので、2026-12-25 の C-3（`b785f5ff…`）は無効。新しい SHA-256 は `review-self.md` の最後の節
+- 簡易 C-1: PASS with WARN（`review-self.md`）。**この改訂の独立レビューは未実施**
+- 変えたのは `docs/working/TASK-1392/` の文書だけ。コード・テスト・workflow は `10393f48` のまま。commit は未 push
+
+### 残タスク
+
+- [ ] 改訂した plan の Human C-3（plan「For the Human at C-3」の項目 10〜13）。それまで実装は BLOCKED
+  - `blocker`: 新しい `plan_hash` の `approvals/c3.json` がない / `owner`: human / `unblock_condition`: C-3 APPROVED
+- [ ] 実装 LR-1〜LR-9（`todo.md`「Latency replan」）
+- [ ] 保存データの棚卸し（テスト以外での利用と rollout は不可）
+- [ ] settings の適用（Human。`doctor --check-settings` が FAIL）
+- [ ] PR 本文の更新・Draft の解除・merge（Human の承諾か判断が要る）
+
 ## 2026-12-27 CI の実測、最終レビュー、handoff（第 4 便、文書だけ）
 
-以下の過去記録に優先する。
+2026-12-28 の節を除き、以下の過去記録に優先する。
 
 - **ST-32b は合格**（`10393f48`、[run 52088055368](https://github.com/s977043/PlanGate/actions/runs/52088055368) attempt 1）。合否ありの 84 群はすべて p95 ≤ 200 ms で、最大は 0.1261 秒（largest terminal Decision の commit）。記録のみの 40 群もすべて測れ、3 群が 200 ms を超えた（最大 0.2523 秒、合否の対象外）。生の値は `evidence/st32b/`
 - **`MAX_SNAPSHOT_NODES` = 65,536 を確定**（plan「Node bound」の「fixing the value」のとおり）。記録のみの形については何も保証しない

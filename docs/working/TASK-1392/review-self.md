@@ -406,3 +406,27 @@ Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WA
 | not measured | WARN — CI of this revision; the lock creation race on Linux (R-168); ST-60g for the node bound (arithmetic only) |
 
 Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WARN items above visible (plan.md sha256 `b785f5ff44fed6bc514ad86c5b871af278879af2a0fe1cc8d437f856aef329d6`).
+
+## C-1 simple re-run after the latency replan (2026-12-28)
+
+| item | result |
+|---|---|
+| R-238〜R-241 are reflected in plan, test-cases and todo; 200 ms, 40 samples, the judged / recorded groups and the other limits unchanged | PASS |
+| numbers derived from the event bound recomputed: 1,023 / 1,022, "What fits", fixture event counts; every remaining 2,048 is marked as the former value or is the #1393 limit | PASS |
+| all 43 ST-32b fixtures (124 groups) can be built with 1,024 events and reach the same bounds | PASS on a copy; not timed |
+| older measurements and estimates are kept and marked as taken with 2,048 events | PASS |
+| `halt_run`: every passage on the existing marker says flush, then success, or `RuntimeUnwritable`; ST-48m (a) and (b) fail on the present code | PASS (failure seen on a copy) |
+| `_walk_keys`: same results with the depth stop; without it they change (R-241) | PASS on a copy; the implementation is judged by ST-67 |
+| the rule for confirming values agrees in "Exit evidence", "fixing the value", next Replan trigger, ST-32b, matrix, todo LR-8 | PASS |
+| the confirmation of 65,536 and the ST-32b PASS are withdrawn in plan, evidence, handoff, status, INDEX and current-state; dated older entries are marked as history | PASS |
+| each implementation item LR-1〜LR-9 has a checkpoint and a rollback, RED first | PASS |
+| Stop condition / Replan trigger with machine values (C1-LOOP-01 / 02): one judged p95 above 200 ms in any run; at most three additional runs | PASS |
+| append-only files only appended; R and ST references resolve; fences, table columns and links consistent; no local path (script check). `pbi-input.md` names no limit value and is unchanged | PASS |
+| judged shapes with 1,024 events | WARN — about 0.16〜0.18 s from a fit over run 2, not measured on CI |
+| judged commit at both limits | WARN — 0.1847 s in run 2, expected about 0.16〜0.17 s, not measured |
+| recorded shapes | WARN — residual risk: up to 0.377 s (load, two readers) and 0.273 s (commit) in run 2 |
+| how many events a real Run needs | WARN — unknown until #1395 fixes its budget |
+| open Human items: 5 (stop reason), 9 (stored data), 10〜13 | WARN — for C-3 |
+| independent review of this revision | WARN — not done |
+
+Verdict: **PASS with WARN** — ready to be put to the Human for C-3 with the WARN items above visible (plan.md sha256 `53e08959d53135b32f2ba3f88df4a6ce851fb47e15316e67ffd7932d2433791a`).
