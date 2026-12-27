@@ -60,3 +60,43 @@ jobs:
           base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
           python3 validator_vectors.py "$base" "$BASE_SHA"
           python3 -m unittest -v test_incremental test_delivery_v2
+
+  run-store-latency:
+    name: RunState store latency (ST-32b)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check whether the measured code changed
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          rc=0
+          git diff --quiet "$base" "$HEAD_SHA" -- scripts/ai-loop-v2 .github/workflows/test.yml || rc=$?
+          case "$rc" in
+            0) echo "measure=false" >>"$GITHUB_OUTPUT"; echo "ST-32b NOT MEASURED: no change in scope" ;;
+            1) echo "measure=true" >>"$GITHUB_OUTPUT" ;;
+            *) exit "$rc" ;;
+          esac
+      - name: Measure every ST-32b group
+        if: steps.scope.outputs.measure == 'true'
+        env:
+          RUN_STORE_PERF_GATE: '1'
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 -B scripts/ai-loop-v2/perf_run_store.py --out "$RUNNER_TEMP/st32b.jsonl"
+      - name: Upload raw durations
+        if: always() && steps.scope.outputs.measure == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: st32b-durations-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/st32b.jsonl
+          if-no-files-found: error
+          retention-days: 90
