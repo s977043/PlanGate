@@ -45,12 +45,13 @@
 - [x] C-3 資料: MC-4 の投稿 URL（#1391 issuecomment-7304523649）と H-1391-1〜6 の証跡（#1667 本文の表）を plan "#1623-b material" に添付（TASK-1623 の H-05 / D-4。条件は変えない。十分かどうかは Human が C-3 で判断）
 - [x] exec: `scripts/ai-loop-v2/limits.py`（葉 module）を作成し `MAX_INPUT_REFS = 256` / `MAX_REQUIRED_VERIFIERS = 16` / `MAX_REF_CHARS = 71` の 3 定数を fixture 固定（R-086 / R-087 / R-091）（#1622 `46685615`、TA-118 の CI 配線は #1624）
 - [x] follow-up #1623-a: byte 系 3 定数（`MAX_DECISION_EVENT_BYTES` / `DECISION_FIXED_OVERHEAD` / `ENVELOPE_OVERHEAD`）（R-091。#1669 `841b23fa` で merge 済み）
-- [ ] follow-up #1623-b: I-11 の byte 検査（DI-45）（S2、R-096。1393-4 の名指しの確認が前提。TASK-1623 の H-05 はその C-3 の条件。#1623 は AC-2 が通るまで Open）
+- [x] follow-up #1623-b: I-11 の byte 検査（DI-45）（2026-12-26、`evidence/verification/s2-v1.md`。merge はまだ）（S2、R-096。1393-4 の名指しの確認が前提。TASK-1623 の H-05 はその C-3 の条件。#1623 は AC-2 が通るまで Open）
 - [ ] DC-13（実際の event の byte 数）: S2 と S3 のうち後に merge する方の完了条件
 - [ ] #1395 budget 確定時に `MAX_INPUT_REFS >= budget 最大件数` を検証（R-087）。#1395 の計画（未承認）の計算では最大 220 件。#1395 の budget が決まるまで未了
 - [ ] plan "Preflight before the slice named in the table"（スライスごとの分割は、1393-5 を C-3 で名指しで確認するまで無効。R-098）
   - [x] S1 の着手前: PF-2 / PF-3 / PF-7 / PF-8 を exec の base SHA で再確認（2026-12-25、`d40d3104` を merge した `f352f2f9`）
-  - [ ] S1 の成果物: PF-6（import allowlist テスト。S1 の PR の CI で実行され PASS）。テストは作成し、ローカルで PASS。CI は未実行
+  - [x] S1 の成果物: PF-6（import allowlist テスト。S1 の PR の CI で実行され PASS）（2026-12-26、#1786 の CI）
+  - [x] S2 の着手前: S1 が main にある、1393-4 の確認、`limits.py` の 3 定数（2026-12-26、`evidence/verification/s2-v1.md`）
   - [ ] S4: PF-1 の ratchet 側（delivery 側は #1395 S4 の作業）
   - [ ] delivery 移行の着手前: #1392 の入力形状と遷移契約
   - [ ] delivery 移行の着手前: PF-4 と、PF-5 の残り（`MAX_INPUT_REFS` と budget の照合）
@@ -72,14 +73,14 @@
 - [x] S1: decision. rollback: revert（呼び出し元なし。TA-102 の変更も同時に戻る）
 - [x] S1: CI wiring（R-103。CI での実行は PR の作成後に確認）: `scripts/ai-loop-v2/test_decision_engine.py` と `tests/extras/ta-1393-ai-loop-v2-decision-engine.sh`（番号は TASK 番号で固定。122 は PR #1672 が使っている）。TA-118 と同じく rc / `Ran 0 tests` / skip / expected failures を検査（DC-20）。rollback: revert（S1 と同時）
 - [x] S1: 新しい `.py` 2 件（`decision_engine.py`、`test_decision_engine.py`）に正典の PG-SH-GUARD をそのまま入れ、TA-70 を実行する（R-112）. rollback: revert（S1 と同時）
-- [ ] S2: I-11 byte check (#1623-b). テストは S1 の test file に足す. rollback: revert（検査だけが外れる。append 側の検査は残る）
+- [x] S2: I-11 byte check (#1623-b). テストは S1 の test file に足す. rollback: revert（検査だけが外れる。append 側の検査は残る）
 - [ ] S3: event draft adapter（1393-7 の名指しの確認が前提）. テストは S1 の test file に足す. rollback: revert（呼び出し元なし）
 - [ ] S2 / S3 が S4 より後に merge する場合: `decision_engine.py` と `limits.py` は保護対象になっているので、PR 全体を I4 でレビューし、Human の独立した確認を得る（R-118 / R-126）。import が増えたら `protected_paths` と digest も同じ PR で更新する（RT-06b が検出）. rollback: その PR の revert
 - [ ] S4: caller migration, ratchet side (PF-1 / R-081 / R-083 / R-095): `ratchet.py` (:16 import, :200 keyword call → `make_decision_input(lifecycle_state="PR_CONVERGING", ...)` + `decide(decision_input)`, `changed_paths` → `pr_convergence.scope`, `DecisionInputError` → `ERROR` at :215), `test_ratchet.py`, the ratchet fixture (`protected_paths` / digest。`run_event.py` も足す、R-134), `ratchet-traceability.md`, `harness-manifest.md` §4 の `influenced_decision` の証拠欄 (plan の表 "When evidence counts as `influenced_decision`"、R-158 / R-159). rollback: revert the migration commit (ratchet.py returns to the provisional `decision_core`; the expectation and the digest return with it)
 - [ ] S4: TA-92 regression after the Ratchet switch: `python3 scripts/ai-loop-v2/test_ratchet.py` and `tests/extras/ta-92-ai-loop-v2-ratchet.sh` PASS; 期待値の変更は RT-01 に書いた 1 件だけ (RT-01〜RT-08)。ratchet.py の `influenced_decision` の条件 (PF-1、R-110) と `ratchet-traceability.md` の説明も直す。canon の条件は上の行の表 (R-158 / R-159) で、実物の `decide()` との照合は RT-09 (R-166)
 - [ ] 👤 S4: I4 のレビューと Human の独立した確認（activation、known-bad の判定、`protected_paths`、digest。R-118）。canon も変えるので、`phase0-migration.md` §7 の 3 点（`reviewed_at_sha` に固定し、作成者と別の context で行い、水準を記録した独立レビュー、作成者の外で再実行した機械証跡、Human C-4）をそろえる（R-147）。確認が無ければ merge しない. rollback: 不要（判断のみ）
 - [x] caller migration, delivery side（PF-1 / R-079 / R-105）: 対象外（`X-DELIVERY` = A。#1395 S4 の作業）
-- [ ] mutation tests（S1 は 158 件すべて検出、2026-12-25。S2〜S4 は未）
+- [ ] mutation tests（S1 は 158 件すべて検出、2026-12-25。S2 は 50 件すべて検出、2026-12-26。S3・S4 は未）
 - [ ] static boundary（S1 の import allowlist は済み。ratchet.py の RT-06b は S4）
 - [ ] repository CI
 - [ ] 👤 R-174（P-1 が `failure_ref` の集合だけを比べる）を、計画を改訂して直すかを決める。S1 の merge は止めない
