@@ -71,6 +71,7 @@ CHECKPOINT_MAX_BYTES = len(canonical_bytes({  # every field at its maximum width
 }))
 MAX_CONFLICTS_PER_POSITION = 8
 LOCK_WAIT_TIMEOUT = 5.0
+LOCK_POLL_INTERVAL = 0.001
 PERF_P95_SECONDS = 0.2
 
 SNAPSHOT_REF_RE = re.compile(r"sha256:[0-9a-f]{64}")
@@ -235,10 +236,10 @@ def _frame(run_id, checkpoint, tx_bytes):
 
 
 def _no_duplicates(pairs):
-    keys = [key for key, _ in pairs]
-    if len(keys) != len(set(keys)):
+    value = dict(pairs)
+    if len(value) != len(pairs):
         raise ValueError("duplicate JSON key")
-    return dict(pairs)
+    return value
 
 
 def _reject_constant(name):
@@ -624,7 +625,7 @@ class _Call:
                 if (exc.errno != errno.ENOENT or self._root_stat() is None
                         or time.monotonic() >= deadline):
                     raise RuntimeUnwritable(f"lock: {exc}") from None
-                time.sleep(0.01)
+                time.sleep(LOCK_POLL_INTERVAL)
         _fault("after-lock-open")
         while True:
             try:
@@ -633,7 +634,7 @@ class _Call:
             except BlockingIOError:
                 if time.monotonic() >= deadline:
                     raise RuntimeBusy("lock wait timeout") from None
-                time.sleep(0.01)
+                time.sleep(LOCK_POLL_INTERVAL)
         current = self.lstat(".lock")
         locked = os.fstat(self.lockfd)
         if current is None or (current.st_dev, current.st_ino) != (locked.st_dev, locked.st_ino):
