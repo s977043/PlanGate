@@ -1,0 +1,24 @@
+baseline-v3  pad=   0 bytes= 1177706 commit           median=0.105s p95=0.206s CIx1.7 p95=0.349s
+baseline-v3  pad=   0 bytes= 1177706 load             median=0.040s p95=0.091s CIx1.7 p95=0.155s
+baseline-v3  pad=   0 bytes= 1177706 concurrent load  median=0.069s p95=0.081s CIx1.7 p95=0.137s
+B K=64       pad=   0 bytes= 1177841 commit           median=0.031s p95=0.039s CIx1.7 p95=0.067s
+B K=64       pad=   0 bytes= 1177841 load             median=0.009s p95=0.012s CIx1.7 p95=0.021s
+B K=64       pad=   0 bytes= 1177841 concurrent load  median=0.020s p95=0.023s CIx1.7 p95=0.039s
+baseline-v3  pad=3520 bytes= 8309226 commit           median=0.160s p95=0.224s CIx1.7 p95=0.380s
+baseline-v3  pad=3520 bytes= 8309226 load             median=0.074s p95=0.087s CIx1.7 p95=0.148s
+baseline-v3  pad=3520 bytes= 8309226 concurrent load  median=0.151s p95=0.164s CIx1.7 p95=0.278s
+B K=64       pad=3520 bytes= 8309361 commit           median=0.057s p95=0.076s CIx1.7 p95=0.129s
+B K=64       pad=3520 bytes= 8309361 load             median=0.025s p95=0.034s CIx1.7 p95=0.057s
+B K=64       pad=3520 bytes= 8309361 concurrent load  median=0.048s p95=0.051s CIx1.7 p95=0.086s
+baseline-v3  pad=3520 bytes= 8309226 commit           median=0.166s p95=0.364s CIx1.7 p95=0.619s
+baseline-v3  pad=3520 bytes= 8309226 load             median=0.080s p95=0.203s CIx1.7 p95=0.345s
+baseline-v3  pad=3520 bytes= 8309226 concurrent load  median=0.156s p95=0.373s CIx1.7 p95=0.634s
+B K=16       pad=3520 bytes= 8309361 commit           median=0.057s p95=0.073s CIx1.7 p95=0.125s
+B K=16       pad=3520 bytes= 8309361 load             median=0.024s p95=0.030s CIx1.7 p95=0.051s
+B K=16       pad=3520 bytes= 8309361 concurrent load  median=0.048s p95=0.054s CIx1.7 p95=0.092s
+B K=64       pad=3520 bytes= 8309361 commit           median=0.054s p95=0.070s CIx1.7 p95=0.119s
+B K=64       pad=3520 bytes= 8309361 load             median=0.024s p95=0.034s CIx1.7 p95=0.058s
+B K=64       pad=3520 bytes= 8309361 concurrent load  median=0.048s p95=0.052s CIx1.7 p95=0.089s
+B K=256      pad=3520 bytes= 8309361 commit           median=0.057s p95=0.087s CIx1.7 p95=0.149s
+B K=256      pad=3520 bytes= 8309361 load             median=0.026s p95=0.048s CIx1.7 p95=0.082s
+B K=256      pad=3520 bytes= 8309361 concurrent load  median=0.049s p95=0.061s CIx1.7 p95=0.103s

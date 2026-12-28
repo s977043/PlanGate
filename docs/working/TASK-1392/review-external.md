@@ -500,3 +500,470 @@ Unchanged on purpose: `MAX_EVENTS_PER_RUN` / `MAX_SNAPSHOT_BYTES`, ST-30c (rejec
 | R-106 | reflected | (PF-5 follow-up commit) | |
 | R-107 | reflected | (PF-5 follow-up commit) | |
 | R-108 | no change | — | |
+
+## C-2 Replan B round 1 (2026-12-10 / reviewed head `6c85de21`)
+
+Lanes: design — Codex (codex-rescue); adversarial — independent Claude agent (scratch reproductions under the session scratchpad, no repo writes). Design: major 6 / minor 2. Adversarial: critical 0 / major 4 / minor 5 / info 2. Merged by class below.
+
+| ID | lanes | severity | finding | class | disposition |
+|---|---|---|---|---|---|
+| R-109 | design 1, adv F8 | major | checkpoint bytes grow (digits, unbounded `validator_ref`) and can push a terminal Decision out of the reserve | reserve-underbudget | reflected: fixed-width checkpoint budgeted at its maximum; ST-30f |
+| R-110 | design 2, adv F4 | major | only commit described; create / conflict recording / commit step 7 undefined, conflict keeps O(N) | writer-path-coverage-gap | reflected: every writer uses `append_event` and the same advance rule; ST-32b / 52e cover conflict |
+| R-111 | design 3, adv F3 | major | rules-table digest misses code changes; stale checkpoint never refreshed (terminal Runs forever at v3 cost) | stale-validator-identity | reflected: `VALIDATOR_REF` from module bytes + Python version; re-issue on next write; terminal residual stated; ST-52b (2) |
+| R-112 | design 4, adv F1 | major | ST-52 "same outcome" impossible for per-event-only rules (ST-41) and `snapshot_ref` differs across files | equivalence-claim-overreach | reflected: ST-52 limited to stream / fold rules with logical comparison; ST-52g for per-event rules |
+| R-113 | adv F2, F6 | major | fold reads unvalidated prefix events; `AttributeError` / `UnicodeEncodeError` / non-dict checkpoint escape the closed set | fold-input-trust-shift | reflected: any `Exception` on load → `SnapshotInvalid`; ST-52a / 52c shapes |
+| R-114 | design 5, adv F9 | major | API lacks initial state, envelope↔event unit, returned event; ST-52f passes with first-event failure only | incremental-api-contract-gap | reflected: request §8 supplement; ST-52f with later-event failure, byte equality, no temp / pending |
+| R-115 | design 6, adv F7 | major / minor | prototype samples drift off the worst tail after the first advancing commit; ×1.7 is not an upper bound | sample-drifts-off-worst-case | reflected: evidence labelled observation / estimate; adversarial fixed-tail measurement (tail 255: load max 0.035 s, commit max 0.076 s) recorded; ST-32b measures each case separately |
+| R-116 | design 7, adv F5, F10 | minor | `tx_count = 0` accepts any `prefix_len`; empty / full framing and `snapshot_ref` byte relation ambiguous | non-unique-checkpoint-encoding | reflected: framing bullet; ST-52a negatives and positive controls |
+| R-117 | design 8 | minor | ST-52e oracle too weak (any old-or-new-or-halt); §3 B wording superseded | recovery-oracle-weak | reflected: per-point expectations from ST-18 / 19 with exact file comparison |
+| R-118 | adv F11 | info | prefix events returned as shared objects | — | reflected: load returns copies; ST-52h |
+
+Crash safety / atomicity / pending marker: no break found by either lane.
+
+### Failure-class ledger (Replan B, append-only)
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| reserve-underbudget | terminal commit at byte bound that advances the checkpoint | R1 | R-109 | first review of B |
+| writer-path-coverage-gap | stale CAS conflict at tail K−1 | R1 | R-110 | first review of B |
+| stale-validator-identity | validator bug fix in a function body, same rules table | R1 | R-111 | first review of B |
+| equivalence-claim-overreach | ST-41 event inside checkpointed prefix | R1 | R-112 | first review of B |
+| fold-input-trust-shift | lone surrogate / list payload in prefix | R1 | R-113 | first review of B |
+| incremental-api-contract-gap | create with empty stream; second event rejected | R1 | R-114 | first review of B |
+| sample-drifts-off-worst-case | K=64 run, commits after the first | R1 | R-115 | first review of B |
+| non-unique-checkpoint-encoding | `tx_count=0`, `prefix_len=-5` | R1 | R-116 | first review of B |
+| recovery-oracle-weak | unnecessary halt before replace passes ST-52e | R1 | R-117 | first review of B |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-109〜R-118 | reflected | (Replan B C-2 R1 commit) | not converged: 9 new classes |
+
+## C-2 Replan B round 2 (2026-12-10 / reviewed head `fc757ce7`)
+
+Focus (§7-quater): fixes that do not work, holes created by fixes, fail-closed breaking the normal path. Design (Codex): major 3 / minor 1, 2 new classes + 1 repeat. Adversarial (Claude, local measurement `advR2/copycost.py`): major 4 / minor 2, 3 new classes (outcome-misattribution merged into closed-outcome-masks-defects) + 2 repeats.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-119 | design 1 | major | a commit from tail K−1 always advances, so "non-advancing commit at K−1" cannot be measured | sample-drifts-off-worst-case | repeat (R-115) | reflected: non-advancing from one below the advance point; advancing from it; checkpoint asserted per sample |
+| R-120 | design 2 | major | envelope-count bound lets multi-event envelopes concentrate per-event work in the tail | tail-workload-undercoverage | new | reflected: advance also on tail events / bytes; ST-32b concentrated-tail fixture |
+| R-121 | design 3 | major | per-event non-mutating copies make an M-draft commit O(M·N) under the lock | per-event-state-copy-amplification | new | reflected: one fork per transaction; API request revised |
+| R-122 | design 4 | minor | todo RED/GREEN item omitted ST-30f / 52g / 52h | acceptance-checklist-coverage-gap | new | reflected: todo |
+| R-123 | adv F1 | major | R-118 copy adds ~37 ms local (~75 ms CI) per load / commit, outside the evidence; commit would exceed 200 ms | fix-cost-outside-evidence | new | reflected: no copy; fresh parse, no cache, so nothing is shared |
+| R-124 | adv F2, F6 | major / minor | mapping every `Exception` to `SnapshotInvalid` makes negative tests pass for #1392's own bugs; `MemoryError` / read errors misattributed | closed-outcome-masks-defects | new | reflected: reason codes, `internal_exception` only in ST-52c, `MemoryError` not mapped, narrow try scope |
+| R-125 | adv F3, F5 | major / minor | `VALIDATOR_REF` source unspecified (lazy read, sys.path shadowing, .pyc, extra modules); canonical encoder changes | stale-validator-identity | repeat (R-111) | reflected: computed once at import from loaded modules declared by #1391; prefix bytes reused only on matching ref |
+| R-126 | adv F4 | major / minor | mixed-version writers on one root thrash the checkpoint; every active Run's first call after upgrade pays v3 cost | validator-identity-thrash | new | reflected: stated residual (mixed versions outside the guarantee), handoff |
+| R-127 | adv (note) | info | tail comparison must be anchored at `prefix_len` | — | — | reflected: one sentence |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| tail-workload-undercoverage | 63 envelopes each holding many events at the byte bound | R2 | R-120 | R1 looked at sample drift within one fixture, not at legal redistributions of the tail |
+| per-event-state-copy-amplification | 50-draft commit over a 2,000-ref history | R2 | R-121 | the O(refs) copy allowance was introduced by the R1 fix (R-114) |
+| acceptance-checklist-coverage-gap | close the RED/GREEN item with ST-30f / 52g / 52h missing | R2 | R-122 | those STs were added by the R1 fixes |
+| fix-cost-outside-evidence | deepcopy of the 9.7 MB stream on each load | R2 | R-123 | the copy was added by the R1 fix (R-118) after the evidence was taken |
+| closed-outcome-masks-defects | inject `TypeError` into a B-4 check; negative fixtures still pass | R2 | R-124 | the blanket mapping was introduced by the R1 fix (R-113) |
+| validator-identity-thrash | two Python versions writing one root alternately | R2 | R-126 | re-issue on write was introduced by the R1 fix (R-111) |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-119〜R-127 | reflected | (Replan B C-2 R2 commit) | not converged: 6 new classes (5 created by R1 fixes) |
+
+## C-2 Replan B round 3 (2026-12-10 / reviewed head `eb84b064`)
+
+Design (Codex): major 4 / minor 2 — **2 new classes**, 4 repeats. Adversarial (Claude, `advR3/p1.py`, `p2.py`): major 1 / minor 3 / info 2 — **no new class**, all repeats.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-128 | design 1 | major | a #1391 change of `canonical_bytes` / `digest` makes full validation after a ref change reject old snapshots (stop), not just cost time | validator-upgrade-read-incompatibility | new | reflected: stored representation is a #1391 compatibility contract; such changes are schema changes with migration; ST-52k; request §8 point 6 |
+| R-129 | design 2 | major | reverting B leaves v4 snapshots unreadable by v3 | rollback-format-incompatibility | new | reflected: rollback only while no non-test root holds v4 (true until the first production adapter); afterwards migration + Human decision |
+| R-130 | design 3 | major | `create_run` with a 300 KiB `plan_contract_bound` stays at `tx_count = 0` above the tail byte bound | tail-workload-undercoverage | repeat (R-120) | reflected: create applies the advance rule; ST-32b load after an oversized create |
+| R-131 | design 4, adv F1 | major | per-event stage missing from the mapped phases; unhashable `event_type` raises raw `TypeError`; stages not distinguishable from #1391 errors | closed-outcome-masks-defects | repeat (R-124) | reflected: per-event stage mapped; `.stage` requested from #1391; ST-52c tail shapes; ST-52i injection fixture separate |
+| R-132 | design 5 | minor | §8 code example and test point 3 still describe the non-mutating API | incremental-api-contract-gap | repeat (R-114) | reflected: §8 rewritten consistently |
+| R-133 | design 6 | minor | `tx_count` / `prefix_len` pointing at different envelope boundaries not a required fixture | acceptance-checklist-coverage-gap | repeat (R-122) | reflected: ST-52j |
+| R-134 | adv F2, F6 | minor / info | source hashing misses unchecked-hash `.pyc`, sourceless install, patch-level Python; module list completeness; reload | stale-validator-identity | repeat (R-125) | reflected: code objects + full `sys.version`; transitive-closure test; reload out of guarantee |
+| R-135 | adv F3 | minor | ST-52h passes by construction | recovery-oracle-weak | repeat | reflected: labelled regression guard; commit result included |
+| R-136 | adv F4 | minor | "one below the advance point" undefined with three axes | sample-drifts-off-worst-case | repeat (R-119) | reflected: per-axis worst tail |
+| R-137 | adv F5 | info | the fork protects nothing (state discarded per call) | fix-cost-outside-evidence | repeat (R-123) | reflected: no copy, no fork |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| validator-upgrade-read-incompatibility | old snapshot with non-ASCII `evidence_ref`, #1391 changes escaping | R3 | R-128 | R1 / R2 treated a ref change as a cost (R-111 / R-126); R3 asked whether full validation can *fail* on old data |
+| rollback-format-incompatibility | revert B after a v4 write on the same root | R3 | R-129 | R1 / R2 reviewed forward paths only; the rollback line in todo was not examined |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-128〜R-137 | reflected | (Replan B C-2 R3 commit) | design lane: 2 new classes (not converged); adversarial lane: none |
+
+## C-2 Replan B round 4 (2026-12-10 / reviewed head `b0569b2c`)
+
+Design (Codex): major 5 / minor 1 — 1 new class (conditional hypothesis), 5 repeats. Adversarial (Claude, `advR4/h.py`): major 2 / minor 2 — 1 new class (reproduced), 3 repeats.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-138 | design 3 | major | envelope and event axes (both 64) always fire together, so "one below each axis" cannot be built | sample-drifts-off-worst-case | repeat (R-136) | reflected: post-write definition, coinciding axes as one case |
+| R-139 | design 2 | major | two contradictory create rules; ST-32b passes without advancing | tail-workload-undercoverage | repeat (R-130) | reflected: one create rule; assert `tx_count = 1`, empty tail |
+| R-140 | adv F-1, design 1 | major | marshal of code objects depends on `co_filename` (install path) and refcount (`FLAG_REF`): identical code thrashes the checkpoint; re-reading `.pyc` at import can fail and take `halt_run` down | non-deterministic-identity-encoding; validator-identity-bootstrap-failure | **new ×2** | reflected by **changing the model**: `VALIDATOR_REF` is a constant declared by #1391 and enforced by golden vectors (no derivation, no I/O). Residual: an unexercised behaviour change shipped without a bump |
+| R-141 | design 4, adv F-3 | major / minor | fold has no `.stage`; broad `except TypeError` in #1391 turns injected defects into input violations; ST-52c vs ST-52i contradictory | closed-outcome-masks-defects | repeat (R-131) | reflected: explicit shape checks in #1391 and in the fold (`_FoldError`); ST-52i injects in both |
+| R-142 | design 5, adv F-4 | major / minor | rollback condition unobservable; dev callers can create non-test v4 roots before any adapter | rollback-format-incompatibility | repeat (R-129) | reflected: after merge, rollback is always a Human decision naming the roots |
+| R-143 | adv F-2, design 6 | major / minor | compatibility contract has no detector; ST-52k positive only | acceptance-checklist-coverage-gap | repeat (R-133) | reflected: committed golden v4 snapshot (non-ASCII) + #1391 golden vectors |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| non-deterministic-identity-encoding | same `m.py` in two directories → different marshal hashes; extra references → different hash in one process | R4 | R-140 (model change) | marshal was introduced by the R3 fix (R-134); R1〜R3 hashed source text |
+| validator-identity-bootstrap-failure | sourceless `limits.pyc` removed after load; `get_code()` at import raises | R4 | R-140 (model change) | the import-time code capture was introduced by the R3 fix |
+
+Note (§7-quater): validator identity produced a new class in R1, R2, R3 and R4 (stale identity, thrash, read incompatibility, non-determinism / bootstrap). This was taken as a sign the derived-identity model was wrong, and it was replaced by a declared constant + golden vectors instead of a fifth patch.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-138〜R-143 | reflected | (Replan B C-2 R4 commit) | 2 new classes, both from the R3 fix; model replaced |
+
+## C-2 Replan B round 5 (2026-12-11 / reviewed head `710b5ebb`)
+
+Focus (§7-quater, rounds 2+): R4 fixes that do not work, holes created by the R4 model change (declared `VALIDATOR_REF` + golden vectors), fail-closed breaking the normal path. Design (Codex): major 6 / minor 3 — 1 new class claimed, 8 repeats. Adversarial (Claude, plan reading, no scratch run): major 1 / minor 3 / info 1 — no new class; it classed the same defect as a repeat of `reserve-underbudget`.
+
+Class decision: the two lanes disagree on R-144. Per the safe-side rule (judgement uncertain → treat as applying) it is counted as **new**: a strict loader rejecting the value its own writer stores on the normal path (same version, no upgrade) is a different failure from under-reserving bytes.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-144 | design 1, adv F1 | major | the load checks `validator_ref` as `sha256:` + 64 hex (R-109) while R-140 declares `"run-event-validator/1"`: every snapshot B writes is `SnapshotInvalid(checkpoint)` on its next load; plan still said "from the #1391 API" | validator-ref-format-incompatibility | **new** | reflected: grammar `^run-event-validator/[0-9]{1,6}$` declared by #1391 and checked exactly; ST-52a negatives + same-version positive control; request §8 item 5 |
+| R-145 | design 2, adv F1 | major | a declared value without a length bound breaks the fixed-width reserve | reserve-underbudget | repeat (R-109) | reflected: max 26 bytes budgeted; ST-30f with short → max-width ref re-issue |
+| R-146 | design 3, adv F3 | major / minor | golden vectors can be updated without a bump; same number bumped on two branches | stale-validator-identity | repeat (R-134) | reflected: vector file records its ref, test fails on changed expectations with unchanged ref; residual names same-number collisions |
+| R-147 | design 4, adv F2 | major / minor | ST-52k mismatch path never runs while the golden is "current"; regeneration loses coverage | acceptance-checklist-coverage-gap | repeat (R-143) | reflected: frozen golden + derived `run-event-validator/0` variant; both on every upgrade |
+| R-148 | design 5, adv F4 | minor | unhashable `event_type` in prefix not fixed; "always an input reason" backed by a finite shape list | closed-outcome-masks-defects | repeat (R-141) | reflected: claim bounded by a fold-read inventory checked against the code; ST-52c (3) |
+| R-149 | design 7 | major | R-141 shape checks run on the prefix every load, cost outside the evidence | fix-cost-outside-evidence | repeat (R-123) | reflected: ST-32b measured with final shape checks; stated in plan |
+| R-150 | design 6 | major | advancing samples start "at the advance point", which a legal writer never stores | sample-drifts-off-worst-case | repeat (R-138) | reflected: restored fixture below every axis that the new write first reaches |
+| R-151 | design 8 | minor | todo rollback line still the R3 wording | rollback-format-incompatibility | repeat (R-142) | reflected: todo |
+| R-152 | design 9 | minor | request items ordered 5 → 7 → 6 | acceptance-checklist-coverage-gap | repeat (R-122) | reflected: reordered |
+| R-153 | adv F5 | info | downgrade to an older constant → full validation, may stop | validator-upgrade-read-incompatibility | repeat (R-128) | no change: covered by R-126 / R-128 |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| validator-ref-format-incompatibility | create with `VALIDATOR_REF = "run-event-validator/1"`, reload with the same version | R5 | R-144 | the stored format and the derived value were the same until R4 changed the model; R4 reviewed the identity source, not the stored-format check |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-144〜R-153 | reflected | (Replan B C-2 R5 commit) | not converged: 1 new class (lanes split; counted new on the safe side), created by the R4 fix |
+
+## C-2 Replan B round 6 (2026-12-11 / reviewed head `52ba2479`)
+
+Focus (§7-quater): R5 fixes that do not work, holes created by them (strict ref grammar, bump enforcement, frozen golden + `/0` variant, fold-read inventory, restored-fixture samples), fail-closed breaking the normal path. Design (Codex): major 4 / minor 2 — **no new class**. Adversarial (Claude, plan reading, no scratch run): major 2 / minor 2 — **no new class**. Both lanes: the R5 fixes do not break the normal path; no remaining dependence on the derived identity.
+
+| ID | lanes | severity | finding | class | new / repeat | disposition |
+|---|---|---|---|---|---|---|
+| R-154 | design 1, adv 1 | major | the in-tree bump check passes when behaviour and expectations are regenerated together; constant == recorded ref not required | stale-validator-identity | repeat (R-146) | reflected: constant == recorded ref always; CI diff against merge-base on existing vectors is the guarantor; added vectors need no bump |
+| R-155 | design 2, adv 2 | major | `/0` is a legal declared value, so the ST-52k variant can equal the current ref and skip full validation; `/00` vs `/0` | recovery-oracle-weak / acceptance-checklist-coverage-gap | repeat (R-147) | reflected: `/0` reserved, never declared; ST-52k asserts inequality and the full path via a spy |
+| R-156 | design 5, adv 3 | minor | Python `$` matches before a trailing LF (28 bytes, over budget); non-ASCII digits; leading zeros | validator-ref-format-incompatibility | repeat (R-144) | reflected: `re.fullmatch`, no `\d`, no leading zeros; ST-52a negatives |
+| R-157 | design 3, adv 4 | major / minor | the inventory covers key presence, not operand types (`to_state = []` → `TypeError` in set membership); static scan can be circular | closed-outcome-masks-defects | repeat (R-148) | reflected: per-operation preconditions in the inventory; dynamic access recording with a mutation control; ST-52c (4) |
+| R-158 | design 5 | minor | ST-52a positive controls share the row whose expectation is `SnapshotInvalid` | acceptance-checklist-coverage-gap | repeat (R-152) | reflected: ST-52a+ row |
+| R-159 | design 4 | major | advancing samples may start from an empty stored tail | sample-drifts-off-worst-case | repeat (R-150) | reflected: largest realizable stored tail per axis |
+| R-160 | design 6 | minor | ST-52b / 52g mismatch fixtures could use an out-of-grammar ref and pass on `checkpoint` | validator-ref-format-incompatibility | repeat (R-144) | reflected: in-grammar ref, assert `per_event` |
+| R-161 | adv (note) | info | stricter bump enforcement + every bump re-encodes checkpoints | validator-identity-thrash | repeat (R-126) | reflected via R-154 (additions need no bump) |
+
+No ledger additions.
+
+### Convergence (Replan B)
+
+Round 6 produced **no new failure class** in either lane (R5: 1, counted new on a lane split; R4: 2; R3: 2; R2: 6; R1: 9). By §7-quater the convergence criterion is "no new class", not "no findings"; the R6 repeats were fixed as fix gaps (R-154〜R-161). Not a completeness claim.
+
+Residual threat model (Replan B, in addition to the plan's Trust limit and earlier residuals):
+- protects: accidental corruption of the prefix (`prefix_sha256` / `snapshot_ref`), stream and fold rules over the whole stream on every load, per-event rules on the tail and on any ref mismatch, closed outcomes with reason codes, crash consistency of the checkpoint with its snapshot
+- does not protect: deliberate tampering with recomputed hashes (Trust limit, R-031); a #1391 behaviour change that no golden vector exercises and is shipped without a bump, or two branches bumping to the same number (guarantor: #1391 review + CI diff check); mixed `VALIDATOR_REF` writers on one root (cost, R-126); fold reads outside the inventory (surface as `internal_exception`, still closed); rollback after merge (Human decision, R-142)
+- this is one layer: guarantors are the #1391 golden vectors and CI diff check, ST-32b on the CI runner (performance is unproven until then), and C-4 Human review
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-154〜R-161 | reflected | (Replan B C-2 R6 commit) | converged: no new class |
+
+## Independent review before C-3 (2026-12-22 / reviewed head `eef7ea78` merged with main `93bfe2cf`)
+
+Two lanes, without seeing each other's results. Design: High 2 / Medium 2 / Low 1 (D-1〜D-5). Adversarial: High 3 / Medium 1 / Low 3 (H-1〜H-3, M-1, L-1〜L-3). The Human chose option A for D-1 / H-1 on 2026-12-22 and approved the plan revision and the push; C-3 and implementation are not approved. Items marked "revision" were found while reflecting the findings (2026-12-23). Every row was checked against the code or by a local run before it was reflected; figures: `evidence/node-bound/summary.md` (local, not CI).
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-162 | D-1, H-1 | High | time follows the number of JSON values, not only bytes; accepted histories with many values miss 200 ms, and ST-32b names no history shape | reviewers' measurement, re-run by the organizer; CPU time re-measured per shape | adopted (Human: option A): `MAX_SNAPSHOT_NODES`, provisional 65,536; 200 ms and 8 MiB unchanged → plan "Node bound", ST-32b matrix, ST-56〜56e |
+| R-163 | revision | High | a node reserve taken from the PF-5 maximum Decision (306 nodes) is too small: #1391 accepts a terminal Decision of 5,349 nodes within 27,042 bytes (many short fingerprints), which would then fail at the bound | computed with the #1391 validator | adopted: `TERMINAL_RESERVE_NODES = 5,376` → plan "Node bound", ST-56b |
+| R-164 | revision | Medium | the bound newly stops valid histories: Decisions with 256 `inputs` stop after 199 rounds, or at event 620 when inputs grow from the start | computed | value not widened; **reported to the Human** → plan "What fits", #1395 handoff |
+| R-165 | revision | High | a history can fill nodes and bytes together; with this and three node-only shapes the converted estimate for concurrent load is 208〜241 ms, so the provisional value is likely to miss on CI | CPU time, busy local machine | adopted: shape added to ST-32b; a miss returns to the Human → plan "Node bound", ST-32b matrix |
+| R-166 | D-2, H-2 | High | `NaN` / `Infinity` / integer keys in `evidence_delta` commit and the next load is `SnapshotInvalid`; the Run becomes unreadable | reproduced (3 cases) | adopted: round-trip check on create, commit and conflict → plan "Write-then-read check", framing bullet, ST-54 / 54a / 54b / 54d |
+| R-167 | revision | Medium | set, mixed keys and lone surrogates leave `commit` as raw `TypeError` / `UnicodeEncodeError` | reproduced | adopted: JSON value check before #1391 → same section, ST-54c |
+| R-168 | H-3 | High | with no lock file, the loser of two concurrent calls gets `RuntimeUnwritable` (stop) instead of `RunAlreadyExists` | reproduced on macOS: 180 and 81 of 200; 0 with the lock file present. Linux not measured | adopted: bounded retry on `ENOENT` after the root check → plan "Locking", ST-55 / 55a |
+| R-169 | D-3, L-2 | Medium | a shared lock hardly helps two threads (GIL); more than two readers are not covered | confirmed: two threads 89 → 73 ms, two processes 129 → 68 ms (minimum) | adopted: candidate qualified; guarantee stated as two readers → plan "Size and cost bound" |
+| R-170 | D-4 | Medium | reverting the whole PR after merge fails the #1391 history check | confirmed with `check_version` on main | adopted: revert the store only; #1391 goes forward to /3, keeping every vector → plan rollback bullet, ST-53f |
+| R-171 | M-1 | Medium | passing the envelope count as `verified_prefix` can pass the tests | confirmed: same Snapshot for 2,046 and 68 | adopted: spy with a mutation control → plan Preflight dependency bullet, ST-58 |
+| R-172 | D-5, L (stale text) | Low | commit step 7, the #1391 dependency notes and the reserve formula describe an older state | checked against main and `run_store.py` | adopted: wording only → plan commit step 7, retry, reserve, Decision and re-binding dependencies |
+| R-173 | L-1 | Low | no nesting limit: commit accepts 492 levels, and a caller 20 frames deeper cannot load the result | reproduced (Python 3.14) | adopted: `MAX_EVENT_DEPTH = 32`; at that nesting load works from 918 frames deeper → plan "Nesting limit", ST-57 |
+| R-174 | L-3 | Low | p95 of 20 samples does not show a single outlier | arithmetic (19th of 20) | adopted: at least 40 samples, all durations and the maximum recorded; the 10-minute CI job limit may not hold the matrix → ST-32b matrix |
+
+No finding of the two lanes was rejected. Not adopted: option B (dropping the prefix copy in #1391) and option C (guaranteeing only the lightest shape), by the Human decision.
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| cost-axis-not-bounded | 2,046 events holding 60,000 JSON values | pre-C-3 | R-162 / R-165 | R1〜R6 measured one shape (one long string per event), where bytes and time move together |
+| written-but-unreadable | commit `evidence_delta: [NaN]`, then load | pre-C-3 | R-166 / R-167 | R1〜R6 took "the writer produces canonical bytes" as given and attacked the reader |
+| first-use-race | two processes create with no lock file | pre-C-3 | R-168 | earlier rounds and tests ran with the lock file present or in one process |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-162〜R-174 | reflected | (pre-C-3 revision commit, 2026-12-23) | 3 new classes, so **not converged**; an independent re-review of this revision is needed before C-3 |
+
+## Re-review before C-3 (2026-12-23 / reviewed head `e1babfdb`)
+
+**Only the counterexample lane is valid. The design lane was not carried out, because of a read restriction.** This is therefore not a two-lane review of the R-162〜R-174 revision, and the design lane is still owed. The organizer reproduced the High finding separately. The Human chose options A + B on 2026-12-23 and approved the plan revision, the push and the `run_event.py` change in the scope of #1672; C-3, implementation, the PR body and merge are not approved. Items marked "revision" were found while reflecting the findings (2026-12-24). Every row was checked against the code or by a local run first; figures: `evidence/node-bound/summary.md` §5〜§7 (local, not CI).
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-175 | counterexample lane, organizer | High | a Run whose last non-terminal slot holds a `continue` Decision without transition can never end: no terminal Decision is valid without a newer ref, and no evidence can be written. The existing event bound has the same defect | reproduced: 4 terminal variants `ValidationRejected`, new evidence `SnapshotCapacityExceeded` | adopted and **widened**. The proposed fix (add one evidence event to the reserve) is not enough: a flat addition is itself reserved, and the other states stay stuck (prototype: refused exits in 5 states). The reserve follows the number of steps to the terminal Decision, for all three bounds; it also closes the R-033 residual → plan "Reserve until termination", ST-60〜60d, #1395 handoff |
+| R-176 | Human decision | — | option B: drop the per-event copy of the verified prefix | precondition checked: the store parses the file in every call and keeps no cache | adopted as the opt-in `adopt_prefix`, default unchanged; replaces "not adopted" of R-162 / 2026-12-22 → plan "prefix adoption", ST-59〜59b |
+| R-177 | revision | Medium | the prefix is copied in **two** places; `StreamState._accept` copies five event types again. Dropping only the `_prepare` copy gives about half of the saving (empty objects 254 → 192 → 132 ms). The organizer's "no copy" figures (143 / 146 ms) switched off every copy, the tail included | code; measured with the tail copy kept | adopted: both places, tail kept → same section, ST-59a |
+| R-178 | counterexample lane | Medium | an array or object in an enum field leaves `commit` as a raw `TypeError` | reproduced: 9 of 9 fields | adopted in #1391 (string check before the membership test); acceptance unchanged; listed for the Human → plan "Write-then-read check", ST-61 |
+| R-179 | counterexample lane | Medium | at the same node count, empty objects and long non-ASCII keys cost more than the shapes of the matrix | reproduced: 254 and 232 ms with today's copy, against 105 for short refs | adopted: 5 shapes added (these two, each also with a dense tail, and nested chains, the heaviest prefix shape found: 329 → 182 ms) → ST-32b matrix, plan "Node bound" |
+| R-180 | revision | High | option B does not help nodes concentrated in the tail, because the tail is still copied: 57,000 empty objects fit below the 256 KiB tail bound and give 213〜291 ms | measured, two runs | adopted: the checkpoint also advances on the tail's node count (provisional 4,096) → plan "tail bound", ST-63 |
+| R-181 | revision | Medium | two heavy shapes remain: 4,200-digit integers (4,748 nodes, 130 ms per load) and one commit that writes about 60,000 values (180〜190 ms CPU). Options A and B help with neither | measured | not fixed: a limit would narrow accepted inputs. Recorded without a verdict and **reported to the Human** → plan "Node bound", ST-32b matrix |
+| R-182 | counterexample lane | Low | `expected_revision = 10**5000` leaves `commit` as a raw `ValueError` | reproduced (formatting of the message) | adopted: numbers are not formatted → plan "Revision conflict", ST-62 |
+| R-183 | counterexample lane | Low | shared list references make the encoding explode (23 levels: 25 MB, 0.74 s) | reproduced | adopted: the walk stops at the node bound. A byte lower bound is added, because a long shared string passes the node count → plan "Write-then-read check", ST-62a / 62b |
+| R-184 | organizer's questions | Low | four points were implicit: what the round-trip check covers, outcomes per limit on write and load, what is counted, total wait with the `ENOENT` retry | plan text | the counting scope was already clear; the other three are now explicit → plan "Write-then-read check", "Locking" |
+| R-185 | revision | Low | the larger matrix needs up to about 364 s; about 3 min are left in the CI job | arithmetic | reported to the Human (workflow = HO path) → ST-32b matrix |
+
+Not adopted: "one evidence event is enough" as the fix of R-175 (above). No change needed: deep or surrogate halt evidence (probed; the outcomes are already closed).
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| unendable-run-at-bound | `continue` in `PR_CONVERGING` on the last non-terminal slot | pre-C-3 re-review | R-175 | earlier rounds checked that the terminal Decision **fits**, not that #1391 still **accepts** one there |
+| amplified-input | a list of two references to one shared list, 23 levels | pre-C-3 re-review | R-183 | the value check was new in the previous revision; it bounded depth, not the expanded size |
+
+R-178 and R-182 repeat the class of R-167 (raw exceptions); R-177, R-179〜R-181 repeat `cost-axis-not-bounded`.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-175〜R-185 | reflected (R-181 / R-185: reported) | (A + B revision commit, 2026-12-24) | 2 new classes and a missing design lane, so **not converged**; an independent re-review with both lanes is needed before C-3 |
+
+## Second re-review before C-3 (2026-12-24 / reviewed head `d8f43135`)
+
+Two lanes: design (High 1, Low L-1〜L-5) and counterexample (High 2, exceptions, Low-1 / Low-2). The author received the organizer's summary, not the full reports; **the text of L-4 and L-5 did not arrive** (R-201). On 2026-12-24 the Human decided "revise as recommended": input limits, and `halt_run` for states that accept no Decision. C-3 and implementation are not approved. Items marked "revision" were found while reflecting the findings. Every row was checked against the code or by a local run first; figures: `evidence/node-bound/summary.md` §8〜§10 (local, not CI).
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-186 | Human decision | — | input limits: nesting 12, one commit 8,192 values and 2 MiB, integers of 64 bit | 238 existing tests, 3 golden vectors and the largest Decision fit (at most 474 values, 30,265 bytes, nesting 4, integer 1,234,567; terminal Decision 5,349 values) | adopted. Signed range, both ends included; checked by #1392 on drafts, `binding`, `rebinding` and halt evidence. Size: `SnapshotCapacityExceeded`; depth and range: `ValidationRejected`. Applies to every write; write side only, except depth. The early stop of R-183 uses the new constants → plan "Write-then-read check", ST-57, ST-62a, ST-64〜64c |
+| R-187 | Human decision | — | states that accept no Decision are stopped with `halt_run` at a bound | prototype: of 8,337 attempts 4,046 ended, 4,291 halted, none failed; terminal reserve alone: 693 failed | adopted: one step in `PR_CONVERGING` only. The guarantee is restated as "end in a Decision state, stop in any other"; a stopped Run has no outcome. Replaces the 1〜3 step paths of R-175 → plan "Reserve until termination", outcome table, ST-60〜60e, #1395 handoff |
+| R-188 | organizer | Medium | who builds the terminal Decision, and with which stop reason | `decide()` raises `DecisionError` without required results and has no capacity input; #1391 accepts `BUDGET_EXHAUSTED` and refuses `HUMAN_ESCALATED` without a reason; the taxonomy does not name storage | adopted: #1395 builds it. `BUDGET_EXHAUSTED` is proposed and **put to the Human** → plan outcome table, "For the Human at C-3" |
+| R-189 | counterexample Low-1 | Low | an `event_ref` registered in advance makes the real event a duplicate | reproduced for a transition and for one exact terminal Decision; `halt_run` and a Decision citing another ref succeed | no longer blocks ending or stopping; remains as a way to force a stop. Residual → plan "Refs registered in advance", ST-60f |
+| R-190 | design High | High | the performance fixtures name no state, step count or event count; the ST-32 fixture (revision 0, 2,047 events) broke the 2-step reserve of the previous revision | prototype: 2,047th event refused with 2 steps, accepted with 0, the next one refused | adopted: state, steps and events for ST-32 / 32a and each ST-32b shape, asserted by the fixture; "What fits" judges nodes only → ST-32 rows, matrix, plan "What fits" |
+| R-191 | counterexample High (2) | High | the matrix has no shape with many keys at the nesting limit and none for a large single commit | measured at exactly 12 levels and at each per-commit limit | adopted: 2 history shapes, 4 commit shapes, nested chains with escape-heavy text; conflict recording measured on every history shape; up to about 452 s → ST-32b matrix |
+| R-192 | revision | High | the new limits remove both shapes of R-181, but other shapes are still above 200 ms: a commit that uses both limits 203〜246 ms, full-history loads with depth-12 keys or chains and escape-heavy text 203〜212 ms | 20 samples each | the limits were **not** changed; numbers and options **put to the Human**; the shapes keep a verdict → plan "Node bound", "For the Human at C-3" |
+| R-193 | counterexample (exceptions) | Medium | raw exceptions: `transition` lone surrogate, `halt_run` reason list / object, `source_sha = 10**5000` in `binding` and `rebinding` | reproduced: `UnicodeEncodeError`, `TypeError`, `ValueError` | adopted: type and name checks first; the integer range closes the third → plan commit step 2-0, "halt_run arguments", ST-65 / 66 |
+| R-194 | counterexample (halt evidence) | Medium | halt evidence has no bound: `NaN` is written and later read as `UNREADABLE`, 18 shared levels write 1.3 MB, 100,000 levels are accepted on Python 3.14. The note "no change needed: deep or surrogate halt evidence" of the previous section holds for the outcomes tried there only | reproduced | adopted: the same value check with its own budget, and a second call with `evidence = null` so that a stop is not lost → plan "halt_run arguments", ST-66a, #1395 handoff |
+| R-195 | design L-1 | Low | the plan and ST-59b speak of a Snapshot returned by a conflict | `StateConflict` holds only `conflict_evidence` | adopted: wording → plan "prefix adoption", Integration API, ST-59b |
+| R-196 | design L-2 | Low | "nothing else refers to them" is not true and not needed | the parsed document, the fold and the Snapshot refer to the events | adopted: nobody **changes** them while the cursor is in use → plan "prefix adoption" |
+| R-197 | design L-3 | Low | rollback names no target; main has no `run_store.py` | `git ls-tree` at `36889bbf` | adopted: before the merge the branch at `4350e420`; after it, removal or a forward fix → plan rollback bullet |
+| R-198 | counterexample Low-2 | Low | adoption accepts the same input only within the recursion limit of the copy | code | adopted: limit stated; #1392 stays within 12 levels → plan "prefix adoption", ST-59 |
+| R-199 | organizer | Low | the iterative key walk was reported to have no effect, against "45 → 31 ms" in the plan | **not confirmed**: that harness restores the recursive function before the timed section, so both arms measured it. With the iterative version asserted inside the timed calls: 59 → 46 and 42 → 30 ms at 32 levels, 50 → 45 and 35 → 29 ms at 12 | kept as a candidate, with the smaller effect at 12 levels stated → plan "next Replan trigger" |
+| R-200 | organizer | — | "For the Human at C-3" lists points that are already decided | plan text | rewritten to the 9 open points |
+| R-201 | revision | — | design L-4 and L-5 are named in the request without content | the text was not found in the material available to the author | **open**: not judged, not reflected → todo |
+
+Ledger additions (append-only):
+
+| class | minimal reproduction | round | fix | why the earlier round could not see it |
+|---|---|---|---|---|
+| fixture-breaks-own-rule | ST-32 at 2,047 events in `PLAN_VERIFYING` under a 2-step reserve | second re-review | R-190 | the reserve was new in the previous revision, and its tests were checked against the rule, but the older performance fixture was not |
+
+R-191 / R-192 repeat `cost-axis-not-bounded`; R-193 / R-194 repeat the raw-exception class of R-167 and `amplified-input`.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-186〜R-200 | reflected (R-188 / R-192: put to the Human) | (limits and halt policy revision commit, 2026-12-24) | 1 new class. This revision itself has had no independent review |
+| R-201 | open | — | text of L-4 / L-5 needed |
+
+## Third re-review before C-3 (2026-12-24 / reviewed head `7a3c01d6`)
+
+Two lanes: design (conditional; High 1, Medium 3, Low 5 with the texts of L-4 / L-5) and counterexample (High 2, Medium 1, Low 3). The counterexample lane found no counterexample to the ending and stopping rules or to "what is written can be read". The Human then limited the scope of the 200 ms verdict. C-3 and implementation are not approved. Items marked "revision" were found while reflecting the findings. Findings were checked against the code or by a local run where they make a claim about behaviour; figures: `evidence/node-bound/summary.md` §11〜§13 (local, not CI).
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-202 | Human decision | — | the 200 ms verdict may be limited to histories of the kind actually used ("限定してよい", 2026-12-24) | — | adopted: judged and recorded groups, defined by content. **This narrows the original request "fix the worst case and measure it".** 200 ms, 8 MiB, the integrity checks and the input limits are unchanged. Replaces "every shape keeps a verdict" of R-192 → plan "Which shapes are judged", Exit evidence, next Replan trigger, "fixing the value", ST-32b matrix |
+| R-203 | counterexample High-1 / High-2 | High | inside the new limits there are heavier shapes than those of R-192: loads up to 318 ms, one commit up to 305 ms; at 8,192 values and 1 MiB still 242〜252 ms | the heaviest load and commit re-measured: 301〜314 and 300 ms | adopted: added to the recorded group; stated as residual risk → plan "Node bound", ST-32b matrix |
+| R-204 | design H-2 | High | the options (a)〜(c) of item 2 were misleading: 4,096 values refuse the largest terminal Decision (5,349), (b) helps only the commit, (c) only the load | code and figures | closed by removing the options (R-202) → plan "For the Human at C-3" item 2 |
+| R-205 | design M-4, counterexample Medium-1 | Medium | the `create_run` cases of ST-64 and ST-63 at a node limit cannot be built: a create envelope has at most 33 values | reproduced; the byte limit is reachable through `evidence_ref` | adopted: bytes only on `create_run`, plus an oversized draft refused before #1391 → plan create_run step 6, ST-63, ST-64, ST-64d |
+| R-206 | counterexample Medium-1 | Medium | ST-66a passes with an implementation that judges halt evidence by its length only | reproduced: 1,500,000 control characters, 9,000,002 bytes encoded | adopted: the limit is on the encoded evidence → plan "halt_run arguments", ST-66b |
+| R-207 | design M-5 | Medium | the Human is not told that a Run is ended or stopped by a per-commit limit even with room left | plan text | adopted: not split and resent; #1395 splits before sending → plan item 3, outcome table, #1395 handoff |
+| R-208 | design M-6 | Medium | "Stopping is complete" does not mention the retry with `evidence = null` | plan text | adopted: once, for `ValidationRejected` of the evidence only → plan outcome table, #1395 handoff |
+| R-209 | design L-4 (closes R-201) | Low | the capacity exception does not say what happens on `create_run` | `halt_run` works without a snapshot; a later `create_run` returns `RunHalted` | adopted: `commit` only; `create_run` → `halt_run(CALLER_STOP)` → plan outcome table, #1395 handoff |
+| R-210 | design L-5 (closes R-201) | Low | ST-62a (4) allows two outcomes | plan text | adopted: order of the checks fixed, outcome `ValidationRejected` (depth) → plan "Write-then-read check", ST-62a |
+| R-211 | design L-7 | Low | tuples and non-string keys, accepted today, are not in the list of inputs to be refused | reproduced: they commit and load today | adopted → plan item 3 |
+| R-212 | design L-8 | Low | the table of limits has no row for halt evidence | plan text | adopted. **Correction of R-186**: "Size: `SnapshotCapacityExceeded`" holds for drafts, `binding` and `rebinding`; for halt evidence every limit is `ValidationRejected` → plan "Outcomes when a limit is exceeded" |
+| R-213 | design L-9 | Low | loads of long non-ASCII or control-character keys with escape-heavy text are not in the matrix | figures of §8: 203〜204 ms | adopted: represented by the heavier escape-packed keys, stated in the matrix → ST-32b matrix |
+| R-214 | design (item 4) | Low | "can always end" is stated without its condition | plan text | adopted: only once the ST-60 series and ST-30e / ST-30f / ST-56b pass → plan item 4 |
+| R-215 | counterexample Low-1 | Low | an invalid `runtime_root` leaves `load_run` and `halt_run` as a raw exception | reproduced: 4 values | not changed, now explicit: an argument of the trusted caller, outside the closed outcome set → plan Integration API, #1395 handoff |
+| R-216 | counterexample Low-2 | Low | evidence above `EXIT_STEP` on the exit path is refused and leads straight to a halt | reproduced; the minimal evidence is then accepted, also after a stale conflict | adopted: one retry with the minimal form, then halt. The refusal changes nothing, so the reserve calculation stays → plan outcome table, "Reserve until termination", ST-60g, #1395 handoff |
+| R-217 | counterexample Low-3 | Low | ST-65 does not combine a stale token with an invalid `transition`; an implementation that checks after the conflict passes | reproduced: today a conflict is recorded | adopted → ST-65a |
+| R-218 | revision | Medium | the judged shapes had no figures under the new limits, and "dense tail" built from `worker_completed` stops at about 37,000 values; ordinary values can also fill events, values and bytes together, which no shape did | 20 samples each: load at most 147 ms, commit at most 102 ms | adopted: "dense tail" uses small verifications; three judged history shapes and two judged commit shapes added → plan "Which shapes are judged", ST-32b matrix |
+| R-219 | revision | Low | with 20 history and 7 commit shapes the matrix needs up to about 659 s, more than the 10-minute job limit | arithmetic: judged 324 s, recorded 335 s | reported to the Human (workflow = HO path); nothing was cut → plan item 7, ST-32b matrix |
+
+No new failure class: R-203 / R-218 repeat `cost-axis-not-bounded`, R-215 / R-217 the raw-exception class of R-167 and R-193, R-206 `amplified-input`. R-205 is a test that cannot be built.
+
+Not verified: Linux and CI, the real time of two concurrent loads, stopping in `REPAIRING` / `REPLANNING` on the implementation, the projection to `partial`.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-201 | closed by R-209 / R-210 | (verdict scope revision commit, 2026-12-24) | the texts of L-4 / L-5 arrived |
+| R-202〜R-219 | reflected (R-215: documented only; R-219: reported to the Human) | (verdict scope revision commit, 2026-12-24) | this revision itself has had no independent review |
+
+## Independent review of `77cfa65f` (2026-12-24)
+
+High 1, Medium 3, Low 2. The author received the organizer's list of the six findings, not the full report. On 2026-12-24 the Human approved correcting these six in the documents and pushing them; C-3, implementation, PR comments and merge are not approved. Nothing was measured again: the figures are those of `evidence/node-bound/summary.md` §8 and §11, converted or added up here.
+
+| ID | source | severity | finding | evidence | disposition → where |
+|---|---|---|---|---|---|
+| R-220 | High-1 | High | "every other large commit" puts commits of ordinary values into the recorded group, against the rule that the group follows from the content | the 2 MiB string and "refs and a long string at both limits" hold only ordinary values | adopted: recorded commits are limited to those built from the unusual forms. The 2 MiB string moves to the judged commits and "both limits, refs and string" is added: judged 4 (was 2), recorded 4 (was 5) → plan "Which shapes are judged", item 2, ST-32b matrix, todo |
+| R-221 | Medium-1 | Medium | item 2 gives 147 ms without saying that it is converted from the minimum of 20 runs, while the verdict uses the p95; 320 / 305 ms read like upper bounds | §11: load p95 83.2 / 78.6 / 88.8 ms on a busy machine, × 2 × 1.7 = about 283 / 267 / 302 ms; commit p95 at both limits 144.9 ms × 1.7 = about 246 ms | adopted: stated that a judged shape may miss on CI, and that 320 / 305 ms are the largest found → plan item 2, "Which shapes are judged", todo handoff |
+| R-222 | Medium-2 | Medium | a stale conflict recorded between the minimal evidence and the terminal Decision makes the prepared Decision `ValidationRejected`, which the outcome table stops, against R-042 (rebuild the input) | plan text; the freshness rule allows no event in between | adopted: in this case only, #1395 loads again and rebuilds the input, at most `MAX_CONFLICTS_PER_POSITION` times at one position; not a stop. The condition is written for every prepared Decision, because R-042 already asks for the rebuild there → plan outcome table and its two exceptions, "Reserve until termination", R-042, ST-60g, #1395 handoff |
+| R-223 | Medium-3 | Medium | the remaining measurements of the ST-32b row have no group and are missing from the job time | ST-32b row against the matrix | adopted: all judged. 1,300 waits of 200 ms = 260 s. ST-32b in total up to about 922 s: judged 340 + 260 = 600 s, recorded 322 s. Replaces the 659 s of R-219 → test-cases "Further judged measurements", job time, plan item 7, Exit evidence |
+| R-224 | Low-1 | Low | "Node bound" and ST-56 say that `create_run` meets the per-commit node limit first, but it reaches neither (at most 33 values); the Replan candidate "smaller per-commit limits" names no floor | R-205; largest terminal Decision 5,349 values | adopted: wording, reference to ST-64d, floor of 5,376 values → plan "Node bound", next Replan trigger, ST-56 |
+| R-225 | Low-2 | Low | four Human decisions are missing from `decision-log.jsonl` | the log ended at 2026-12-10 | adopted: 2026-12-22 (option A), 2026-12-23 (A + B), 2026-12-24 (input limits and halt policy), 2026-12-24 (scope of the 200 ms verdict) appended; `ts` is the time of recording, the decision date is in the text → `decision-log.jsonl` |
+
+No new failure class: R-222 is an incomplete reflection of R-042 / R-216, and R-220 / R-223 of R-202.
+
+Not verified: the ST-60g outcome for the node bound after a conflict (arithmetic only), the 2 MiB string on a judged history (the 141 ms were measured on a "deep keys" history), and the durations of the further judged measurements, for which there is no estimate with these limits.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-220〜R-225 | reflected | (independent review revision commit, 2026-12-24) | this revision itself has had no independent review |
+
+## Final independent review of the implementation (2026-12-27 / reviewed head `10393f48`)
+
+Three lanes (product code, measurement, specification and records), each finding checked by a separate reviewer. **Critical 0, major 0.** The author received the organizer's list, not the full report. R-226〜R-228 were read again in the code and the workflow before recording: the described behaviour is there. No code was changed.
+
+| ID | source | severity | finding | disposition |
+|---|---|---|---|---|
+| R-226 | product-1 | minor | when `halt_run` fails in the directory flush, `.halt` stays; the next `halt_run` sees it and returns success without a flush. A success therefore does not always mean that the stop is durable. This agrees with "already present" in the plan's list of `halt_run` outcomes (line 88), but not with "Stopping is complete only when `halt_run` succeeds" and "the stop is persisted by the halt marker" (lines 204 / 206). It matters only if an OS crash follows directly | not fixed in this PR, known issue. A fix needs a change of the plan text, so the Human decides → handoff §2 |
+| R-227 | measure-1 | minor | on a push to main the job compares only with the previous push, so after a cancelled measurement or a miss an unrelated push ends as "success without a measurement". It does not happen on a PR, which compares with the merge base | known issue. A green job is not evidence by itself: check the `verdict` line → handoff §2, `evidence/st32b/README.md` |
+| R-228 | measure-2 | info | a write path without a matching `Write` in the fixture would be timed as a load. None of the 124 groups does this today | V2 candidate (one check) → handoff §3 |
+| R-229 | spec-1 | minor | the records are older than the state of the branch | corrected in status / INDEX / current-state / todo |
+| R-230 | spec-2 | info | the same subject (the list gives one text for both) | corrected together with R-229 |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-226 | accepted, open | handoff §2 | Human decision |
+| R-227 | accepted, open | handoff §2 | workflow = HO path |
+| R-228 | deferred | handoff §3 | |
+| R-229 / R-230 | reflected | (handoff commit, 2026-12-27) | |
+
+## Independent review of the handoff and the PR text (2026-12-27 / reviewed head `d0292873`)
+
+Two reviewers, documents only. **Major 3, minor 4** after merging duplicates; no defect in the product code. The author received the organizer's list of corrections, not the reports. The list gives the total of 3 major but not which findings they are, so the severity per row is the author's reading. Each finding was checked against plan.md and the code before the correction, and all of them hold.
+
+| ID | severity | finding | evidence | disposition |
+|---|---|---|---|---|
+| R-231 | major | the unhalt procedure removes `.pending` for every reason, also for `CALLER_STOP`, without comparing the snapshot with an independent record. `halt_run` does not resolve a pending marker, so it can be the only sign of unknown durability | plan lines 90, 107, 109; `_write_halt`, `_resolve_pending` | corrected: `.pending` is looked at first and leads to the `DURABILITY_UNKNOWN` steps whatever the reason → handoff §5 |
+| R-232 | major | the directory flush before the marker is removed is asked for only after a restore | plan line 90 ("make the directory durable with a fresh flush, then remove the marker") | corrected: always flushed, and nothing is removed if it fails → handoff §5 |
+| R-233 | major | "remove only the store and its tests" after the merge breaks CI: `StateOwnerBoundaryTests.SCANNED` reads `run_store.py`, and the `run-store-latency` job runs `perf_run_store.py` | rehearsed on a `git archive` copy of `d0292873`: `test_delivery_v2` fails with 2 errors while the `SCANNED` entry stays, and passes (86 tests) without it; the job's command ends with exit code 2 | corrected with the full list, what stays at /2, and the migration condition → handoff §5, PR text. Other tests, the history check and the whole CI were not run |
+| R-234 | minor | `.halt.tmp` alone also halts the Run (`UNREADABLE`), but the procedure does not name it | plan line 85; `_check_halt` | corrected → handoff §5 |
+| R-235 | minor | the window in which a crash always needs a Human is given as "pending write to directory flush". It runs from the snapshot replace to the end of the pending removal | plan lines 101, 106, 113; `_replace`, `_resolve_pending` | corrected → handoff §2, todo. Older rows of this file keep their wording |
+| R-236 | minor | the bound for `RuntimeBusy` (`MAX_BUSY_RETRIES`) and the action beyond both bounds are missing | plan lines 191 / 192 | corrected → handoff §5 |
+| R-237 | minor | the content of the terminal Decision, and that `decision_core.decide()` cannot build it, are missing | plan line 202 | corrected; the Human still confirms the reason before #1395 uses it → handoff §5 |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-231〜R-237 | reflected | (document correction commit, 2026-12-27) | the correction itself has had no independent review |
+
+## ST-32b run 2 and the latency replan (2026-12-28 / measured head `a89434c9`)
+
+Not a reviewer round: findings from the second CI run of ST-32b and from checking the revision that answers it. The Human answered "推奨案で改訂" on 2026-12-28. That covers the revision of the documents, not C-3. **Major 2, minor 2.** The checks marked "copy" were made on copies of the code outside the repository; nothing in `scripts/` was changed.
+
+| ID | source | severity | finding | evidence | disposition |
+|---|---|---|---|---|---|
+| R-238 | CI run 52111162811 attempt 1 (AMD EPYC 7763) | major | ST-32b misses 200 ms in 2 of 84 judged groups: concurrent load of "events, nodes and bytes" 0.2131 s, the same with a dense tail 0.2062 s. The next Replan trigger of the plan fires | `evidence/st32b/run-52111162811-attempt-1.jsonl`; 124 groups × 40 samples, nothing missing; `scripts`, `.github` and `tests` are identical to run 1 | `MAX_EVENTS_PER_RUN` 2,048 → 1,024, `_no_duplicates` through the `dict` length, iterative `_walk_keys`, lock poll 1 ms → plan "Event bound" / "Speed-ups", test-cases, todo LR-3〜LR-6. The effect (0.202 → about 0.163 s fitted) is unverified; ST-32b decides. Threshold, samples and groups unchanged |
+| R-239 | organizer | major | 65,536 nodes were declared confirmed after one passing run. That run was on a faster CPU (Xeon 6973P-C); the median ratio of all p95 values, run 2 to run 1, is 1.42 | both jsonl files; plan "fixing the value" before this revision asked for one run only | the confirmation is withdrawn everywhere. New rule: two passing runs, one on an EPYC 7763; one judged miss is Replan; at most three additional runs while all pass → plan "fixing the value" / "Exit evidence" / next Replan trigger, test-cases ST-32b, todo LR-8. For the Human at C-3 (item 12) |
+| R-240 | Human decision 2026-12-28 | minor | change of the disposition of R-226: it was to stay a known issue (Human, 2026-12-27) and is now fixed in this PR | copy: on the present code the second `halt_run` returns success without a flush, also when that flush would fail; with the fix it flushes, or returns `RuntimeUnwritable`, and the first marker keeps its content | plan "Halt marker" / "Pending marker" / flush failure table, ST-48d / ST-48m, todo LR-1 / LR-2. The row of R-226 above keeps its wording |
+| R-241 | author, while checking the iterative `_walk_keys` | minor | a plain iterative walk is not equivalent for very deep input: with `adopt_prefix=True`, a prefix event nested 1,100 levels is accepted instead of refused, and a list that contains itself never ends. Today the recursion limit stops both | copy: lists and objects at 10〜100,000 levels, with and without `adopt_prefix`; with a depth stop at the recursion limit every outcome equals today's. #1392 refuses more than 12 levels before #1391 | the depth stop is required → plan "Speed-ups", ST-67, todo LR-5. `VALIDATOR_REF` stays at /2 |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-238〜R-241 | reflected in the documents | (latency replan commit, 2026-12-28) | not implemented; needs Human C-3 on the new plan. The revision itself has had no independent review |
+
+## Independent review of `303bbcd1` (2026-12-28)
+
+Three lanes and a refutation pass, run by the organizer (Workflow run `wf_9afb0415-79e`). **Major 1, minor 6, info 1.** The author received the organizer's list, not the reports, and checked each finding against the code, on copies, or by recomputing before the correction. All of them hold. R-242 is a new failure class: until now the reviews of the halt marker looked at a stop that is not written, not at a failed stop that removes an existing one.
+
+| ID | severity | finding | evidence | disposition |
+|---|---|---|---|---|
+| R-242 | major | a Run halted only by `.halt.tmp` is no longer halted after a further `halt_run` fails: the failure path of `_write_halt` unlinks the entry although it was there before the call. Older than this revision | `run_store.py` `_write_halt`; reproduced on a copy with an empty file and a failing file flush, and with a dangling symlink without injection: `evidence/latency-replan/summary.md` §4 | only an entry that this call created is removed; an existing regular file is overwritten in place, an entry that cannot be opened stays → plan "Halt marker", flush failure table, item 13; ST-48n; LR-1 / LR-2; handoff §2 |
+| R-243 | minor | "same outcome as today" for `_walk_keys` is too wide: the recursive walk depends on the caller's stack, the iterative one does not | measured again: 989 / 489 / 189 → 997 levels with 0 / 500 / 800 extra frames, `adopt_prefix=True` only (the review measured 990 / 490 / 190 → 1,000; the offset is the harness): summary §3 | scope corrected, reason for /2 stated → plan "Speed-ups", item 11; ST-67; LR-5 |
+| R-244 | minor | the number of runs and which runs count are ambiguous, and the implementation review came after the CI runs | plan "fixing the value" of `303bbcd1`, item 12, LR-8 / LR-9 | one rule in plan "fixing the value": two runs, up to three more, five at most; document-only runs count, cancelled ones and runs with 2,048 events do not, code changes start again. Other places refer to it. The review is LR-7a, before LR-8 |
+| R-245 | minor | the alternatives of item 10 are not compared on the same basis, and the computed points are not stated | recomputed from the jsonl of run 2: 0.1631 / 0.1824 / 0.1778 s, residual 0.0114 s, largest error 0.0313 s | the same range for all three, and the points → plan item 10, "Event bound"; handoff §4 |
+| R-246 | minor | item 10 does not say that a stored Run above the new bound cannot be ended, and no test covers it | `_check_capacity` (write side only); 2,046-event file on a copy | item 10, ST-30g, LR-3 |
+| R-247 | minor | order and rollback of LR-1 / LR-3 / LR-6: numbers that depend on the bound were in LR-1 and LR-6 | todo of `303bbcd1` | LR-1 holds ST-48m / ST-48n / ST-67 only; ST-32 and ST-56e moved to LR-3; LR-3 and LR-6 are reverted together |
+| R-248 | minor | the local measurements quoted in the plan have no evidence file | — | `evidence/latency-replan/summary.md`, with the environment, the method and the summary values. The single durations were not kept, and the file says so |
+| R-249 | info | the commit estimate mixes two conversions | fit of the 18 single loads of run 2: 0.0204 s per 1,024 events; 0.1847 − 0.020 = about 0.165 s | plan "Commit margin". The row of the C-1 re-run in `review-self.md` keeps its wording |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-242〜R-249 | reflected in the documents | (review reflection commit, 2026-12-28) | not implemented; the reflection has not been checked by anyone but the author |
+
+## Check of the reflection `5b70a86f` (2026-12-28)
+
+Two reviewers other than the author and a refutation pass, run by the organizer. **Critical / major 0, minor 2, info 2.** The organizer also reports that ST-48m and ST-48n, including the write and rename faults, were implemented on a copy: they fail on the present code and pass after the fix (macOS only, not a test of this repository; the author has not seen the output).
+
+| ID | severity | finding | evidence | disposition |
+|---|---|---|---|---|
+| R-250 | minor | the rule does not say what a judged miss inside an incomplete or cancelled run means | `perf_run_store.py` `judge`: `judged_above_limit` is filled although the result is `incomplete` | not counted for the confirmation, but a fully measured judged group above 200 ms is a miss and returns to the Human → plan "fixing the value" |
+| R-251 | minor | it is unclear whether runs started by later pushes are among the five, and item 12 leaves out their cost | plan "fixing the value" and item 12 of `5b70a86f` | the five are the runs to reach the confirmation; document-only runs before it are among them, runs after it are not, but are reported and a miss returns to the Human; cost per later push added → plan, item 12, LR-8 |
+| R-252 | info | overwriting `.halt.tmp` loses the reason and evidence it held | plan "Halt marker" | stated; only `.halt` keeps the first reason |
+| R-253 | info | ST-67 names one outcome for the cyclic list, but it depends on the function | run by the author on copies: `finalize_event` `RecursionError`, `resume_stream` `EventContractError`, the same with both walks | ST-67 |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-242〜R-249 | reflection checked | `5b70a86f` | by two reviewers other than the author; not implemented |
+| R-250〜R-253 | reflected in the documents | (wording commit, 2026-12-28) | the organizer compares the wording; needs Human C-3 |
+
+## Independent review of the implementation `93d4b86c` (LR-7a, 2026-12-28)
+
+Three lanes other than the author (storage and halt / key walk and tests / measurement and records) and a refutation pass, run by the organizer (Workflow run `wf_49b8d8ec-e71`). **Critical / major 0, minor 2, info 2; no defect in the product code.** The author received the organizer's list, not the reports, and reproduced R-254〜R-256 on copies before the correction. Product code unchanged.
+
+| ID | severity | finding | evidence | disposition |
+|---|---|---|---|---|
+| R-254 | minor | ST-67, cyclic list: the alarm is set once, so after the first timeout the other cases never end | copy without the depth stop: the first case is an error, the second still runs when stopped after 75 s | the alarm (3 s) is set again for each walk. On the same mutation the whole file now ends in 32 s and FAILS, with one timeout for each of the 9 cases of the iterative walk |
+| R-255 | minor | no test fails when the check of `_no_duplicates` is removed. For a duplicate key in `.pending` it is the only guard | copy without the check: all 178 tests pass | `test_st14_duplicate_key_in_pending`: `RunHalted` (`DURABILITY_UNKNOWN`), snapshot unchanged, `.pending` stays; without the duplicate the same marker is resolved. FAILS on the mutation → ST-14 |
+| R-256 | info | ST-67 does not check near the bound that the iterative walk refuses nothing the recursive one accepts | copy with `limit = 980`: passes | first refused depth ≥ that of the recursive walk with 0 extra frames, and it follows `sys.getrecursionlimit()`. The recursive walk is measured in a new thread: inside the test runner its depth is lower, and 980 still passed that comparison. `limit = 980`, `limit = 1000` and `sys.getrecursionlimit() - 20` all FAIL → ST-67 |
+| R-257 | info | the documents of TASK-1623 still give `MAX_EVENTS_PER_RUN` as 2048 | `TASK-1623/plan.md` Q-2, `pbi-input.md` U-2, `status.md` | TASK-1623 is not touched; one line in the handoff |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-250〜R-253 | wording checked | `ef9f126b` | by the organizer, 2026-12-28 about 07:22: all four as found |
+| R-254〜R-256 | fixed in the tests | `953876b2` | the fixes have not been reviewed by anyone but the author |
+| R-257 | recorded | handoff (record commit, 2026-12-28) | — |
+
+## State of R-238〜R-253 after the CI runs of `cd2266c1` (LR-8 / LR-9, 2026-12-28)
+
+Not a reviewer round. Run 52208219712, attempts 1 and 2, with the event bound of 1,024: no judged miss, `evidence/st32b/README.md`. The rows above keep their wording; for these findings this table is the later state.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-238 | fixed, measured | `0e9c00eb`, `77cf58c0`, `ce887e20`, `4874fa04` | on an EPYC 7763 the two groups that missed are now at 0.1458 s and 0.1441 s (were 0.2131 s and 0.2062 s) |
+| R-239 | applied | `evidence/st32b/README.md` | the rule is met: two passing runs, one on an EPYC 7763. The values are confirmed |
+| R-240 / R-242 | fixed | `8987e649` | ST-48m / ST-48n. With this R-226 is closed too |
+| R-241 / R-243 | implemented | `ce887e20` | ST-67; its gaps are R-254 / R-256 |
+| R-244 / R-250 / R-251 | applied | LR-7a before LR-8; two counted runs, none incomplete | a judged miss in a later run still returns to the Human |
+| R-245 / R-248 / R-249 | closed, documents only | `5b70a86f` | the estimates are now replaced by the measurement: concurrent load at most 0.1458 s, commit at most 0.1522 s |
+| R-246 / R-247 | implemented | `0e9c00eb`, `4874fa04` | ST-30g; LR-3 and LR-6 are reverted together |
+| R-252 / R-253 | closed, documents only | `ef9f126b` | — |
+
+## Check of the LR-7a test fixes and the run after the confirmation (2026-12-28)
+
+Not a reviewer round. The organizer reports that the fixed tests were run on copies with one mutation each: without the check of `_no_duplicates`, without the depth stop, and with `limit = 980`. Each of the three FAILS. The author has not seen the output.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-254〜R-256 | fixes checked by the organizer | `953876b2` | replaces "not reviewed by anyone but the author" above. `limit = 1000` and `sys.getrecursionlimit() - 20` were run by the author only |
+| R-238 / R-245 | measured once more | `evidence/st32b/README.md` | run 52212449908 on `f23c9b21`, EPYC 7763, no judged miss: concurrent load at most 0.1436 s, commit at most 0.1597 s. It is outside the count of R-251 |
