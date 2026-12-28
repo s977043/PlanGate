@@ -1,5 +1,66 @@
 # TASK-1392 Status
 
+## 2026-12-28 09:20 遅延の改訂を実装（LR-1〜LR-7）— フェーズ: exec
+
+以下の過去記録に優先する。
+
+## C-3 Gate: APPROVED
+
+- Human が 2026-12-28T00:04:37Z（09:04 JST）に承認。`approvals/c3.json` の `plan_hash` は `sha256:73fb2237e2f1111cda3cea7ecc4533c904302b9b08bf4c1862b12592d0880fa2` で、現行の plan.md と一致
+- plan「For the Human at C-3」の項目 10〜13 は、承認された plan に含まれる。1 項目ずつ確認された記録はない
+
+### 実装した commit（未 push）
+
+| LR | commit | 内容 |
+|---|---|---|
+| LR-1 | `7d1e1932` | ST-48m / ST-48n / ST-67（RED） |
+| LR-2 | `8987e649` | `halt_run` の繰り返しで flush、失敗で停止を解かない |
+| LR-3 | `0e9c00eb` | event の上限 1,024、ST-32 / ST-56e の数値、ST-30g。LR-6 と一緒に戻す |
+| LR-4 | `77cf58c0` | `_no_duplicates` と lock 待ちの間隔 |
+| LR-5 | `ce887e20` | `_walk_keys` の反復化（`VALIDATOR_REF` と golden vector は不変） |
+| LR-6 | `4874fa04` | ST-32b の fixture の event 数を上限から計算 |
+
+### RED の結果（LR-1、修正前のコード）
+
+| ケース | 結果 | 理由 |
+|---|---|---|
+| ST-48m (a) | 不合格 | 2 回目の `halt_run` が flush を 1 回も呼ばない |
+| ST-48m (b) | 不合格 | 2 回目の flush が失敗する設定でも `RuntimeUnwritable` にならない |
+| ST-48m (c)、`.halt.tmp` だけの場合 | 合格 | — |
+| ST-48n (a) 書き込み / flush、(b)、(c) | 不合格（4 件） | 失敗した呼び出しが、以前からある `.halt.tmp` を消す |
+| ST-48n (d) | 合格 | — |
+| ST-67（変異の対照を含む 4 件） | 合格 | 再帰版自身を参照にした比較。深さの停止がない版は 1,100 段以上で検出される |
+
+### 検証（手元、Apple M4、Python 3.14.7、1 つずつ実行）
+
+| コマンド | 終了コード | 件数 |
+|---|---:|---|
+| `test_run_store.py`（`RUN_STORE_PERF_GATE=0`） | 0 | 178 |
+| `test_incremental`（unittest） | 0 | 34 |
+| `test_delivery_v2.py` | 0 | 86 |
+| TA-70 / TA-87 / TA-93 / TA-122（単独実行） | 0 | 9 / 1 / 2 / 1 PASS |
+| `validator_vectors.py`（merge-base と origin/main に対する履歴検査） | 0 | — |
+
+- ST-32b の fixture: 43 個、124 群がそろい、到達する上限と event 数が test-cases の表と一致（assert で確認）。最大の Decision event は上限 1,024 でも 27,042 bytes
+- **ST-32b は、1,024 での CI 計測が未実施。** 手元の計測だけの実行（4 標本、load average 約 16）はエラー 0、欠けた群 0。200 ms を超えた群が合否ありの 5 群にあった（最大 0.58 秒）が、参考値で合否には使わない
+- 直前の push（`ef9f126b`）の CI: run 52180737967、ST-32b のジョブは合格、CPU は AMD EPYC 7763。event の上限が 2,048 なので確定条件には数えない。2026-12-27 の不合格も取り消さない
+- V-1 は**不合格（対応中）**のまま（ST-32b の CI 計測待ち）
+
+### 計画からの変更点
+
+- ST-67 の「最初に拒否される段数が呼び出し元の stack に依存しない」は再帰版では成り立たないので、LR-1 ではなく LR-5 の commit で足した
+- `run_event.py` は `_walk_keys` のほかに `import sys` を足した（再帰の上限を読むため）
+
+### 残タスク
+
+- [ ] LR-7a 実装の独立レビュー
+- [ ] LR-8 Human の承諾の後に push、CI の ST-32b（合否ありの不合格が 1 件でもあれば停止）
+- [ ] LR-9 handoff と証拠の更新
+- [ ] R-250〜R-253 の文言の照合（進行役。結果の記録がない）
+- [ ] 保存データの棚卸し（テスト以外での利用と rollout は不可）
+- [ ] settings の適用（Human。`doctor --check-settings` が FAIL）
+- [ ] PR 本文の更新・Draft の解除・merge（Human の承諾か判断が要る）
+
 ## 2026-12-28 06:58 ST-32b の 2 回目が不合格、計画を改訂（文書だけ）— フェーズ: C-3 待ち
 
 以下の過去記録に優先する。**2026-12-27 の節の「ST-32b は合格」「65,536 を確定」「V-1: 条件付き PASS」「plan との差: なし」は、この節で取り消す。**
