@@ -50,6 +50,8 @@ PlanGate 自身のワークフローに従って貢献を進めてください�
 
 判断ガイド: [Practice Evolution Policy](docs/ai/practice-evolution-policy.md) / [Decision-Ready Continuation Policy](docs/ai/decision-ready-continuation-policy.md)。**これはAIの承認権限を増やすものではありません**。C-3/C-4・HO・Human-owned mergeは従来どおりです。Issue分類・ラベル・milestoneは[Issue Governance](docs/ai/issue-governance.md)を正本とします。
 
+具体的な検証手順と PR 用の記録は、[PlanGate 開発・運用の評価ガイド](docs/ai/harness-evaluation-runbook.md)を参照してください。
+
 ### 開発環境のセットアップ
 
 PlanGate は Claude Code と Codex CLI を前提にしています。
