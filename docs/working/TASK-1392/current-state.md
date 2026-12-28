@@ -2,7 +2,9 @@
 
 > 更新: 2026-12-28
 
-> **2026-12-28 11:45 JST 現在**: verify。ST-32b は event の上限 1,024 で CI 2 回とも合格し、値は確定（`cd2266c1`、run 52208219712）。V-1 は条件付き PASS、`handoff.md` は draft。LR-1〜LR-9 は完了。残りは Human の操作と承諾。詳細は `status.md` の先頭の節。
+> **2026-12-28 12:05 JST 現在**: done（handoff 発行済み）。V-1 は条件付き PASS で完了し、残る条件は保存データの棚卸しだけ。settings は適用済み。main を取り込んだ `f23c9b21` の CI は 16 件すべて成功。PR #1672 は Draft で、C-4 と merge が残る。詳細は `status.md` の先頭の節。
+
+> **2026-12-28 11:45 JST 時点（履歴）**: verify。ST-32b は event の上限 1,024 で CI 2 回とも合格し、値は確定（`cd2266c1`、run 52208219712）。V-1 は条件付き PASS、`handoff.md` は draft。LR-1〜LR-9 は完了。残りは Human の操作と承諾。詳細は `status.md` の先頭の節。
 
 > **2026-12-28 09:58 JST 時点（履歴）**: exec。C-3 は APPROVED（2026-12-28T00:04:37Z）。LR-1〜LR-7a が完了し、手元のテストは合格（`953876b2`、未 push）。独立レビューは critical / major 0 で、テストの不足 3 件を補った。ST-32b は 1,024 での CI 計測が未実施。次は LR-8（push は Human の承諾の後）。詳細は `status.md` の先頭の節。
 
@@ -30,13 +32,15 @@
 >
 > **2026-12-04 時点**: フェーズ BLOCKED。exec の最初の差分（PR #1672）と独立レビューの是正は完了。Model B のモジュール配置が Q-1（ST-25 / ST-26 の走査範囲、`status.md`）の Human 判断待ち。以下は 2026-10-23 時点の記録。
 
-## フェーズ: verify
+## フェーズ: done
 
-## 進捗: ST-32b の不合格に対する改訂（LR-1〜LR-9）は完了
+## 進捗: 実装、V-1、handoff は完了（C-4 と merge は Human）
 
 ## 直近の完了タスク
 
-- LR-9: handoff・証拠・記録の更新（2026-12-28、文書だけ、未 push）
+- handoff の確定（`status: final`）と、確定の後の ST-32b 1 回分の証拠（2026-12-28、文書だけ、未 push）
+- settings の適用（Human）、main の取り込みと push、PR 本文の更新（2026-12-28、`f23c9b21`）
+- LR-9: handoff・証拠・記録の更新（2026-12-28、文書だけ）
 - LR-8: push と CI の ST-32b。2 回とも合格し、値を確定（2026-12-28、`cd2266c1`）
 - LR-7a: 実装の独立レビューと、テストの不足 3 件の補い（2026-12-28、R-254〜R-257、`953876b2`）
 - 改訂の実装 LR-1〜LR-7: `halt_run` の修正 2 件、event の上限 1,024、高速化 3 点、ST-32b の fixture（2026-12-28、`7d1e1932`〜`4874fa04`）
@@ -64,19 +68,17 @@
 
 ## 現在のタスク
 
-- なし。LR-9 の後の停止点（LR-9 の commit は未 push）
+- なし。最後の記録の commit は未 push
 
 ## ブロッカー
 
-- V-1 と handoff の完了: `doctor --check-settings` が FAIL。Human が `sh scripts/apply-claude-settings.sh` を実行する
 - テスト以外での利用と rollout: 保存データの棚卸しが終わるまで不可
 
 ## 次のアクション
 
-1. settings の適用（Human）
-2. main の取り込みと push（Human の承諾。ST-32b の計測が始まる）
-3. PR 本文の更新（Human の承諾）→ Draft の解除、C-4、merge（Human）
-4. 保存データの棚卸し（テスト以外で使う前）
+1. 最後の記録の commit の push（Human の承諾。ST-32b の計測が始まる）
+2. Draft の解除、C-4、merge（Human）
+3. 保存データの棚卸し（テスト以外で使う前）
 
 ### 過去の判断（現行の着手許可には使わない）
 

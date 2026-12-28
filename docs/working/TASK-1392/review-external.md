@@ -958,3 +958,12 @@ Not a reviewer round. Run 52208219712, attempts 1 and 2, with the event bound of
 | R-245 / R-248 / R-249 | closed, documents only | `5b70a86f` | the estimates are now replaced by the measurement: concurrent load at most 0.1458 s, commit at most 0.1522 s |
 | R-246 / R-247 | implemented | `0e9c00eb`, `4874fa04` | ST-30g; LR-3 and LR-6 are reverted together |
 | R-252 / R-253 | closed, documents only | `ef9f126b` | — |
+
+## Check of the LR-7a test fixes and the run after the confirmation (2026-12-28)
+
+Not a reviewer round. The organizer reports that the fixed tests were run on copies with one mutation each: without the check of `_no_duplicates`, without the depth stop, and with `limit = 980`. Each of the three FAILS. The author has not seen the output.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-254〜R-256 | fixes checked by the organizer | `953876b2` | replaces "not reviewed by anyone but the author" above. `limit = 1000` and `sys.getrecursionlimit() - 20` were run by the author only |
+| R-238 / R-245 | measured once more | `evidence/st32b/README.md` | run 52212449908 on `f23c9b21`, EPYC 7763, no judged miss: concurrent load at most 0.1436 s, commit at most 0.1597 s. It is outside the count of R-251 |

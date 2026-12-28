@@ -11,9 +11,11 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 ## 現在のフェーズ
 
-verify（L-0 / V-1〜V-4）
+done（WF-05 handoff 発行済み、`issued_at_commit: f23c9b21`。PR #1672 は Draft で、C-4 と merge が残る）
 
-> **2026-12-28 11:45 JST 現在**: V-1 は**条件付き PASS。V-1 とこの handoff は、まだ完了扱いにしない**（`handoff.md` §1、draft。13 基準中 12 件 PASS、1 件 WARN）。残る条件は、settings のタスクロック（`doctor --check-settings` が FAIL）と、保存データの棚卸し（テスト以外での利用と rollout は不可）。ST-32b は event の上限 1,024 で CI 2 回とも合格し、値は確定（`cd2266c1`）。LR-1〜LR-9 は完了。plan.md は `73fb2237…` のままで、C-3 の `plan_hash` と一致。詳細は `status.md` の先頭の節。
+> **2026-12-28 12:05 JST 現在**: 13 基準中 12 件 PASS、1 件 WARN。**判定は条件付き PASS。V-1 とこの handoff は完了。**（`handoff.md` §1、`status: final`）残る条件は、保存データの棚卸し（テスト以外での利用と rollout は不可）だけ。settings は適用済みで、`doctor --check-settings` は PASS。ST-32b は確定の後の 1 回も合格。plan.md は `73fb2237…` のままで、C-3 の `plan_hash` と一致。詳細は `status.md` の先頭の節。
+
+> **2026-12-28 11:45 JST 時点（履歴）**: V-1 は**条件付き PASS。V-1 とこの handoff は、まだ完了扱いにしない**（`handoff.md` §1、draft。13 基準中 12 件 PASS、1 件 WARN）。残る条件は、settings のタスクロック（`doctor --check-settings` が FAIL）と、保存データの棚卸し（テスト以外での利用と rollout は不可）。ST-32b は event の上限 1,024 で CI 2 回とも合格し、値は確定（`cd2266c1`）。LR-1〜LR-9 は完了。plan.md は `73fb2237…` のままで、C-3 の `plan_hash` と一致。詳細は `status.md` の先頭の節。
 
 > **2026-12-28 09:58 JST 時点（履歴）**: C-3 は APPROVED（2026-12-28T00:04:37Z、`plan_hash` = 現行 plan.md の SHA-256 `73fb2237…`）。改訂の LR-1〜LR-7a が完了し、手元のテストは合格（`953876b2`、未 push）。実装の独立レビューは critical / major 0、minor 2、info 2（R-254〜R-257、反映済み）。V-1 は**不合格（対応中）**のまま: ST-32b は 1,024 での CI 計測が未実施。次は LR-8（push は Human の承諾の後）。詳細は `status.md` の先頭の節。
 
@@ -76,7 +78,7 @@ verify（L-0 / V-1〜V-4）
 
 ## 次のアクション
 
-1. settings の適用（Human）→ main の取り込みと push（Human の承諾）→ PR 本文の更新（Human の承諾）→ Draft の解除、C-4、merge（Human）。テスト以外で使う前に、保存データの棚卸し
+1. 最後の記録の commit の push（Human の承諾）→ Draft の解除、C-4、merge（Human）。テスト以外で使う前に、保存データの棚卸し
 2. （前の plan の記録。2026-12-25 に C-3 は APPROVED。9 件を個別に確かめた記録はない。履歴）Human が plan.md「For the Human at C-3」の 9 件を確認し、新しいハッシュ（`status.md`）で C-3 を判断する:
    - #1391 のファイルを #1672 で変更する（案 B、`VALIDATOR_REF` /2、`TypeError` の修正）
    - 200 ms の合否は実際に使う形だけ（決定済み、R-202）。特殊な形は遅くなりうるという残存リスク（R-203）。「合否あり」の形も CI で不合格になる可能性がある（R-221）
@@ -107,9 +109,9 @@ verify（L-0 / V-1〜V-4）
 | todo.md | exec | タスク一覧・進捗（Preflight に #1391 consumable の条件） |
 | test-cases.md | exec, review | テストケース定義（ST-01〜ST-67 と ST-32b の計測表。取り下げた ST は冒頭の注記を参照） |
 | review-self.md | C-3, review | C-1 結果（最新の節が有効） |
-| handoff.md | review, 引き継ぎ | 判定、既知課題と残存リスク、#1395 への引き継ぎ（draft） |
+| handoff.md | review, 引き継ぎ | 判定、既知課題と残存リスク、#1395 への引き継ぎ（`status: final`） |
 | review-external.md | C-3, review | R-001〜R-257、Human 決定、残存脅威モデル（追記専用） |
-| evidence/st32b/README.md | review | ST-32b の CI 実測の要約と生の値（上限 1,024 で 2 回とも合格・確定。2,048 での合格と不合格は履歴） |
+| evidence/st32b/README.md | review | ST-32b の CI 実測の要約と生の値（上限 1,024 で 2 回とも合格・確定、確定の後の 1 回も合格。2,048 での合格と不合格は履歴） |
 | evidence/latency-replan/summary.md | C-3, review | 2026-12-28 の改訂の手元の計測と再現（R-238〜R-249） |
 | evidence/node-bound/summary.md | C-3, review | 要素数の上限の計算と、R-162〜R-218 のローカル計測の要約 |
 | current-state.md | status, 復旧 | 現在状態スナップショット |

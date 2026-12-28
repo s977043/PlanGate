@@ -33,7 +33,7 @@
 - [x] reflect Codex consultation: durability definition / size bound / CAS scope / initial state
 - [x] C-3 preparation revision (R-099〜R-104): #1422 owner freeze (B-3 / B-4 / B-5), `SnapshotInvalid` stricter than INCONCLUSIVE, #1393 I-11 / PF-5 reference, #1391 status re-check, Human decisions P1〜P4 (2026-10-21)
 - [x] handoff: state the accepted residual threat model (Human decision P4, R-103) (`handoff.md` §2)
-- [x] handoff: state that 200 ms is judged on ordinary shapes only, with the CI times of the recorded shapes (R-202 / R-203 / R-221) (`handoff.md` §2; on CI with 1,024 events, p95 on the slower CPU: load with two readers at most 0.3320 s, commit at most 0.2451 s, the largest found and not an upper bound)
+- [x] handoff: state that 200 ms is judged on ordinary shapes only, with the CI times of the recorded shapes (R-202 / R-203 / R-221) (`handoff.md` §2; on CI with 1,024 events, p95 on the slower CPU: load with two readers at most 0.3453 s, commit at most 0.2538 s, the largest found and not an upper bound)
 - [ ] before the first production adapter: Git common-dir resolver + primary / linked worktree same-lock-domain test (Human decision P2, R-103)
 - [x] Replan B (Human 2026-12-09): prototype measured under 200 ms (CI-converted), reflected once in plan / todo / test-cases
 - [x] Revised plan reviewed independently in design and adversarial lanes (two rounds, see status.md).
@@ -113,13 +113,14 @@ Owner: agent, unless marked 👤. In this order; LR-1 and LR-2 are RED first. No
 - [x] LR-7 (all passed, status.md) local tests: `test_run_store`, `test_incremental`, `test_delivery_v2`, TA-70 / 87 / 93 / 122, one at a time — rollback: 不要（検証のみ）
 - [x] LR-7a (reviewed at `93d4b86c`: critical / major 0, minor 2, info 2, R-254〜R-257; tests fixed in `953876b2`, product code unchanged) independent review of the implementation, findings closed. Before the CI runs, because a change of the code or the fixtures starts the count of runs again — rollback: 不要（レビュー）
 - [x] LR-8 (run 52208219712 on `cd2266c1`: attempt 1 on an EPYC 7763 and attempt 2 on an EPYC 9V45, both without a judged miss; the values are confirmed, `evidence/st32b/`) 👤 push approved by the Human, then CI with ST-32b. Which runs count, how many and when the values are confirmed: plan "fixing the value" (at most five runs to reach the confirmation). Report every run with its CPU. **Any judged miss: stop and return to the Human, no rerun** — rollback: 不要（計測）
-- [x] LR-9 (the handoff stays `draft` while `doctor --check-settings` is FAIL) update handoff, status and evidence — rollback: 不要（文書）
+- [x] LR-9 (the handoff is `final` since the settings were applied) update handoff, status and evidence — rollback: 不要（文書）
 
 ## Review
-- [x] full CI (`cd2266c1`, 16 checks). Before: `10393f48` passed, `a89434c9` failed in the ST-32b job (run 52111162811)
+- [x] full CI (`cd2266c1` and `f23c9b21`, 16 checks each). Before: `10393f48` passed, `a89434c9` failed in the ST-32b job (run 52111162811)
 - [x] independent review of the implementation (`10393f48`, critical / major 0, R-226〜R-230; latency replan `93d4b86c`, critical / major 0, R-254〜R-257)
 - [x] machine evidence (`evidence/st32b/`)
-- [ ] settings task lock: `doctor --check-settings` is FAIL in this worktree (Human: `sh scripts/apply-claude-settings.sh`)
-- [ ] 👤 integrate main and push (needs the Human's consent; starts another ST-32b run)
-- [ ] 👤 PR text (needs the Human's consent), leaving Draft, C-4 and merge
+- [x] settings task lock: applied by the Human, `doctor --check-settings` is PASS in this worktree (2026-12-28 12:00)
+- [x] 👤 integrate main and push, PR text (`f23c9b21`, with the Human's consent; ST-32b passed again, run 52212449908)
+- [ ] 👤 push of the final record commit (needs the Human's consent; starts another ST-32b run)
+- [ ] 👤 leaving Draft, C-4 and merge
 - [ ] handoff to #1395 (written: `handoff.md` §5; the "#1395 handoff" items above stay open until #1395 takes them over)

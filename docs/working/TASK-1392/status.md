@@ -1,8 +1,28 @@
 # TASK-1392 Status
 
+## 2026-12-28 12:05 settings の適用、V-1 と handoff の完了 — フェーズ: done
+
+以下の過去記録に優先する。done は WF-05 の handoff を発行したという意味で、C-4 と merge は残っている。
+
+- **settings のタスクロックは解消**: Human が `scripts/apply-claude-settings.sh` をこの worktree で実行した。12:00 に `bin/plangate doctor --check-settings` を実行し、target がこの worktree で PASS
+- **V-1: 条件付き PASS で完了**（`handoff.md` §1。13 基準中 12 件 PASS、1 件 WARN = 保存データの棚卸し）。`handoff.md` は `status: final`、`issued_at_commit` は `f23c9b21`
+- Human が「push して更新」と承諾（2026-12-28、進行役のセッション経由）。進行役が main（`f3153158`、#1791 と #1792）を取り込み（`f23c9b21`、競合なし）、push し、PR 本文を更新した。force なし、PR #1672 は Draft のまま
+- `f23c9b21` の CI は 16 件すべて成功（`test_run_store` 179 件、`test_incremental` + `test_delivery_v2` 120 件、repository 全体 1,735 件）
+- この push で始まった ST-32b も合格（[run 52212449908](https://github.com/s977043/PlanGate/actions/runs/52212449908)、AMD EPYC 7763）。合否ありの超過 0 / 84（最大 0.1597 秒）、記録のみの超過 7 / 40（最大 0.3453 秒）。確定の後なので、確定の数には入れない
+- LR-7a で補ったテストは、進行役が写しに変異を 3 つ入れ、それぞれ不合格になることを確かめた（`review-external.md` の最後の節）
+- この節の変更は `docs/working/TASK-1392/` だけで、commit は未 push。plan.md は変えていない（SHA-256 `73fb2237…`）
+
+### 残タスク
+
+- [ ] この節の commit の push（Human の承諾。ST-32b の計測がまた始まる。結果は PR と進行役の記録に残す）
+- [ ] Draft の解除、C-4、merge（Human）
+- [ ] 保存データの棚卸し（テスト以外で使う前。それまで rollout も不可）
+
+確かめていないこと: 実際の OS クラッシュと電源断。
+
 ## 2026-12-28 11:45 ST-32b が 2 回とも合格、値を確定（LR-8 / LR-9）— フェーズ: verify
 
-以下の過去記録に優先する。**09:20 の節の「1,024 での CI 計測が未実施」「V-1 は不合格（対応中）」「未 push」は、この節で更新する。**
+12:05 の節を除き、以下の過去記録に優先する。**09:20 の節の「1,024 での CI 計測が未実施」「V-1 は不合格（対応中）」「未 push」は、この節で更新する。**
 
 - Human が「push して計測」と承諾（2026-12-28、進行役のセッション経由）。進行役が `cd2266c1` を push した（force なし、PR #1672 は Draft のまま）
 - **ST-32b は合格・確定**（[run 52208219712](https://github.com/s977043/PlanGate/actions/runs/52208219712)、event の上限 1,024）。生の値と確定した値の一覧は [evidence/st32b](evidence/st32b/README.md)
@@ -21,13 +41,13 @@
 
 ### 残タスク
 
-- [ ] settings の適用（Human。`sh scripts/apply-claude-settings.sh`。`doctor --check-settings` が PASS になるまで V-1 と handoff は完了しない）
-- [ ] main の取り込みと push（Human の承諾。main に `decision_engine.py` と TASK-1393 の文書の変更がある。push すると ST-32b の計測が始まる）
-- [ ] PR 本文の更新（Human の承諾）
+- [x] settings の適用（Human。`sh scripts/apply-claude-settings.sh`。`doctor --check-settings` が PASS になるまで V-1 と handoff は完了しない）（12:05 の節）
+- [x] main の取り込みと push（Human の承諾。main に `decision_engine.py` と TASK-1393 の文書の変更がある。push すると ST-32b の計測が始まる）（12:05 の節）
+- [x] PR 本文の更新（Human の承諾）（12:05 の節）
 - [ ] Draft の解除、C-4、merge（Human）
 - [ ] 保存データの棚卸し（テスト以外で使う前。それまで rollout も不可）
 
-確かめていないこと: 実際の OS クラッシュと電源断、LR-7a で補ったテストの作成者以外による確認。
+確かめていないこと（11:45 の時点）: 実際の OS クラッシュと電源断、LR-7a で補ったテストの作成者以外による確認。
 
 ## 2026-12-28 09:20 遅延の改訂を実装（LR-1〜LR-7）— フェーズ: exec
 

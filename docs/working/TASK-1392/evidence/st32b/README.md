@@ -52,6 +52,28 @@ ST-32b が測った構成の、`run_store.py` の値:
 
 EPYC 7763 どうし（1,024 の 1 回目 / 2,048 の 2 回目）の全 124 群の p95 の比は、中央値 0.82（最小 0.52、最大 1.20）。
 
+## 確定の後の 1 回（2026-12-28、1,024）
+
+main の取り込み（`f23c9b21`）の push で始まった計測。**合格**。確定の後なので、確定の数には入れない（R-251）。main から入った変更に、計測に使うコードは含まれない。
+
+| 項目 | 値 |
+|---|---|
+| 結果 | 合格（終了コード 0、`within the limit`） |
+| run / job | [52212449908](https://github.com/s977043/PlanGate/actions/runs/52212449908)、attempt 1 / [161459274703](https://github.com/s977043/PlanGate/actions/runs/52212449908/job/161459274703) |
+| artifact（2027-03-28 に消える） | [18015784373](https://github.com/s977043/PlanGate/actions/runs/52212449908/artifacts/18015784373) |
+| head | `f23c9b2148c0190f62a9a9f072ab611f49151743` |
+| `meta.commit`（PR の merge commit） | `48d0ba2492c07368fac49ef2c4cbf9bdd5563ed1` |
+| CPU | **AMD EPYC 7763**、4 CPU（ほかの環境は上の 2 回と同じ） |
+| 標本 | 124 群 × 40 = 4,960。欠け・標本不足・エラーは 0 |
+| 合否ありの超過（84 群） | 0 群。最大は both limits, refs and string の commit で 0.1597 秒 |
+| 同時 load の最大（合否あり） | events, nodes and bytes で 0.1436 秒 |
+| 記録のみの超過（40 群、合否の対象外） | 7 群。最大は escape-packed non-ASCII keys, dense tail の同時 load で 0.3453 秒、commit では both, keys, heavy history の 0.2538 秒 |
+| 計測の時間 | 478.0 秒 |
+
+同じ型の CPU で測った上の 1 回目との p95 の比は、全 124 群の中央値で 1.04（最小 0.80、最大 1.56）。
+
+これより後の push で始まった計測の結果は、この文書には足さず、PR と進行役の記録に残す。足すたびに push が要り、また計測が始まるため。
+
 ## 履歴: 2,048 での 2 回（2026-12-27）
 
 2 回目の不合格（R-238）で、1 回目の結果だけで書いた「65,536 は確定」を取り消し（R-239）、計画を改訂した。計測に使うコードと workflow は 2 回とも同じ。
@@ -80,6 +102,7 @@ EPYC 7763 どうし（1,024 の 1 回目 / 2,048 の 2 回目）の全 124 群�
 |---|---:|---|
 | `run-52208219712-attempt-1.jsonl` | 1,024 | `60e65eaa9630349812d681d25fdd680e5363c05e8493424d9d6909927c709dda` |
 | `run-52208219712-attempt-2.jsonl` | 1,024 | `38a3452cf478adb54f3cbfb01cb7fcf8fe1c41385092507d2a4dce7383775889` |
+| `run-52212449908-attempt-1.jsonl` | 1,024 | `5797d81612c45dc8574ce94e2d4f566a64da1bdbe46e232cce59bd6b795a4599` |
 | `run-52088055368-attempt-1.jsonl` | 2,048 | `86dee71807f2b85ee6b9cbaa95c29a88c095031bfa3c3e676752b214187a06fa` |
 | `run-52111162811-attempt-1.jsonl` | 2,048 | `8ac52f387e5c22c62cd74a5fbf29e0c0577eab1c07d59fe3f6dcf7e0f4eb8f42` |
 
