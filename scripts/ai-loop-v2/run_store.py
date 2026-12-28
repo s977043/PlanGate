@@ -702,7 +702,10 @@ def _check_halt(call):
 
 def _write_halt(call, reason, evidence):
     if call.lstat(".halt") is not None:
+        call.flush_dir("dir:halt")  # the call that wrote it may have failed in this flush (R-240)
         return
+    # An entry that was there already halts the Run, so a failure must not remove it (R-242).
+    created = call.lstat(".halt.tmp") is None
     marker = canonical_bytes({
         "schema_version": MARKER_SCHEMA_VERSION, "run_id": call.run_id,
         "reason": reason, "evidence": evidence,
@@ -712,7 +715,7 @@ def _write_halt(call, reason, evidence):
         call.rename(".halt.tmp", ".halt")
         call.flush_dir("dir:halt")
     except OSError:
-        if call.lstat(".halt") is None and call.lstat(".halt.tmp") is not None:
+        if created and call.lstat(".halt") is None and call.lstat(".halt.tmp") is not None:
             try:
                 call.unlink(".halt.tmp")
             except OSError:
