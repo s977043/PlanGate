@@ -8,7 +8,7 @@ echo "ERROR: $0 is a Python script; do not run it with sh/bash." >&2
 echo "       Use: python3 $0 [args...]" >&2
 exit 2
 ":"""
-# Cases of docs/working/TASK-1393/test-cases.md, slice S1. Test names carry the case ids.
+# Cases of docs/working/TASK-1393/test-cases.md, slices S1 and S2. Test names carry the case ids.
 from __future__ import annotations
 
 import ast
@@ -141,12 +141,38 @@ def converging(results, **changes):
     return make_input("PR_CONVERGING", results, **{"pr_convergence": convergence(), **changes})
 
 
+def full_converging(required, status, last_seq):
+    """PR_CONVERGING with MAX_INPUT_REFS input refs: 255 results and pr_convergence."""
+    results = [result(status, 1001 + i, required[i % len(required)]) for i in range(255)]
+    return converging(results, required_verifiers=required, contract_bound_seq=1000,
+                      pr_convergence=convergence(1300), input_last_event_seq=last_seq)
+
+
+def event_size_bound(decision):
+    """The left side of the I-11 byte check, measured with the encoder of #1391."""
+    input_part = {
+        "decided_in_state": decision.decided_in_state,
+        "input_last_event_seq": decision.input_last_event_seq,
+        "contract_bound_seq": decision.contract_bound_seq,
+        "artifact_ref": decision.current_artifact_ref,
+        "verdicts": {verifier_id: verdict for (verifier_id, _), verdict in decision.verdicts},
+        "failure_fingerprints": list(decision.failure_fingerprints),
+        "inputs": list(decision.input_refs),
+    }
+    # The enclosing braces are part of ENVELOPE_OVERHEAD.
+    return (len(run_event.canonical_bytes(input_part)) - 2
+            + limits.DECISION_FIXED_OVERHEAD + limits.ENVELOPE_OVERHEAD)
+
+
 def imports_and_escapes(source):
     """Return what `source` uses beyond the closed allowlist of the pure core (DC-09)."""
     allowed = {
         "__future__": {"annotations"}, "dataclasses": {"InitVar", "dataclass", "fields"},
         "enum": {"Enum"}, "re": {"fullmatch"},
-        "limits": {"MAX_INPUT_REFS", "MAX_REF_CHARS", "MAX_REQUIRED_VERIFIERS"},
+        "limits": {
+            "DECISION_FIXED_OVERHEAD", "ENVELOPE_OVERHEAD", "MAX_DECISION_EVENT_BYTES",
+            "MAX_INPUT_REFS", "MAX_REF_CHARS", "MAX_REQUIRED_VERIFIERS",
+        },
     }
     builtins = {
         "open", "exec", "eval", "compile", "input", "breakpoint", "globals", "locals", "vars",
@@ -429,6 +455,72 @@ class DecisionInputTest(EngineCase):
                              [result("pass", 10, (bad, "policy"))])
         verifying(required_verifiers={("D" * 71, "deterministic")})
         verifying(required_verifiers={D})
+
+    def test_DI_45_byte_bound(self):
+        # Unpatched constants; the seqs are above Q-2, where alone the check can fire.
+        required = [(chr(code) * 71, "deterministic") for code in range(0x10, 0x20)]
+
+        def worst_case(last_seq):
+            return full_converging(required, "unavailable", last_seq)
+
+        accepted = worst_case(9999)
+        self.assertEqual(event_size_bound(decide(accepted)), 27042)
+        self.assertEqual(len(decide(accepted).input_refs), 256)
+        self.rejects("I-11: .*MAX_DECISION_EVENT_BYTES", worst_case, 10000)
+
+    def test_DI_45_size_is_the_canonical_size(self):
+        """Each input is accepted up to the seq that fills the bound, and not one digit more."""
+        required = [(chr(code) * 71, "deterministic") for code in range(0x10, 0x20)]
+
+        def characters_from(first):
+            # A different count of each character, so that two wrong sizes do not cancel out.
+            return [(chr(first + i) * (i + 1) + chr(0x10 + i) * (70 - i), "deterministic")
+                    for i in range(16)]
+
+        def converging_with(verifiers, status):
+            return lambda last_seq: full_converging(verifiers, status, last_seq)
+
+        def diagnosing_with(fingerprints):
+            failed = [result("fail", 1001 + i, pair) for i, pair in enumerate(required)]
+            records = [failure(1001 + i % 16, 1100 + i, fingerprint=f"fp-{i % fingerprints}")
+                       for i in range(238 - fingerprints)]
+            assessed = progress(records[-16:], verdicts={pair: "fail" for pair in required})
+            return lambda last_seq: diagnosing(
+                failed, records, required_verifiers=required, contract_bound_seq=1000,
+                progress=assessed, policy_verdicts=[policy("AUTO_APPROVED", 1090)],
+                input_last_event_seq=last_seq)
+
+        def verifying_with(contract_seq):
+            results = [result("unavailable", contract_seq + 1 + i, required[i % 16])
+                       for i in range(256)]
+            return lambda last_seq: verifying(
+                results, required_verifiers=required, contract_bound_seq=contract_seq,
+                input_last_event_seq=last_seq)
+
+        cases = {f"characters from U+{first:04X}":
+                 converging_with(characters_from(first), "unavailable")
+                 for first in range(0, 0x80, 16)}
+        cases["pass"] = converging_with(required, "pass")
+        cases["one fingerprint"] = diagnosing_with(1)
+        cases["16 fingerprints"] = diagnosing_with(16)
+        cases["VERIFYING, contract seq of 2 digits"] = verifying_with(10)
+        cases["VERIFYING, contract seq of 5 digits"] = verifying_with(10000)
+        for name, build in cases.items():
+            with self.subTest(name):
+                digits = 5 if "5 digits" in name else 4
+                decision = decide(build(10 ** digits - 1))
+                self.assertEqual(
+                    len(decision.input_refs) + len(decision.failure_fingerprints), 256)
+                digits += 27042 - event_size_bound(decision)
+                build(10 ** digits - 1)
+                self.rejects("I-11: .*MAX_DECISION_EVENT_BYTES", build, 10 ** digits)
+
+    def test_DI_45_seq_too_long_to_encode(self):
+        for changes in (
+            {"input_last_event_seq": 10 ** 30000},
+            {"input_last_event_seq": 10 ** 30000, "contract_bound_seq": 10 ** 30000 - 1},
+        ):
+            self.rejects("I-11: .*MAX_DECISION_EVENT_BYTES", verifying, **changes)
 
     def test_DI_46_limits(self):
         self.assertEqual(
