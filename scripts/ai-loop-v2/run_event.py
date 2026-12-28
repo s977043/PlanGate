@@ -14,6 +14,7 @@ import copy
 import hashlib
 import json
 import re
+import sys
 from typing import Any
 
 from limits import (
@@ -95,13 +96,26 @@ def digest(value: Any) -> str:
 
 
 def _walk_keys(node: Any):
-    if isinstance(node, dict):
-        for key, value in node.items():
-            yield key
-            yield from _walk_keys(value)
-    elif isinstance(node, list):
-        for value in node:
-            yield from _walk_keys(value)
+    """Every object key in `node`, in no particular order.
+
+    Nesting beyond the recursion limit is refused, so a list in itself ends here (R-241).
+    """
+    limit = sys.getrecursionlimit()
+    stack = [(node, 1)]
+    while stack:
+        node, level = stack.pop()
+        if isinstance(node, dict):
+            yield from node
+            children = node.values()
+        elif isinstance(node, list):
+            children = node
+        else:
+            continue
+        if level > limit:
+            raise RecursionError("nested beyond the recursion limit")
+        for child in children:
+            if isinstance(child, (dict, list)):
+                stack.append((child, level + 1))
 
 
 def _reject_private(node: Any) -> None:

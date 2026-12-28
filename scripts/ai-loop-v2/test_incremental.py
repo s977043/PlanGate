@@ -415,6 +415,20 @@ class KeyWalk(unittest.TestCase):
                              "accepted")
         self.assertEqual(self.differences(re._walk_keys), [])
 
+    def test_st67_first_refused_depth_does_not_depend_on_the_caller(self):
+        def first_refused(frames):
+            accepted, refused = 100, 1_100
+            while refused - accepted > 1:
+                levels = (accepted + refused) // 2
+                call = self.calls(nested_lists(levels))[self.ADOPTED]
+                if self.outcome(re._walk_keys, call, frames) == "accepted":
+                    accepted = levels
+                else:
+                    refused = levels
+            return refused
+
+        self.assertEqual(len({first_refused(frames) for frames in self.FRAMES}), 1)
+
     def test_st67_a_walk_without_the_depth_stop_is_noticed(self):
         self.assertEqual(self.differences(unbounded_walk), [
             (shape, levels, self.ADOPTED, frames) for shape in ("nested_lists", "nested_objects")
