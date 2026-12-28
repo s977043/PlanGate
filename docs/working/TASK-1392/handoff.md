@@ -91,6 +91,7 @@ Critical はない。**major が 2 件、対応中**（R-238、R-242）。
 - **検証の版**: golden vector が通らない挙動の変更を版を上げずに出すか、2 つの branch が同じ番号で違う変更を出すと、古い checkpoint を信頼してしまう。守るのは #1391 のレビューと golden vector
 - **版の混在**: 1 つの root に違う `VALIDATOR_REF` で書くのは保証の外。版を上げた直後の load と commit は全体の検証になる。終了した Run は書き直せないので、load がずっと遅いまま
 - **長い Run**: 256 件の `inputs` を持つ Decision と verification の組は、最大 199 回で要素数の上限に達する（R-164）。改訂の後は、1 つの Run に入る event が半分になる（終了の Decision の前に 1,023 件。1 周 10 event の修理ループなら約 100 周）
+- **TASK-1623 の文書の値**: TASK-1623 に残る `MAX_EVENTS_PER_RUN` = 2048 は、TASK-1623 の Q-2 の範囲の記録で、今の上限値（1,024）ではない（R-257）
 - **Plan 作成の途中**からは Run を始められない。開始は常に `PLAN_VERIFYING`
 - **テストしていないこと**: load の要素数の走査が、上限を超えた時点で止まること（結果は同じで、時間とメモリだけが変わる）
 - **計測コード**: `perf_run_store.py` 自身の構文エラーは、終了コードが「超過」と同じ 1 になる。同じファイルを import する `test_run_store` でも検出できる

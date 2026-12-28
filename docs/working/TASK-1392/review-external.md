@@ -926,3 +926,20 @@ Two reviewers other than the author and a refutation pass, run by the organizer.
 |---|---|---|---|
 | R-242〜R-249 | reflection checked | `5b70a86f` | by two reviewers other than the author; not implemented |
 | R-250〜R-253 | reflected in the documents | (wording commit, 2026-12-28) | the organizer compares the wording; needs Human C-3 |
+
+## Independent review of the implementation `93d4b86c` (LR-7a, 2026-12-28)
+
+Three lanes other than the author (storage and halt / key walk and tests / measurement and records) and a refutation pass, run by the organizer (Workflow run `wf_49b8d8ec-e71`). **Critical / major 0, minor 2, info 2; no defect in the product code.** The author received the organizer's list, not the reports, and reproduced R-254〜R-256 on copies before the correction. Product code unchanged.
+
+| ID | severity | finding | evidence | disposition |
+|---|---|---|---|---|
+| R-254 | minor | ST-67, cyclic list: the alarm is set once, so after the first timeout the other cases never end | copy without the depth stop: the first case is an error, the second still runs when stopped after 75 s | the alarm (3 s) is set again for each walk. On the same mutation the whole file now ends in 32 s and FAILS, with one timeout for each of the 9 cases of the iterative walk |
+| R-255 | minor | no test fails when the check of `_no_duplicates` is removed. For a duplicate key in `.pending` it is the only guard | copy without the check: all 178 tests pass | `test_st14_duplicate_key_in_pending`: `RunHalted` (`DURABILITY_UNKNOWN`), snapshot unchanged, `.pending` stays; without the duplicate the same marker is resolved. FAILS on the mutation → ST-14 |
+| R-256 | info | ST-67 does not check near the bound that the iterative walk refuses nothing the recursive one accepts | copy with `limit = 980`: passes | first refused depth ≥ that of the recursive walk with 0 extra frames, and it follows `sys.getrecursionlimit()`. The recursive walk is measured in a new thread: inside the test runner its depth is lower, and 980 still passed that comparison. `limit = 980`, `limit = 1000` and `sys.getrecursionlimit() - 20` all FAIL → ST-67 |
+| R-257 | info | the documents of TASK-1623 still give `MAX_EVENTS_PER_RUN` as 2048 | `TASK-1623/plan.md` Q-2, `pbi-input.md` U-2, `status.md` | TASK-1623 is not touched; one line in the handoff |
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-250〜R-253 | wording checked | `ef9f126b` | by the organizer, 2026-12-28 about 07:22: all four as found |
+| R-254〜R-256 | fixed in the tests | `953876b2` | the fixes have not been reviewed by anyone but the author |
+| R-257 | recorded | handoff (record commit, 2026-12-28) | — |

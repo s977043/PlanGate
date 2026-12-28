@@ -50,7 +50,7 @@
 - [x] Revision 2026-12-28 after the miss of ST-32b run 2: reflected as R-238〜R-241 (documents only)
 - [x] Independent review of the revision of 2026-12-28 (`303bbcd1`): major 1, minor 6, info 1; reflected as R-242〜R-249
 - [x] Check of the reflection of R-242〜R-249 (`5b70a86f`) by two reviewers other than the author, with a refutation pass: critical / major 0, minor 2, info 2; reflected as R-250〜R-253
-- [ ] The organizer compares the wording of R-250〜R-253 with the findings
+- [x] The organizer compares the wording of R-250〜R-253 with the findings (2026-12-28 about 07:22, diff of `ef9f126b`: all four as found)
 - [x] 👤 **Human C-3 re-approval for the revision of 2026-12-28**: APPROVED 2026-12-28T00:04:37Z, `plan_hash` `sha256:73fb2237e2f1111cda3cea7ecc4533c904302b9b08bf4c1862b12592d0880fa2`. Items 10〜13 of plan "For the Human at C-3" are part of the approved plan; there is no record that they were confirmed one by one
 - [ ] Human check of plan "For the Human at C-3" (items 1〜9): the Human approved C-3 for the previous plan on 2026-12-25 (`approvals/c3.json`, `plan_hash` `b785f5ff…`). There is no record that the 9 items were confirmed one by one. Still to be settled by the Human before the use they concern: item 5 (stop reason, before #1395 uses it) and item 9 (stored v2 data, before any non-test use)
 - [x] Human C-3 re-approval for Replan B (2026-12-25, for the plan before the revision of 2026-12-28) — `approvals/c3.json` with the reflected plan's `plan_hash` (Human-issued)
@@ -100,7 +100,7 @@
 - [x] Q-2(b): adapter switch and fixture migration assigned to a separate #1395 PR.
 - [x] Preserve 4350e420 legacy entry points and verify TA-87 / TA-93 unchanged. Run TA-122 sequentially with the performance gate enabled. (all in the CI of `10393f48`)
 
-## Latency replan (2026-12-28, R-238〜R-249) — C-3 APPROVED 2026-12-28; LR-1〜LR-7 done, not pushed
+## Latency replan (2026-12-28, R-238〜R-249) — C-3 APPROVED 2026-12-28; LR-1〜LR-7a done, not pushed
 
 Owner: agent, unless marked 👤. In this order; LR-1 and LR-2 are RED first. No stored data is involved in any rollback, as long as no snapshot exists outside tests.
 
@@ -111,7 +111,7 @@ Owner: agent, unless marked 👤. In this order; LR-1 and LR-2 are RED first. No
 - [x] LR-5 (`ce887e20`) iterative `_walk_keys` in `run_event.py` (#1391-owned) with the depth stop. 🚩 ST-67, the golden vectors and the history check green; `VALIDATOR_REF` and `validator_vectors.json` unchanged — rollback: revert this commit; no version change is needed, because nothing #1392 can store and no golden vector is judged differently (the one difference, for direct callers with a deep stack, is in plan "Speed-ups", R-243)
 - [x] LR-6 (`4874fa04`) ST-32b fixtures for the new bound (`perf_run_store.py`): the event counts written as numbers (2,045, 1,019, 2,039) become values derived from `MAX_EVENTS_PER_RUN`. 🚩 all 124 groups are built and reach the same bounds as before (event counts in test-cases "ST-32b measurement matrix"); measure-only run without errors — rollback: **revert together with LR-3**
 - [x] LR-7 (all passed, status.md) local tests: `test_run_store`, `test_incremental`, `test_delivery_v2`, TA-70 / 87 / 93 / 122, one at a time — rollback: 不要（検証のみ）
-- [ ] LR-7a independent review of the implementation, findings closed. Before the CI runs, because a change of the code or the fixtures starts the count of runs again — rollback: 不要（レビュー）
+- [x] LR-7a (reviewed at `93d4b86c`: critical / major 0, minor 2, info 2, R-254〜R-257; tests fixed in `953876b2`, product code unchanged) independent review of the implementation, findings closed. Before the CI runs, because a change of the code or the fixtures starts the count of runs again — rollback: 不要（レビュー）
 - [ ] LR-8 👤 push approved by the Human, then CI with ST-32b. Which runs count, how many and when the values are confirmed: plan "fixing the value" (at most five runs to reach the confirmation). Report every run with its CPU. **Any judged miss: stop and return to the Human, no rerun** — rollback: 不要（計測）
 - [ ] LR-9 update handoff, status and evidence — rollback: 不要（文書）
 
