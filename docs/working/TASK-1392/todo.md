@@ -33,7 +33,7 @@
 - [x] reflect Codex consultation: durability definition / size bound / CAS scope / initial state
 - [x] C-3 preparation revision (R-099〜R-104): #1422 owner freeze (B-3 / B-4 / B-5), `SnapshotInvalid` stricter than INCONCLUSIVE, #1393 I-11 / PF-5 reference, #1391 status re-check, Human decisions P1〜P4 (2026-10-21)
 - [x] handoff: state the accepted residual threat model (Human decision P4, R-103) (`handoff.md` §2)
-- [x] handoff: state that 200 ms is judged on ordinary shapes only, with the CI times of the recorded shapes (R-202 / R-203 / R-221) (`handoff.md` §2; on CI, p95 of the slower run 2: load with two readers at most 0.3765 s, commit at most 0.2726 s, the largest found and not an upper bound)
+- [x] handoff: state that 200 ms is judged on ordinary shapes only, with the CI times of the recorded shapes (R-202 / R-203 / R-221) (`handoff.md` §2; on CI with 1,024 events, p95 on the slower CPU: load with two readers at most 0.3320 s, commit at most 0.2451 s, the largest found and not an upper bound)
 - [ ] before the first production adapter: Git common-dir resolver + primary / linked worktree same-lock-domain test (Human decision P2, R-103)
 - [x] Replan B (Human 2026-12-09): prototype measured under 200 ms (CI-converted), reflected once in plan / todo / test-cases
 - [x] Revised plan reviewed independently in design and adversarial lanes (two rounds, see status.md).
@@ -79,7 +79,7 @@
 - [x] conflict evidence
 - [x] conflict evidence bound
 - [x] atomic replace/fsync (platform flush table, fail closed)
-- [x] size bound / terminal reserve / performance fixture — ST-32 / 32a は `10393f48` の CI で合格。**ST-32b は 1 回目が合格、2 回目が不合格**（R-238。対応は下の「Latency replan」）
+- [x] size bound / terminal reserve / performance fixture — ST-32 / 32a は `10393f48` の CI で合格。ST-32b は上限 2,048 の 2 回目が不合格（R-238）、**1,024 に下げた後は 2 回とも合格**（下の「Latency replan」）
 - [x] halt marker (`halt_run`, `RunHalted`, `lstat` presence, check after lock, `DURABILITY_UNKNOWN` on flush failure); the flush for an existing marker is LR-2 below
 - [x] pending marker (write before replace, resolve on every operation)
 - [x] fault injection
@@ -96,11 +96,11 @@
 - [x] Reserve until termination for events, bytes and nodes, one step in `PR_CONVERGING` only (ST-60〜60g; R-175 / R-187 / R-216 / R-222) (`1d3e325a`) — rollback: revert this commit; stored snapshots stay readable (the reserve is a write-side check)
 - [x] Early stop of the value walk; no number formatting in `InvalidExpectedRevision` (ST-62〜62b; R-182 / R-183) (`fcd35fd0`, `c33f62ab`) — rollback: revert this commit; no stored data
 - [x] Tail node axis `CHECKPOINT_TAIL_MAX_NODES` (ST-63; R-180) (`8d4adf71`) — rollback: revert this commit; existing checkpoints stay valid
-- [x] ST-32b measurement matrix on the CI runner (judged: 11 history and 4 commit shapes, and the further measurements of the ST-32b row; recorded without a verdict: 9 history and 4 commit shapes; ≥ 40 samples each; the fixture asserts state, `steps` and event count; a missing recorded shape fails); up to about 922 s, so record the added job time and stop if it does not fit the 10-minute limit (R-165 / R-174 / R-179 / R-185 / R-190〜R-192 / R-202 / R-218〜R-220 / R-223) (code: `9c813510`〜`c240c7cf` and `adaec254`; CI job applied by the Human as a separate job with a 40-minute limit: `10393f48`; measured twice: run 1 passed, run 2 missed in 2 of 84 judged groups, `evidence/st32b/`; the matrix is measured again under LR-8) — rollback: 不要（計測）
+- [x] ST-32b measurement matrix on the CI runner (judged: 11 history and 4 commit shapes, and the further measurements of the ST-32b row; recorded without a verdict: 9 history and 4 commit shapes; ≥ 40 samples each; the fixture asserts state, `steps` and event count; a missing recorded shape fails); up to about 922 s, so record the added job time and stop if it does not fit the 10-minute limit (R-165 / R-174 / R-179 / R-185 / R-190〜R-192 / R-202 / R-218〜R-220 / R-223) (code: `9c813510`〜`c240c7cf` and `adaec254`; CI job applied by the Human as a separate job with a 40-minute limit: `10393f48`; measured twice with 2,048 events: run 1 passed, run 2 missed in 2 of 84 judged groups; measured twice with 1,024 under LR-8: both passed, `evidence/st32b/`) — rollback: 不要（計測）
 - [x] Q-2(b): adapter switch and fixture migration assigned to a separate #1395 PR.
 - [x] Preserve 4350e420 legacy entry points and verify TA-87 / TA-93 unchanged. Run TA-122 sequentially with the performance gate enabled. (all in the CI of `10393f48`)
 
-## Latency replan (2026-12-28, R-238〜R-249) — C-3 APPROVED 2026-12-28; LR-1〜LR-7a done, not pushed
+## Latency replan (2026-12-28, R-238〜R-249) — C-3 APPROVED 2026-12-28; LR-1〜LR-9 done
 
 Owner: agent, unless marked 👤. In this order; LR-1 and LR-2 are RED first. No stored data is involved in any rollback, as long as no snapshot exists outside tests.
 
@@ -112,13 +112,14 @@ Owner: agent, unless marked 👤. In this order; LR-1 and LR-2 are RED first. No
 - [x] LR-6 (`4874fa04`) ST-32b fixtures for the new bound (`perf_run_store.py`): the event counts written as numbers (2,045, 1,019, 2,039) become values derived from `MAX_EVENTS_PER_RUN`. 🚩 all 124 groups are built and reach the same bounds as before (event counts in test-cases "ST-32b measurement matrix"); measure-only run without errors — rollback: **revert together with LR-3**
 - [x] LR-7 (all passed, status.md) local tests: `test_run_store`, `test_incremental`, `test_delivery_v2`, TA-70 / 87 / 93 / 122, one at a time — rollback: 不要（検証のみ）
 - [x] LR-7a (reviewed at `93d4b86c`: critical / major 0, minor 2, info 2, R-254〜R-257; tests fixed in `953876b2`, product code unchanged) independent review of the implementation, findings closed. Before the CI runs, because a change of the code or the fixtures starts the count of runs again — rollback: 不要（レビュー）
-- [ ] LR-8 👤 push approved by the Human, then CI with ST-32b. Which runs count, how many and when the values are confirmed: plan "fixing the value" (at most five runs to reach the confirmation). Report every run with its CPU. **Any judged miss: stop and return to the Human, no rerun** — rollback: 不要（計測）
-- [ ] LR-9 update handoff, status and evidence — rollback: 不要（文書）
+- [x] LR-8 (run 52208219712 on `cd2266c1`: attempt 1 on an EPYC 7763 and attempt 2 on an EPYC 9V45, both without a judged miss; the values are confirmed, `evidence/st32b/`) 👤 push approved by the Human, then CI with ST-32b. Which runs count, how many and when the values are confirmed: plan "fixing the value" (at most five runs to reach the confirmation). Report every run with its CPU. **Any judged miss: stop and return to the Human, no rerun** — rollback: 不要（計測）
+- [x] LR-9 (the handoff stays `draft` while `doctor --check-settings` is FAIL) update handoff, status and evidence — rollback: 不要（文書）
 
 ## Review
-- [x] full CI (`10393f48`, 16 checks). `a89434c9`: the ST-32b job failed (run 52111162811)
-- [x] independent review of the implementation (`10393f48`, critical / major 0; R-226〜R-230)
+- [x] full CI (`cd2266c1`, 16 checks). Before: `10393f48` passed, `a89434c9` failed in the ST-32b job (run 52111162811)
+- [x] independent review of the implementation (`10393f48`, critical / major 0, R-226〜R-230; latency replan `93d4b86c`, critical / major 0, R-254〜R-257)
 - [x] machine evidence (`evidence/st32b/`)
 - [ ] settings task lock: `doctor --check-settings` is FAIL in this worktree (Human: `sh scripts/apply-claude-settings.sh`)
-- [ ] Human review/merge boundary (R-226 is decided: fixed in this PR, LR-2, together with R-242)
+- [ ] 👤 integrate main and push (needs the Human's consent; starts another ST-32b run)
+- [ ] 👤 PR text (needs the Human's consent), leaving Draft, C-4 and merge
 - [ ] handoff to #1395 (written: `handoff.md` §5; the "#1395 handoff" items above stay open until #1395 takes them over)

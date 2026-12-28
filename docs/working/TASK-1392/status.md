@@ -1,8 +1,37 @@
 # TASK-1392 Status
 
+## 2026-12-28 11:45 ST-32b が 2 回とも合格、値を確定（LR-8 / LR-9）— フェーズ: verify
+
+以下の過去記録に優先する。**09:20 の節の「1,024 での CI 計測が未実施」「V-1 は不合格（対応中）」「未 push」は、この節で更新する。**
+
+- Human が「push して計測」と承諾（2026-12-28、進行役のセッション経由）。進行役が `cd2266c1` を push した（force なし、PR #1672 は Draft のまま）
+- **ST-32b は合格・確定**（[run 52208219712](https://github.com/s977043/PlanGate/actions/runs/52208219712)、event の上限 1,024）。生の値と確定した値の一覧は [evidence/st32b](evidence/st32b/README.md)
+
+| | attempt 1 | attempt 2（ST-32b のジョブの再実行） |
+|---|---|---|
+| CPU | AMD EPYC 7763 | AMD EPYC 9V45 |
+| 合否ありの超過（84 群） | 0（最大 0.1522 秒） | 0（最大 0.1264 秒） |
+| 記録のみの超過（40 群、合否の対象外） | 6（最大 0.3320 秒） | 3（最大 0.2326 秒） |
+
+- plan「fixing the value」の条件（同じコードで合格 2 回以上、うち 1 回以上が EPYC 7763）を満たした。確定のための計測はこれで終わり。以後の push で始まる計測でも、合否ありの超過が 1 件でもあれば Human に戻す
+- `cd2266c1` の CI は 16 件すべて成功（`test_run_store` 179 件、`test_incremental` + `test_delivery_v2` 120 件、repository 全体 1,735 件）
+- **V-1: 条件付き PASS**（`handoff.md` §1。13 基準中 12 件 PASS、1 件 WARN）。`bin/plangate doctor --check-settings` が **FAIL**（11:35 に再確認。この worktree に `.claude/settings.json` がない）なので、V-1 と handoff は完了扱いにしない
+- LR-9: `handoff.md`（`status: draft` のまま）、証拠、記録を更新した。変えたのは `docs/working/TASK-1392/` だけで、commit は未 push
+- plan.md は変えていない（SHA-256 `73fb2237…`、C-3 の `plan_hash` と一致）。承認前の記述（「C-3 待ち」「確定した値はない」）が残るが、直すと承認が無効になるのでそのままにする
+
+### 残タスク
+
+- [ ] settings の適用（Human。`sh scripts/apply-claude-settings.sh`。`doctor --check-settings` が PASS になるまで V-1 と handoff は完了しない）
+- [ ] main の取り込みと push（Human の承諾。main に `decision_engine.py` と TASK-1393 の文書の変更がある。push すると ST-32b の計測が始まる）
+- [ ] PR 本文の更新（Human の承諾）
+- [ ] Draft の解除、C-4、merge（Human）
+- [ ] 保存データの棚卸し（テスト以外で使う前。それまで rollout も不可）
+
+確かめていないこと: 実際の OS クラッシュと電源断、LR-7a で補ったテストの作成者以外による確認。
+
 ## 2026-12-28 09:20 遅延の改訂を実装（LR-1〜LR-7）— フェーズ: exec
 
-以下の過去記録に優先する。
+11:45 の節を除き、以下の過去記録に優先する。
 
 ## C-3 Gate: APPROVED
 
@@ -54,8 +83,8 @@
 ### 残タスク
 
 - [x] LR-7a 実装の独立レビュー（下の 09:58 の節）
-- [ ] LR-8 Human の承諾の後に push、CI の ST-32b（合否ありの不合格が 1 件でもあれば停止）
-- [ ] LR-9 handoff と証拠の更新
+- [x] LR-8 Human の承諾の後に push、CI の ST-32b（合否ありの不合格が 1 件でもあれば停止）（11:45 の節）
+- [x] LR-9 handoff と証拠の更新（11:45 の節）
 - [x] R-250〜R-253 の文言の照合（進行役が 07:22 ごろ、`ef9f126b` の差分で 4 点とも指摘どおりと確認）
 - [ ] 保存データの棚卸し（テスト以外での利用と rollout は不可）
 - [ ] settings の適用（Human。`doctor --check-settings` が FAIL）

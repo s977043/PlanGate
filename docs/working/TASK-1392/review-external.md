@@ -943,3 +943,18 @@ Three lanes other than the author (storage and halt / key walk and tests / measu
 | R-250〜R-253 | wording checked | `ef9f126b` | by the organizer, 2026-12-28 about 07:22: all four as found |
 | R-254〜R-256 | fixed in the tests | `953876b2` | the fixes have not been reviewed by anyone but the author |
 | R-257 | recorded | handoff (record commit, 2026-12-28) | — |
+
+## State of R-238〜R-253 after the CI runs of `cd2266c1` (LR-8 / LR-9, 2026-12-28)
+
+Not a reviewer round. Run 52208219712, attempts 1 and 2, with the event bound of 1,024: no judged miss, `evidence/st32b/README.md`. The rows above keep their wording; for these findings this table is the later state.
+
+| ID | status | reflected_in | notes |
+|---|---|---|---|
+| R-238 | fixed, measured | `0e9c00eb`, `77cf58c0`, `ce887e20`, `4874fa04` | on an EPYC 7763 the two groups that missed are now at 0.1458 s and 0.1441 s (were 0.2131 s and 0.2062 s) |
+| R-239 | applied | `evidence/st32b/README.md` | the rule is met: two passing runs, one on an EPYC 7763. The values are confirmed |
+| R-240 / R-242 | fixed | `8987e649` | ST-48m / ST-48n. With this R-226 is closed too |
+| R-241 / R-243 | implemented | `ce887e20` | ST-67; its gaps are R-254 / R-256 |
+| R-244 / R-250 / R-251 | applied | LR-7a before LR-8; two counted runs, none incomplete | a judged miss in a later run still returns to the Human |
+| R-245 / R-248 / R-249 | closed, documents only | `5b70a86f` | the estimates are now replaced by the measurement: concurrent load at most 0.1458 s, commit at most 0.1522 s |
+| R-246 / R-247 | implemented | `0e9c00eb`, `4874fa04` | ST-30g; LR-3 and LR-6 are reverted together |
+| R-252 / R-253 | closed, documents only | `ef9f126b` | — |

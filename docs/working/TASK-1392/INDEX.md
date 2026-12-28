@@ -11,9 +11,11 @@ V2 RunState の revision CAS と accepted RunEvent の durable commit を、1 �
 
 ## 現在のフェーズ
 
-exec
+verify（L-0 / V-1〜V-4）
 
-> **2026-12-28 09:58 JST 現在**: C-3 は APPROVED（2026-12-28T00:04:37Z、`plan_hash` = 現行 plan.md の SHA-256 `73fb2237…`）。改訂の LR-1〜LR-7a が完了し、手元のテストは合格（`953876b2`、未 push）。実装の独立レビューは critical / major 0、minor 2、info 2（R-254〜R-257、反映済み）。V-1 は**不合格（対応中）**のまま: ST-32b は 1,024 での CI 計測が未実施。次は LR-8（push は Human の承諾の後）。詳細は `status.md` の先頭の節。
+> **2026-12-28 11:45 JST 現在**: V-1 は**条件付き PASS。V-1 とこの handoff は、まだ完了扱いにしない**（`handoff.md` §1、draft。13 基準中 12 件 PASS、1 件 WARN）。残る条件は、settings のタスクロック（`doctor --check-settings` が FAIL）と、保存データの棚卸し（テスト以外での利用と rollout は不可）。ST-32b は event の上限 1,024 で CI 2 回とも合格し、値は確定（`cd2266c1`）。LR-1〜LR-9 は完了。plan.md は `73fb2237…` のままで、C-3 の `plan_hash` と一致。詳細は `status.md` の先頭の節。
+
+> **2026-12-28 09:58 JST 時点（履歴）**: C-3 は APPROVED（2026-12-28T00:04:37Z、`plan_hash` = 現行 plan.md の SHA-256 `73fb2237…`）。改訂の LR-1〜LR-7a が完了し、手元のテストは合格（`953876b2`、未 push）。実装の独立レビューは critical / major 0、minor 2、info 2（R-254〜R-257、反映済み）。V-1 は**不合格（対応中）**のまま: ST-32b は 1,024 での CI 計測が未実施。次は LR-8（push は Human の承諾の後）。詳細は `status.md` の先頭の節。
 
 > **2026-12-28 07:25 JST 時点（履歴。C-3 は上の節で APPROVED）**: V-1 は**不合格（対応中）**（`handoff.md` §1、draft）。ST-32b の 2 回目の CI で、合否ありの 2 群が 200 ms を超えた（最大 0.2131 秒、AMD EPYC 7763）。65,536 の確定は取り消し。計画を改訂した（R-238〜R-241: event の上限 2,048 → 1,024、高速化 3 点、`halt_run` の修正、値の確定条件）。plan.md が変わったので 2026-12-25 の C-3 は無効で、再承認まで実装は BLOCKED。独立レビューは実施済みで（major 1、minor 6、info 1）、R-242〜R-249 として反映した。major は、失敗した `halt_run` が既存の停止を解く不具合（R-242、LR-2 で直す）。作成者以外による反映の再確認も実施済みで（critical / major 0、minor 2、info 2）、文言 4 点を R-250〜R-253 として直した。この 4 点は進行役が照合する。詳細は `status.md` の先頭の節。
 
@@ -74,7 +76,7 @@ exec
 
 ## 次のアクション
 
-1. LR-8 Human の承諾の後に push と CI の ST-32b → LR-9 handoff と証拠の更新（`todo.md`「Latency replan」）
+1. settings の適用（Human）→ main の取り込みと push（Human の承諾）→ PR 本文の更新（Human の承諾）→ Draft の解除、C-4、merge（Human）。テスト以外で使う前に、保存データの棚卸し
 2. （前の plan の記録。2026-12-25 に C-3 は APPROVED。9 件を個別に確かめた記録はない。履歴）Human が plan.md「For the Human at C-3」の 9 件を確認し、新しいハッシュ（`status.md`）で C-3 を判断する:
    - #1391 のファイルを #1672 で変更する（案 B、`VALIDATOR_REF` /2、`TypeError` の修正）
    - 200 ms の合否は実際に使う形だけ（決定済み、R-202）。特殊な形は遅くなりうるという残存リスク（R-203）。「合否あり」の形も CI で不合格になる可能性がある（R-221）
@@ -107,7 +109,7 @@ exec
 | review-self.md | C-3, review | C-1 結果（最新の節が有効） |
 | handoff.md | review, 引き継ぎ | 判定、既知課題と残存リスク、#1395 への引き継ぎ（draft） |
 | review-external.md | C-3, review | R-001〜R-257、Human 決定、残存脅威モデル（追記専用） |
-| evidence/st32b/README.md | review | ST-32b の CI 実測 2 回分（1 回目合格、2 回目不合格）の要約と生の値 |
+| evidence/st32b/README.md | review | ST-32b の CI 実測の要約と生の値（上限 1,024 で 2 回とも合格・確定。2,048 での合格と不合格は履歴） |
 | evidence/latency-replan/summary.md | C-3, review | 2026-12-28 の改訂の手元の計測と再現（R-238〜R-249） |
 | evidence/node-bound/summary.md | C-3, review | 要素数の上限の計算と、R-162〜R-218 のローカル計測の要約 |
 | current-state.md | status, 復旧 | 現在状態スナップショット |
