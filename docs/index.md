@@ -6,7 +6,7 @@ PlanGate は、担当者と AI が実装前に「何を変えるか」「何を�
 
 承認付きの標準フローでは、必要な承認を得てから本番コードの実装に進みます。Marketplace 版には承認を強制する Hook は同梱されません。
 
-[導入手順を見る](./pages/guides/getting-started.md) · [導入済みの方は最初の計画を作る](./pages/guides/first-plan.md)
+[導入手順を見る](./pages/guides/getting-started.md) · [導入済みの方は最初の計画を作る](./pages/guides/first-plan.md) · [English quickstart](./pages/guides/first-plan-en.md)
 
 ![Harness Engineering と PlanGate の関係](assets/harness-plangate-readme-dark-v2.png)
 

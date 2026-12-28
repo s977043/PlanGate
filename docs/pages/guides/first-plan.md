@@ -1,5 +1,7 @@
 # 初めての計画を作る（Claude Code / Codex）
 
+[English quickstart](./first-plan-en.md)
+
 「同じ通知が 2 回届く」という相談を、実装前に確認できる計画とテストに変えてみましょう。目標は **導入後 10 分以内**に 3 ファイルを確認することです。生成時間は環境によって変わります。
 
 [Getting Started](./getting-started.md) の Marketplace 経由で PlanGate を導入し、利用するツールにログイン済みの方が対象です。新しいセッションでプラグインが有効なことを確認します。上流の CLI や外部の通知サービスは使いません。

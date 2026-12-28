@@ -1,5 +1,7 @@
 # PlanGate のアーキテクチャ
 
+[English quickstart and approval boundaries](../../guides/first-plan-en.md)
+
 > **Status**: Draft
 > **Review cadence**: Quarterly
 > **Owner**: Engineering / Maintainer
