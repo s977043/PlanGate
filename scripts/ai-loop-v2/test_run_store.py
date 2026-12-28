@@ -2040,6 +2040,22 @@ class MarkerTests(StoreCase):
                 self.assertEqual(result.exception.reason, reason)
                 self.path(suffix).unlink()
 
+    def test_st14_duplicate_key_in_pending(self):
+        self.create()
+        before = self.path(".json").read_bytes()
+        marker = canonical_bytes({"run_id": RID, "new_snapshot_ref": P,
+                                  "old_snapshot_ref": json.loads(before)["snapshot_ref"]})
+        self.path(".pending").write_bytes(marker)
+        RS.load_run(self.root, RID)  # control: without the duplicate the marker is resolved
+        self.assertFalse(self.path(".pending").exists())
+        doubled = b'{"run_id":' + canonical_bytes(RID) + b"," + marker[1:]
+        self.path(".pending").write_bytes(doubled)
+        with self.assertRaises(RS.RunHalted) as caught:
+            RS.load_run(self.root, RID)
+        self.assertEqual(caught.exception.reason, "DURABILITY_UNKNOWN")
+        self.assertEqual(self.path(".json").read_bytes(), before)
+        self.assertEqual(self.path(".pending").read_bytes(), doubled)
+
     def test_st48g_halt_validation(self):
         with self.assertRaises(RS.ValidationRejected):
             RS.halt_run(self.root, RID, "WHATEVER", "x")

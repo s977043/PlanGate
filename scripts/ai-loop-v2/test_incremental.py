@@ -14,6 +14,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import threading
 import types
 import unittest
 from unittest.mock import patch
@@ -416,18 +417,29 @@ class KeyWalk(unittest.TestCase):
         self.assertEqual(self.differences(re._walk_keys), [])
 
     def test_st67_first_refused_depth_does_not_depend_on_the_caller(self):
-        def first_refused(frames):
+        def first_refused(walk, frames):
             accepted, refused = 100, 1_100
             while refused - accepted > 1:
                 levels = (accepted + refused) // 2
                 call = self.calls(nested_lists(levels))[self.ADOPTED]
-                if self.outcome(re._walk_keys, call, frames) == "accepted":
+                if self.outcome(walk, call, frames) == "accepted":
                     accepted = levels
                 else:
                     refused = levels
             return refused
 
-        self.assertEqual(len({first_refused(frames) for frames in self.FRAMES}), 1)
+        walk = re._walk_keys
+        found = {first_refused(walk, frames) for frames in self.FRAMES}
+        self.assertEqual(len(found), 1)
+        refused = found.pop()
+        reference = []  # in a new thread: the frames of the test runner would lower it
+        thread = threading.Thread(target=lambda: reference.append(first_refused(recursive_walk, 0)))
+        thread.start()
+        thread.join()
+        self.assertGreaterEqual(refused, reference[0])
+        lower = sys.getrecursionlimit() - 100
+        with patch.object(sys, "getrecursionlimit", return_value=lower):
+            self.assertEqual(first_refused(walk, 0), refused - 100)
 
     def test_st67_a_walk_without_the_depth_stop_is_noticed(self):
         self.assertEqual(self.differences(unbounded_walk), [
@@ -442,13 +454,14 @@ class KeyWalk(unittest.TestCase):
         looped.append(looped)
         self.addCleanup(signal.signal, signal.SIGALRM, signal.signal(signal.SIGALRM, expired))
         self.addCleanup(signal.alarm, 0)
-        signal.alarm(30)
+        new_walk = re._walk_keys
         for name, call in self.calls(looped).items():
+            wanted = "RecursionError" if name == "finalize_event" else "EventContractError"
             for frames in self.FRAMES:
-                with self.subTest(call=name, frames=frames):
-                    wanted = "RecursionError" if name == "finalize_event" else "EventContractError"
-                    self.assertEqual([self.outcome(walk, call, frames) for walk in (recursive_walk, re._walk_keys)],
-                                     [wanted] * 2)
+                for walk in (recursive_walk, new_walk):
+                    with self.subTest(call=name, frames=frames, walk=walk.__name__):
+                        signal.alarm(3)  # for each walk, so that one that does not end stops only itself
+                        self.assertEqual(self.outcome(walk, call, frames), wanted)
 
     def test_st67_ordinary_events_and_vectors(self):
         walk, outcomes = re._walk_keys, set()
