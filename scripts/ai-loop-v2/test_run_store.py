@@ -2582,6 +2582,29 @@ class CapacityTests(StoreCase):
                 RS.commit(self.root, RID, 0, 1, [wdraft(1), wdraft(2)])
         self.assert_unchanged(before)
 
+    def test_st30g_stored_run_above_the_event_bound(self):
+        self.assertEqual(RS.MAX_EVENTS_PER_RUN, 1024)
+        self.to_verifying()
+        transactions = self.stored()["transactions"]
+        first = sum(len(tx["events"]) for tx in transactions) + 1
+        transactions += [{"kind": "commit", "events": [new_event(wdraft(seq), seq, 2)]}
+                         for seq in range(first, 1025)]
+        self.store(transactions, len(transactions))
+        with mock.patch.object(RS, "MAX_EVENTS_PER_RUN", 2048):
+            written = RS.commit(self.root, RID, 2, len(transactions), [wdraft(1025)])["snapshot"]
+        before = self.files()
+        snap = RS.load_run(self.root, RID)
+        self.assertEqual(snap, written)
+        self.assertEqual((len(snap["events"]), snap["lifecycle_state"]), (1025, "VERIFYING"))
+        for value in (wdraft(1026), terminal(1025, ["w:1025"], "VERIFYING")):
+            with self.subTest(event_type=value["event_type"]):
+                with self.assertRaises(RS.SnapshotCapacityExceeded):
+                    RS.commit(self.root, RID, 2, snap["position"], [value])
+                self.assert_unchanged(before)
+        RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+        with self.assertRaises(RS.RunHalted):
+            RS.load_run(self.root, RID)
+
     def test_st30a_st30e_st30d_terminal_reserve(self):
         snap = self.to_verifying()
         size = len(self.path(".json").read_bytes())
@@ -2778,9 +2801,9 @@ class NodeBoundTests(WriteCheckBase):
         from run_event import EVENT_PAYLOAD_KEYS
 
         self.assertEqual({*SMALL_DRAFTS, "plan_contract_bound"}, set(EVENT_PAYLOAD_KEYS))
-        full = {name: 1 + 2046 * count_values({"kind": "commit", "events": [new_event(value, 2, 0)]})
+        full = {name: 1 + 1022 * count_values({"kind": "commit", "events": [new_event(value, 2, 0)]})
                 for name, value in SMALL_DRAFTS.items()}
-        self.assertEqual((min(full.values()), max(full.values())), (32_737, 55_243))
+        self.assertEqual((min(full.values()), max(full.values())), (16_353, 27_595))
         self.assertLessEqual(max(full.values()), self.bound)
         decision = ddraft(1, SHORT_IDS[:MAX_INPUT_REFS], "VERIFYING", "repair")
         self.assertEqual(count_values({"kind": "commit", "events": [new_event(decision, 2, 0)]}), 281)
@@ -3117,7 +3140,7 @@ class OutcomeTests(unittest.TestCase):
 
 class PerformanceTests(StoreCase):
     def test_st32_st32a_latency_at_event_bound(self):
-        for padding in (0, 3520):
+        for padding in (0, 7640):
             with self.subTest(evidence_padding=padding):
                 self.check_bound_latency(padding)
 
