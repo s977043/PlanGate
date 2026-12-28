@@ -11,6 +11,7 @@ exit 2
 import copy
 import json
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import types
@@ -327,6 +328,131 @@ class PrefixAdoption(unittest.TestCase):
     def assert_shared(self, left, right, shared):
         self.assertIs(left is right, shared)
         self.assertIs(left["payload"] is right["payload"], shared)
+
+
+def recursive_walk(node):
+    """The former _walk_keys, which shares the recursion limit with its caller: the reference."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield key
+            yield from recursive_walk(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from recursive_walk(value)
+
+
+def unbounded_walk(node):
+    """An iterative walk without the depth stop (mutation control)."""
+    stack = [node]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            yield from node
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+
+
+def nested_lists(levels):
+    value = []
+    for _ in range(levels - 1):
+        value = [value]
+    return value
+
+
+def nested_objects(levels):
+    value = {}
+    for _ in range(levels - 1):
+        value = {"k": value}
+    return [value]
+
+
+class KeyWalk(unittest.TestCase):
+    """ST-67: the outcome of the key walk against the recursive version."""
+
+    FRAMES = (0, 500, 800)
+    ADOPTED = "resume_stream, adopted"
+
+    def outcome(self, walk, call, frames):
+        def from_deeper(frames):
+            return from_deeper(frames - 1) if frames else call()
+
+        with patch.object(re, "_walk_keys", walk):
+            try:
+                from_deeper(frames)
+            except (re.EventContractError, RecursionError) as error:
+                return type(error).__name__
+        return "accepted"
+
+    def calls(self, refs):
+        """`refs` in a verification: finalized, or as the last event of a verified prefix."""
+        events = merge_ready_stream().events[:3]
+        # A prefix event is not digested, so the old event_ref may stay.
+        events[2]["payload"]["verification"]["evidence_refs"] = refs
+        draft = delivery.draft("verification_recorded", events[2]["payload"])
+        return {
+            "finalize_event": lambda: re.finalize_event(draft, context(), 3),
+            "resume_stream": lambda: re.resume_stream(events, verified_prefix=3),
+            self.ADOPTED: lambda: re.resume_stream(events, verified_prefix=3, adopt_prefix=True),
+        }
+
+    def differences(self, walk):
+        """(shape, levels, call, frames) where `walk` breaks the rule of ST-67."""
+        found = []
+        for make in (nested_lists, nested_objects):
+            for levels in (10, 100, 300, 600, 900, 1_100, 10_000, 100_000):
+                for name, call in self.calls(make(levels)).items():
+                    for frames in self.FRAMES:
+                        old, new = (self.outcome(each, call, frames) for each in (recursive_walk, walk))
+                        may_accept_more = name == self.ADOPTED and 100 < levels < 1_100
+                        if new != old and not (may_accept_more and new == "accepted"):
+                            found.append((make.__name__, levels, name, frames))
+        return found
+
+    def test_st67_nesting(self):
+        for frames in self.FRAMES:  # the shallow cases compare acceptance, not two refusals
+            self.assertEqual(self.outcome(recursive_walk, self.calls(nested_lists(100))[self.ADOPTED], frames),
+                             "accepted")
+        self.assertEqual(self.differences(re._walk_keys), [])
+
+    def test_st67_a_walk_without_the_depth_stop_is_noticed(self):
+        self.assertEqual(self.differences(unbounded_walk), [
+            (shape, levels, self.ADOPTED, frames) for shape in ("nested_lists", "nested_objects")
+            for levels in (1_100, 10_000, 100_000) for frames in self.FRAMES])
+
+    def test_st67_a_list_that_contains_itself(self):
+        def expired(*_):
+            raise TimeoutError("the walk does not end")
+
+        looped = []
+        looped.append(looped)
+        self.addCleanup(signal.signal, signal.SIGALRM, signal.signal(signal.SIGALRM, expired))
+        self.addCleanup(signal.alarm, 0)
+        signal.alarm(30)
+        for name, call in self.calls(looped).items():
+            for frames in self.FRAMES:
+                with self.subTest(call=name, frames=frames):
+                    wanted = "RecursionError" if name == "finalize_event" else "EventContractError"
+                    self.assertEqual([self.outcome(walk, call, frames) for walk in (recursive_walk, re._walk_keys)],
+                                     [wanted] * 2)
+
+    def test_st67_ordinary_events_and_vectors(self):
+        walk, outcomes = re._walk_keys, set()
+        for events in recorded_streams():
+            self.assertEqual(set(walk(events)), set(recursive_walk(events)))
+            last = events[-1]
+            calls = []
+            if isinstance(last, dict):
+                draft = {key: last[key] for key in ("schema_version", "event_type", "payload") if key in last}
+                calls.append(lambda: re.finalize_event(draft, context(), len(events)))
+            calls += [lambda k=k, adopt=adopt: re.resume_stream(events, verified_prefix=k, adopt_prefix=adopt)
+                      for k in (0, len(events)) for adopt in (False, True)]
+            for call in calls:
+                for frames in self.FRAMES:
+                    old, new = (self.outcome(each, call, frames) for each in (recursive_walk, walk))
+                    self.assertEqual(new, old)
+                    outcomes.add(new)
+        self.assertEqual(outcomes, {"accepted", "EventContractError"})
 
 
 def enum_fields():

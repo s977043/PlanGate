@@ -11,6 +11,7 @@ exit 2
 # TASK-1392 model B RunState store (test-cases.md ST-01〜ST-51).
 from __future__ import annotations
 
+import contextlib
 import errno
 import copy
 import fcntl
@@ -2236,6 +2237,88 @@ class FaultTests(StoreCase):
                 with self.assertRaises(RS.RunHalted) as caught:
                     RS.load_run(self.root, RID)
                 self.assertEqual(caught.exception.reason, "DURABILITY_UNKNOWN")
+
+    def halt_without_a_directory_flush(self):
+        self.create()
+        with self.flush_fails("dir:halt"), self.assertRaises(RS.RuntimeUnwritable):
+            RS.halt_run(self.root, RID, "CALLER_STOP", "first")
+
+    def test_st48m_a_repeated_halt_flushes_the_directory(self):
+        self.halt_without_a_directory_flush()
+        with mock.patch.object(RS, "_flush", wraps=RS._flush) as flush:
+            RS.halt_run(self.root, RID, "RUN_MISSING", "second")
+        self.assertEqual([call.args[1] for call in flush.call_args_list], ["dir:halt"])
+
+    def test_st48m_b_repeated_halt_reports_a_failed_flush(self):
+        self.halt_without_a_directory_flush()
+        with self.flush_fails("dir:halt"), self.assertRaises(RS.RuntimeUnwritable):
+            RS.halt_run(self.root, RID, "RUN_MISSING", "second")
+
+    def test_st48m_c_repeated_halt_keeps_the_first_marker(self):
+        self.halt_without_a_directory_flush()
+        first = self.path(".halt").read_bytes()
+        marker = json.loads(first)
+        self.assertEqual((marker["reason"], marker["evidence"]), ("CALLER_STOP", "first"))
+        with self.flush_fails("dir:halt"):
+            try:
+                RS.halt_run(self.root, RID, "RUN_MISSING", "second")
+            except RS.RuntimeUnwritable:
+                pass
+        RS.halt_run(self.root, RID, "RUN_MISSING", "third")
+        self.assertEqual(self.path(".halt").read_bytes(), first)
+
+    def test_st48m_halt_over_a_leftover_temp_file(self):
+        self.create()
+        self.path(".halt.tmp").write_bytes(b"leftover")
+        RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+        marker = json.loads(self.path(".halt").read_bytes())
+        self.assertEqual((marker["reason"], marker["evidence"]), ("CALLER_STOP", "x"))
+        self.assertFalse(os.path.lexists(self.path(".halt.tmp")))
+
+    def check_failed_halt_keeps_the_stop(self, leave, fault, recovers):
+        self.create()
+        leave(self.path(".halt.tmp"))
+
+        def assert_halted():
+            for call in (lambda: RS.load_run(self.root, RID),
+                         lambda: RS.commit(self.root, RID, 0, 1, [wdraft(1)])):
+                self.assertRaises(RS.RunHalted, call)
+
+        assert_halted()
+        with fault, self.assertRaises(RS.RuntimeUnwritable):
+            RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+        self.assertTrue(os.path.lexists(self.path(".halt.tmp")))
+        assert_halted()
+        if recovers:
+            RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+            self.assertEqual(json.loads(self.path(".halt").read_bytes())["reason"], "CALLER_STOP")
+        else:
+            with self.assertRaises(RS.RuntimeUnwritable):
+                RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+        assert_halted()
+
+    def os_fails(self, name):
+        return mock.patch.object(RS.os, name, side_effect=OSError(errno.EIO, "injected " + name))
+
+    def test_st48n_a_write_fails(self):
+        self.check_failed_halt_keeps_the_stop(pathlib.Path.touch, self.os_fails("write"), True)
+
+    def test_st48n_a_file_flush_fails(self):
+        self.check_failed_halt_keeps_the_stop(pathlib.Path.touch, self.flush_fails("file:halt"), True)
+
+    def test_st48n_b_dangling_symlink(self):
+        self.check_failed_halt_keeps_the_stop(
+            lambda path: path.symlink_to(path.with_name("missing")), contextlib.nullcontext(), False)
+
+    def test_st48n_c_rename_fails(self):
+        self.check_failed_halt_keeps_the_stop(pathlib.Path.touch, self.os_fails("rename"), True)
+
+    def test_st48n_d_no_entry_before(self):
+        self.create()
+        with self.flush_fails("file:halt"), self.assertRaises(RS.RuntimeUnwritable):
+            RS.halt_run(self.root, RID, "CALLER_STOP", "x")
+        self.assertFalse(os.path.lexists(self.path(".halt.tmp")))
+        self.assertEqual(RS.load_run(self.root, RID)["position"], 1)
 
     def test_st19e_pending_removal_flush_fails(self):
         self.create()
