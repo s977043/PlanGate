@@ -330,7 +330,9 @@ def decisions_256(long_texts):
             *[light] * (long_texts + left % 303 // 16), SMALL_VERIFICATION]
 
 
-ALTERNATING = [REFS_AND_TEXT, *[REFS_AND_TEXT, DECISION_2] * 1019]
+# One-event slots after `started` that end one event below the bound, for the measured write.
+FROM_CREATE, FROM_CONVERGING = (LIMITS[0] - 1 - started(state).used[0] for state in (False, True))
+ALTERNATING = [REFS_AND_TEXT, *[REFS_AND_TEXT, DECISION_2] * ((FROM_CONVERGING - 2) // 2)]  # and one more slot
 DENSE_REFS = dense_tail(short_refs)
 
 
@@ -348,7 +350,7 @@ class Shape:
 NODES_AND_BYTES = ("nodes", "bytes")
 ESCAPES = 'a"\\\n'
 JUDGED_HISTORIES = {
-    "long string": Shape(texts(2045), ("bytes",), converging=False),
+    "long string": Shape(texts(FROM_CREATE), ("bytes",), converging=False),
     "sha256 refs": Shape([listed(sha256_refs)] * 100, ("nodes",)),
     "short refs": Shape([listed(short_refs)] * 100, ("nodes",)),
     "small objects": Shape([REPAIR] * 100 + [LIGHT], ("nodes",)),
@@ -356,7 +358,8 @@ JUDGED_HISTORIES = {
     "Decision 256, nodes and bytes": Shape(decisions_256(40), NODES_AND_BYTES),
     "mixed": Shape(([listed(sha256_refs), listed(short_refs), CHANGED] * 34)[:100], ("nodes",)),
     "nodes and bytes": Shape([listed(short_refs)] * 100 + texts(40), NODES_AND_BYTES),
-    "dense tail": Shape([listed(sha256_refs)] * 2039 + [DENSE_REFS], ("events", "nodes"), tail=1),
+    "dense tail": Shape(
+        [listed(sha256_refs)] * (FROM_CONVERGING - 1) + [DENSE_REFS], ("events", "nodes"), tail=1),
     "events, nodes and bytes": Shape(ALTERNATING + [REFS_AND_TEXT], KINDS),
     "events, nodes and bytes, dense tail": Shape(ALTERNATING + [DENSE_REFS], KINDS, tail=1),
 }
@@ -441,7 +444,7 @@ def small_drafts(seq):
     return [wdraft(10_000 + n) for n in range(1 + (RS.MAX_COMMIT_NODES - one) // (two - one))]
 
 
-VERIFICATIONS = Shape([REFS_AND_TEXT] * 2039 + [DENSE_REFS], KINDS, tail=1)
+VERIFICATIONS = Shape([REFS_AND_TEXT] * (FROM_CONVERGING - 1) + [DENSE_REFS], KINDS, tail=1)
 DEEP = RECORDED_HISTORIES["deep keys"]
 DEEP_DENSE = Shape(
     [listed(deep_keys)] * 100 + texts(40, ESCAPES) + [dense_tail(deep_keys)], NODES_AND_BYTES, tail=1, deep=True)
