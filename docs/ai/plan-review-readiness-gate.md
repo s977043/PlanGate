@@ -1,5 +1,10 @@
 # Plan Review Readiness Gate
 
+> **種別**: 規範
+> **効力**: あり（AI / レビュアーが判定する。機械判定の checker は無い）
+> **対象読者**: 両方
+> **要約**: plan / todo / test-cases の生成直後・C-1 前に、計画がレビュー可能かを `pass` / `needs_revision` / `blocked` で判定するゲート。plan フェーズ全体での位置は [`plan-design-principles.md`](./plan-design-principles.md) の「plan フェーズのゲート全体図」。
+>
 > Issue: [#652](https://github.com/s977043/plangate/issues/652)
 > Related upstream: [s977043/river-review#1325](https://github.com/s977043/river-review/issues/1325)
 
@@ -159,6 +164,9 @@ PlanGate 統制層フェーズ（A / B / D / L-0）との対応は [`plangate-in
 §3 の 7 項目に加えて以下を確認する。
 6月の PR #602/618/625/630/631/632/646 で繰り返し検出されたパターンを起点としている。
 
+> **ID の読み方**: 下表の `C-1`〜`C-6` は本節（§8 シェル / Python 観点）内の観点番号であり、
+> PlanGate のゲート名 C-1（セルフレビュー）/ C-2（外部レビュー）/ C-3（人間承認）/ C-4（PR レビュー）とは**無関係**。
+
 | # | 観点 | チェック内容 | `needs_revision` | `blocked` |
 |---|------|-------------|------------------|-----------|
 | C-1 | **`set -e` × コマンド置換** | `result=$(command)` を `set -e` 環境で使うと非ゼロ終了でスクリプト全体が中断する。非ゼロを許容する場合は `if command; then ...` パターンを使う。`2>&1` リダイレクトで stderr が変数に混入する場合も同様 | 1 箇所以上で `set -e` 下のコマンド置換に非ゼロ終了の可能性がある | フック（hook）スクリプトで静かに失敗し、フックバイパスになる |
@@ -170,7 +178,7 @@ PlanGate 統制層フェーズ（A / B / D / L-0）との対応は [`plangate-in
 
 ### 適用タイミング
 
-`§3 チェック項目 #2 Review criteria` の確認時に、シェルスクリプト / Python ファイルの差分がある場合に上記 C-1〜C-6 を追加適用する。
+`§3 チェック項目 #2 Review criteria` の確認時に、シェルスクリプト / Python ファイルの差分がある場合に上記の観点 C-1〜C-6（ゲート名ではない）を追加適用する。
 
 > **検証スクリプトの git diff**: 差分検証に `git diff --name-only` を使う場合は
 > `<base>...HEAD` の範囲指定を必須とする（引数なしは未ステージ変更のみが対象と

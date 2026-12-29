@@ -1,0 +1,51 @@
+# S-3 mutation / HEAD=d48557c408961de789ed307f8fc935dc5fa05626 (+ uncommitted) / 2026-12-17 18:10
+# ho-paths.md sha256: 16821beb6c08ab00b10b17fbad739096402c1e3b388904d01a40cf2bc7a830bc
+## control (unmutated table in scratch cwd)
+source=/private/tmp/claude-502/s/127857286380/scratchpad/mut/control/docs/ai/ai-loop/ho-paths.md failed=[]
+## TC-15: remove each #1226 row
+[PASS] removed | `.codex/hooks.json` | patterns=27 source=/private/tmp/claude-502/s/127857286380/scratchpad/mut/rm-tc01/docs/ai/ai-loop/ho-paths.md
+    tc01: ['FAIL: test_tc01_codex_hooks_json (test_arbiter.BoundaryCheckTests.test_tc01_codex_hooks_json)', "AssertionError: 'clean' != 'touches-HO'"]
+    tc06: ["FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (test_arbiter.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='.codex/hooks.json')", "AssertionError: 'AUTO_APPROVED' != 'HUMAN_ESCALATED'"]
+[PASS] removed | `.cursor/hooks.json` | patterns=27 source=/private/tmp/claude-502/s/127857286380/scratchpad/mut/rm-tc02/docs/ai/ai-loop/ho-paths.md
+    tc02: ['FAIL: test_tc02_cursor_hooks_json (test_arbiter.BoundaryCheckTests.test_tc02_cursor_hooks_json)', "AssertionError: 'clean' != 'touches-HO'"]
+    tc06: ["FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (test_arbiter.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='.cursor/hooks.json')", "AssertionError: 'AUTO_APPROVED' != 'HUMAN_ESCALATED'"]
+[PASS] removed | `.codex/hooks/**/*.sh` | patterns=27 source=/private/tmp/claude-502/s/127857286380/scratchpad/mut/rm-tc03/docs/ai/ai-loop/ho-paths.md
+    tc03: ['FAIL: test_tc03_codex_hooks_sh (test_arbiter.BoundaryCheckTests.test_tc03_codex_hooks_sh)', "AssertionError: 'clean' != 'touches-HO'"]
+    tc06: ["FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (test_arbiter.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='.codex/hooks/eh-bridge.sh')", "AssertionError: 'AUTO_APPROVED' != 'HUMAN_ESCALATED'"]
+    tc07: ['FAIL: test_tc07_nested_paths_match_like_eh3 (test_arbiter.BoundaryCheckTests.test_tc07_nested_paths_match_like_eh3)', "AssertionError: 'clean' != 'touches-HO'"]
+[PASS] removed | `.cursor/hooks/**/*.sh` | patterns=27 source=/private/tmp/claude-502/s/127857286380/scratchpad/mut/rm-tc04/docs/ai/ai-loop/ho-paths.md
+    tc04: ['FAIL: test_tc04_cursor_hooks_sh (test_arbiter.BoundaryCheckTests.test_tc04_cursor_hooks_sh)', "AssertionError: 'clean' != 'touches-HO'"]
+    tc06: ["FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (test_arbiter.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='.cursor/hooks/plangate-eh1-plan.sh')", "AssertionError: 'AUTO_APPROVED' != 'HUMAN_ESCALATED'"]
+    tc07: ['FAIL: test_tc07_nested_paths_match_like_eh3 (test_arbiter.BoundaryCheckTests.test_tc07_nested_paths_match_like_eh3)', "AssertionError: 'clean' != 'touches-HO'"]
+[PASS] removed | `scripts/check-approval-token-write.sh` | patterns=27 source=/private/tmp/claude-502/s/127857286380/scratchpad/mut/rm-tc05/docs/ai/ai-loop/ho-paths.md
+    tc05: ['FAIL: test_tc05_check_approval_token_write (test_arbiter.BoundaryCheckTests.test_tc05_check_approval_token_write)', "AssertionError: 'clean' != 'touches-HO'"]
+    tc06: ["FAIL: test_tc06_new_ho_patterns_escalate_at_priority1 (test_arbiter.DecisionTablePriorityTests.test_tc06_new_ho_patterns_escalate_at_priority1) (path='scripts/check-approval-token-write.sh')", "AssertionError: 'AUTO_APPROVED' != 'HUMAN_ESCALATED'"]
+## TC-17: shrink .codex/hooks/**/*.sh -> .codex/hooks/*.sh
+[PASS] TC-07 FAIL with shrunk table: failed=['tc07'] source=/private/tmp/claude-502/s/127857286380/scratchpad/mut/shrink-codex/docs/ai/ai-loop/ho-paths.md
+[PASS] check fn: ('.codex/hooks/*.sh', '.codex/hooks/a/x.sh', '.codex/hooks/*.sh') -> {'iv-b', 'iv-a'} (no 'ii')
+    {'kind': 'pair', 'target': ('.codex/hooks/*.sh', '.codex/hooks/a/x.sh', '.codex/hooks/*.sh'), 'checks': {'iv-b', 'iv-a'}}
+    {'kind': 'pair', 'target': ('.codex/hooks/*.sh', '.codex/hooks/a/b/x.sh', '.codex/hooks/*.sh'), 'checks': {'iv-b', 'iv-a'}}
+    {'kind': 'depth', 'target': '.codex/hooks/*.sh'}
+rc=0
+## TC-10 / TC-10b / TC-10c / TC-10d / TC-17 (AC-4 mutation, check fn direct input)
+test_10b_reordered_table_still_passes (test_arbiter.HoPathsParityMutationTests.test_10b_reordered_table_still_passes) ... ok
+test_10c_k_l_unsafe_paths (test_arbiter.HoPathsParityMutationTests.test_10c_k_l_unsafe_paths) ... ok
+test_10c_m_known_gap_case_variant (test_arbiter.HoPathsParityMutationTests.test_10c_m_known_gap_case_variant) ... ok
+test_10c_n_control_and_space_chars (test_arbiter.HoPathsParityMutationTests.test_10c_n_control_and_space_chars) ... ok
+test_10c_o_target_exists_but_does_not_match (test_arbiter.HoPathsParityMutationTests.test_10c_o_target_exists_but_does_not_match) ... ok
+test_10d_symlinked_ho_paths_is_rejected (test_arbiter.HoPathsParityMutationTests.test_10d_symlinked_ho_paths_is_rejected) ... ok
+test_17_shrunk_codex_hooks_pattern (test_arbiter.HoPathsParityMutationTests.test_17_shrunk_codex_hooks_pattern) ... ok
+test_a_unmapped_eh3_pattern (test_arbiter.HoPathsParityMutationTests.test_a_unmapped_eh3_pattern) ... ok
+test_b_arm_split_over_two_lines (test_arbiter.HoPathsParityMutationTests.test_b_arm_split_over_two_lines) ... ok
+test_baseline_inputs_pass (test_arbiter.HoPathsParityMutationTests.test_baseline_inputs_pass) ... ok
+test_c_unsupported_syntax (test_arbiter.HoPathsParityMutationTests.test_c_unsupported_syntax) ... ok
+test_d_stale_mapping_key (test_arbiter.HoPathsParityMutationTests.test_d_stale_mapping_key) ... ok
+test_e_mapping_target_missing_from_table (test_arbiter.HoPathsParityMutationTests.test_e_mapping_target_missing_from_table) ... ok
+test_extract_structure_failures (test_arbiter.HoPathsParityMutationTests.test_extract_structure_failures) ... ok
+test_f_representative_outside_eh3 (test_arbiter.HoPathsParityMutationTests.test_f_representative_outside_eh3) ... ok
+test_g_known_gap_now_ho (test_arbiter.HoPathsParityMutationTests.test_g_known_gap_now_ho) ... ok
+test_h_known_gap_outside_eh3 (test_arbiter.HoPathsParityMutationTests.test_h_known_gap_outside_eh3) ... ok
+test_i_empty_representatives (test_arbiter.HoPathsParityMutationTests.test_i_empty_representatives) ... ok
+test_j_depth_representative_removed_or_swapped (test_arbiter.HoPathsParityMutationTests.test_j_depth_representative_removed_or_swapped) ... ok
+Ran 19 tests in 0.012s
+OK

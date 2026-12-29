@@ -16,11 +16,17 @@ __doc__ = """test_arbiter.py — arbiter.py の unittest カバレッジ（外�
 実行: python3 scripts/ai-loop/test_arbiter.py
 """
 
+import contextlib
+import fnmatch
+import io
 import json
+import os
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
@@ -35,6 +41,15 @@ _HO_PATHS_CANDIDATES = (
     pathlib.Path(__file__).resolve().parent.parent / "references" / "ho-paths.md",
 )
 HO_PATHS_MD = next((p for p in _HO_PATHS_CANDIDATES if p.exists()), _HO_PATHS_CANDIDATES[0])
+
+
+def _valid_declarations():
+    items = ("no_new_design", "follows_pattern", "reversible", "c1")
+    declarations = {
+        item: {"reason": f"{item} の理由", "source": "docs/working/TASK-9999/plan.md"} for item in items
+    }
+    declarations["sensitive_change"] = False
+    return declarations
 
 
 def _base_input(**overrides):
@@ -61,13 +76,14 @@ def _base_input(**overrides):
         # 群は、gates 未対応時代の裁定と同一の結果を維持する（gates 完備は
         # escalate を追加しないための前提条件・後方互換のための既定値）。
         "gates": {"c1": "PASS", "breakdown": "pass"},
+        "declarations": _valid_declarations(),
     }
     data.update(overrides)
     return data
 
 
 class BoundaryCheckTests(unittest.TestCase):
-    """docs/ai/ai-loop/ho-paths.md の 17 パターン各 1 ケース。"""
+    """docs/ai/ai-loop/ho-paths.md の 28 パターンの判定ケース。"""
 
     def test_bin_plangate(self):
         boundary, matched = arbiter.boundary_check(["bin/plangate"])
@@ -177,6 +193,61 @@ class BoundaryCheckTests(unittest.TestCase):
         self.assertEqual(boundary, "clean")
         self.assertEqual(matched, [])
 
+    # #1722: #1226 で EH-3 の HO 対象に加えた 5 パターン（TC-01〜TC-05）
+    def _assert_ho(self, path, classification):
+        boundary, matched = arbiter.boundary_check([path])
+        self.assertEqual(boundary, "touches-HO", path)
+        self.assertEqual(matched[0]["classification"], classification, path)
+
+    def test_tc01_codex_hooks_json(self):
+        self._assert_ho(".codex/hooks.json", "HO-settings")
+
+    def test_tc02_cursor_hooks_json(self):
+        self._assert_ho(".cursor/hooks.json", "HO-settings")
+
+    def test_tc03_codex_hooks_sh(self):
+        self._assert_ho(".codex/hooks/eh-bridge.sh", "HO-hook")
+
+    def test_tc04_cursor_hooks_sh(self):
+        self._assert_ho(".cursor/hooks/plangate-eh1-plan.sh", "HO-hook")
+
+    def test_tc05_check_approval_token_write(self):
+        self._assert_ho("scripts/check-approval-token-write.sh", "HO-hook")
+
+    def test_tc07_nested_paths_match_like_eh3(self):
+        # EH-3 の case の `*` は `/` をまたぐ。arbiter 側は `**/*` で同じ範囲を表す
+        for path in [
+            ".codex/hooks/a/b.sh",
+            ".cursor/hooks/a/b/c.sh",
+            ".claude/commands/a/x.md",
+            ".claude/agents/a/b/x.md",
+        ]:
+            boundary, _ = arbiter.boundary_check([path])
+            self.assertEqual(boundary, "touches-HO", path)
+
+    def test_tc08_neighbours_stay_clean(self):
+        for path in [
+            ".codex/agents/x.toml",
+            ".codex/config.toml",
+            ".codex/hooks/x.py",
+            "scripts/check-approval-token-write.sh.bak",
+            "scripts/ai-loop/arbiter.py",
+        ]:
+            boundary, matched = arbiter.boundary_check([path])
+            self.assertEqual(boundary, "clean", path)
+            self.assertEqual(matched, [], path)
+
+    def test_dot_slash_prefix_matches_new_pattern(self):
+        boundary, matched = arbiter.boundary_check(["./.codex/hooks/eh-bridge.sh"])
+        self.assertEqual(boundary, "touches-HO")
+        self.assertEqual(matched[0]["pattern"], ".codex/hooks/**/*.sh")
+        self.assertEqual(matched[0]["classification"], "HO-hook")
+
+    def test_dotdot_is_unsafe_path_regardless_of_patterns(self):
+        boundary, matched = arbiter.boundary_check([".codex/hooks/../hooks/eh-bridge.sh"])
+        self.assertEqual(boundary, "touches-HO")
+        self.assertTrue(matched[0]["classification"].startswith("unsafe-path"))
+
     def test_ho_pattern_drift_against_source_of_truth(self):
         """実行時パースされた全パターンが ho-paths.md 本文に存在することを検証する（#809）。
 
@@ -189,7 +260,7 @@ class BoundaryCheckTests(unittest.TestCase):
         content = HO_PATHS_MD.read_text(encoding="utf-8")
         patterns, source, _searched = arbiter.resolve_ho_patterns()
         self.assertIsNotNone(source, "ho-paths.md の実行時解決に失敗しました")
-        self.assertGreaterEqual(len(patterns), 21, f"パース件数が想定を下回ります: {len(patterns)}")
+        self.assertGreaterEqual(len(patterns), 28, f"パース件数が想定を下回ります: {len(patterns)}")
         missing = [pattern for pattern, _classification in patterns if pattern not in content]
         self.assertEqual(
             missing,
@@ -278,6 +349,22 @@ class DecisionTablePriorityTests(unittest.TestCase):
         provenance, reason = arbiter.arbitrate(data)
         self.assertEqual(provenance["decision"], "HUMAN_ESCALATED")
         self.assertIn("priority 1", reason)
+
+    def test_tc06_new_ho_patterns_escalate_at_priority1(self):
+        """#1722 TC-06: Issue 再現と同条件（allowed_paths に対象を含め priority 1.5 を避ける）。"""
+        for path in [
+            ".codex/hooks.json",
+            ".cursor/hooks.json",
+            ".codex/hooks/eh-bridge.sh",
+            ".cursor/hooks/plangate-eh1-plan.sh",
+            "scripts/check-approval-token-write.sh",
+        ]:
+            with self.subTest(path=path):
+                data = _base_input(changed_files=[path], allowed_paths=[path])
+                provenance, reason = arbiter.arbitrate(data)
+                self.assertEqual(provenance["decision"], "HUMAN_ESCALATED")
+                self.assertIn("priority 1:", reason)
+                self.assertEqual(provenance["boundary_check"], "touches-HO")
 
     def test_priority2_lite_false(self):
         data = _base_input(lite={"size_ok": False, "no_new_design": True, "follows_pattern": True, "reversible": True})
@@ -827,7 +914,7 @@ class ProvenanceSchemaTests(unittest.TestCase):
         ):
             self.assertIn(field, provenance)
         self.assertEqual(provenance["issued_by"], "arbiter-v0.1")
-        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v4")
+        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v5")
         self.assertEqual(provenance["scope_check"], "in_scope")
         self.assertEqual(provenance["w_check"]["model_a"], "approve")
         self.assertEqual(provenance["w_check"]["model_b"], "approve")
@@ -1027,15 +1114,16 @@ class PolicyRefVersionTests(unittest.TestCase):
 
     #780 Slice B で @v1 → @v2 へ再改版（gates 必須化・priority 1.7 追加）。
     #780 Slice C で @v2 → @v3 へ再改版（size_ok 機械検証・priority 1.9 追加）。
+    TASK-1733 で @v4 → @v5 へ再改版（declarations 必須化）。
     """
 
     def test_tc11_policy_ref_is_v3(self):
-        self.assertEqual(arbiter.POLICY_REF, "auto-approve-lite-clean@v4")
+        self.assertEqual(arbiter.POLICY_REF, "auto-approve-lite-clean@v5")
 
     def test_tc11_provenance_policy_ref_is_v3(self):
         data = _base_input()
         provenance, _ = arbiter.arbitrate(data)
-        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v4")
+        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v5")
 
 
 class PathNormalizationSecurityTests(unittest.TestCase):
@@ -1760,7 +1848,7 @@ class RunMetaProvenanceTests(unittest.TestCase):
         現行ベースラインは #780 Slice C の size_ok 機械検証で @v3 — run 起因の改版ではない）。"""
         data = _base_input(run=self.RUN_META)
         provenance, _ = arbiter.arbitrate(data)
-        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v4")
+        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v5")
 
 
 class GatesProvenanceTests(unittest.TestCase):
@@ -1877,7 +1965,7 @@ class GatesProvenanceTests(unittest.TestCase):
         （POLICY_REF は現行ベースライン @v3 据え置き。gates 追加自体が原因の改版ではない）。"""
         data = _base_input(gates=self.GATES_META)
         provenance, _ = arbiter.arbitrate(data)
-        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v4")
+        self.assertEqual(provenance["policy_ref"], "auto-approve-lite-clean@v5")
 
 
 class ArbiterMetricsIntegrationTests(unittest.TestCase):
@@ -2117,6 +2205,8 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "unresolved",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
@@ -2124,7 +2214,7 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
                 "ho_pattern_count": 0,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "unresolved",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2154,14 +2244,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "touches-HO",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": False,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "not_evaluated",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "reject", "model_b": "reject"},
@@ -2180,14 +2272,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "scope_violation",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2206,14 +2300,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": False,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2229,14 +2325,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2254,14 +2352,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "BLOCKED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "reject", "model_b": "reject"},
@@ -2282,14 +2382,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "BLOCKED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "reject", "model_b": "approve"},
@@ -2308,14 +2410,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "AUTO_APPROVED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {"model_a": "approve", "model_b": "approve"},
@@ -2334,14 +2438,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2368,14 +2474,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2404,14 +2512,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2441,14 +2551,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "AUTO_APPROVED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2479,14 +2591,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "BLOCKED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2517,14 +2631,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "HUMAN_ESCALATED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "scope_check": "in_scope",
                 "target_sha": "abc1234",
                 "w_check": {
@@ -2550,14 +2666,16 @@ class ArbitrateCharacterizationTests(unittest.TestCase):
             provenance,
             {
                 "boundary_check": "clean",
+                "changed_files": data["changed_files"],
+                "declarations": _valid_declarations(),
                 "class_check": "no-merge",
                 "decision": "AUTO_APPROVED",
                 "gates": {"breakdown": "pass", "c1": "PASS"},
                 "ho_paths_source": self._NORMALIZED_HO_SOURCE,
-                "ho_pattern_count": 21,
+                "ho_pattern_count": 28,
                 "issued_by": "arbiter-v0.1",
                 "lite_check": True,
-                "policy_ref": "auto-approve-lite-clean@v4",
+                "policy_ref": "auto-approve-lite-clean@v5",
                 "run": {
                     "repair_action": None,
                     "round_index": 0,
@@ -2823,6 +2941,590 @@ class PlanPackageGateTests(unittest.TestCase):
         self.assertEqual(
             json.dumps(p1, sort_keys=True), json.dumps(p2, sort_keys=True)
         )
+
+
+class DeclarationsGateTests(unittest.TestCase):
+    """TASK-1733: 根拠の無い申告では AUTO_APPROVED にしない（TC-04 / 08 / E01 / E02）。"""
+
+    ITEMS = ("no_new_design", "follows_pattern", "reversible", "c1")
+
+    def _run_cli(self, data):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "input.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = arbiter.main(
+                    ["--input", str(path), "--ho-paths", str(HO_PATHS_MD), "--timestamp", "2100-01-01T00:00:00Z"]
+                )
+        return code, out.getvalue(), err.getvalue()
+
+    def _assert_escalated(self, declarations, *names):
+        code, out, err = self._run_cli(_base_input(declarations=declarations))
+        self.assertEqual(code, 2, err)
+        self.assertEqual(json.loads(out)["decision"], "HUMAN_ESCALATED")
+        listed = err.split("declarations の不備: ", 1)[1].strip().split(", ")
+        self.assertEqual(listed, list(names))
+
+    def test_tc04a_omitted(self):
+        data = _base_input()
+        data.pop("declarations", None)
+        code, out, err = self._run_cli(data)
+        self.assertEqual(code, 2, err)
+        self.assertNotIn("declarations", json.loads(out))
+        for name in (*self.ITEMS, "sensitive_change"):
+            self.assertIn(name, err)
+
+    def test_tc04b_not_an_object(self):
+        for value in (None, "ok", [], ["c1"], 1, True):
+            with self.subTest(value=value):
+                self._assert_escalated(value, *self.ITEMS, "sensitive_change")
+
+    def test_tc04c_item_missing_or_not_an_object(self):
+        for item in self.ITEMS:
+            for value in ("absent", None, "根拠あり", True, []):
+                with self.subTest(item=item, value=value):
+                    declarations = _valid_declarations()
+                    if value == "absent":
+                        del declarations[item]
+                    else:
+                        declarations[item] = value
+                    self._assert_escalated(declarations, item)
+
+    def test_tc04d_reason_or_source_blank_or_not_string(self):
+        for item in self.ITEMS:
+            for field in ("reason", "source"):
+                for value in ("absent", None, "", " \t\n", "\u3000", 1, True, ["x"], {"x": 1}):
+                    with self.subTest(item=item, field=field, value=value):
+                        declarations = _valid_declarations()
+                        if value == "absent":
+                            del declarations[item][field]
+                        else:
+                            declarations[item][field] = value
+                        self._assert_escalated(declarations, f"{item}.{field}")
+
+    def test_tc04e_sensitive_change_must_be_strictly_false(self):
+        for value in ("absent", True, "false", 0, 0.0, None, "", []):
+            with self.subTest(value=value):
+                declarations = _valid_declarations()
+                if value == "absent":
+                    del declarations["sensitive_change"]
+                else:
+                    declarations["sensitive_change"] = value
+                self._assert_escalated(declarations, "sensitive_change")
+
+    def test_tc08_valid_declarations_are_recorded_and_deterministic(self):
+        declarations = _valid_declarations()
+        data = _base_input(declarations=declarations)
+        first = self._run_cli(data)
+        self.assertEqual(first, self._run_cli(data))
+        code, out, _err = first
+        record = json.loads(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(record["decision"], "AUTO_APPROVED")
+        self.assertEqual(record["declarations"], declarations)
+        self.assertEqual(record["changed_files"], data["changed_files"])
+        self.assertEqual(record["policy_ref"], "auto-approve-lite-clean@v5")
+
+    def test_e01_cd_agreement_also_requires_declarations(self):
+        verdicts = {
+            "model_a": "approve",
+            "model_b": "reject",
+            "reject_category": "naming",
+            "model_c": "approve",
+            "model_d": "approve",
+        }
+        code, _out, err = self._run_cli(_base_input(verdicts=verdicts, declarations=None))
+        self.assertEqual(code, 2, err)
+        self.assertIn("declarations の不備: ", err)
+        self.assertNotIn("AUTO_APPROVED", err)
+        code, _out, err = self._run_cli(_base_input(verdicts=verdicts, declarations=_valid_declarations()))
+        self.assertEqual(code, 0, err)
+
+    def test_e02_ho_contact_keeps_priority_1_reason(self):
+        for declarations in (_valid_declarations(), None):
+            with self.subTest(declarations=declarations):
+                code, out, err = self._run_cli(
+                    _base_input(
+                        changed_files=["bin/plangate"], allowed_paths=["bin/**"], declarations=declarations
+                    )
+                )
+                self.assertEqual(code, 2)
+                self.assertIn("priority 1: ", err)
+                self.assertNotIn("declarations", err)
+                self.assertEqual(json.loads(out)["changed_files"], ["bin/plangate"])
+
+    def test_blocked_is_unchanged_without_declarations(self):
+        both_reject = {**_base_input()["verdicts"], "model_a": "reject", "model_b": "reject"}
+        cd_reject = {
+            "model_a": "approve",
+            "model_b": "reject",
+            "reject_category": "naming",
+            "model_c": "reject",
+            "model_d": "reject",
+        }
+        for verdicts in (both_reject, cd_reject):
+            with self.subTest(verdicts=verdicts):
+                code, _out, err = self._run_cli(_base_input(verdicts=verdicts, declarations=None))
+                self.assertEqual(code, 3, err)
+                self.assertNotIn("declarations", err)
+
+    def test_stdin_is_utf8_regardless_of_terminal_encoding(self):
+        text = json.dumps(_base_input(), ensure_ascii=False).replace('"reason": "', '"reason": "根拠: ')
+        for terminal in ("ascii", "latin-1", "cp932"):
+            for encoding, expected in (("utf-8", 0), ("cp932", 1)):
+                with self.subTest(terminal=terminal, encoding=encoding):
+                    stdin = io.TextIOWrapper(io.BytesIO(text.encode(encoding)), encoding=terminal)
+                    out, err = io.StringIO(), io.StringIO()
+                    with mock.patch.object(sys, "stdin", stdin):
+                        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                            code = arbiter.main(["--ho-paths", str(HO_PATHS_MD)])
+                    self.assertEqual(code, expected, err.getvalue())
+                    if expected == 0:
+                        reason = json.loads(out.getvalue())["declarations"]["c1"]["reason"]
+                        self.assertTrue(reason.startswith("根拠: "), reason)
+                    else:
+                        self.assertIn("[arbiter] 入力エラー", err.getvalue())
+
+    def test_record_is_utf8_regardless_of_stdout_encoding(self):
+        for encoding in ("ascii", "cp932"):
+            for reason in ("根拠あり", "\ud800"):
+                with self.subTest(encoding=encoding, reason=reason), tempfile.TemporaryDirectory() as tmp:
+                    declarations = _valid_declarations()
+                    declarations["c1"]["reason"] = reason
+                    path = pathlib.Path(tmp) / "input.json"
+                    path.write_text(json.dumps(_base_input(declarations=declarations)), encoding="utf-8")
+                    raw = io.BytesIO()
+                    out = io.TextIOWrapper(raw, encoding=encoding)
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                        code = arbiter.main(["--input", str(path), "--ho-paths", str(HO_PATHS_MD)])
+                    out.flush()
+                    self.assertEqual(code, 0)
+                    record = json.loads(raw.getvalue().decode("utf-8"))
+                    self.assertEqual(record["declarations"]["c1"]["reason"], reason)
+
+
+# ---------------------------------------------------------------------------
+# #1722 AC-4: EH-3 正本（check-plan-hash.sh の `_override=0` 直後の case）と
+# ho-paths.md の差を、対応表モデルで検出する（TASK-1722 plan.md D-3）。
+# 対応表・KNOWN_GAPS の追加・削除は C-3 / C-4 の Human レビュー対象。
+# ---------------------------------------------------------------------------
+
+#: EH-3 パターン → [(代表パス, ho-paths.md パターン), ...]（代表パスは 1〜3 件）
+EH3_TO_HO_PATHS = {
+    ".claude/rules/*.md": [(".claude/rules/x.md", ".claude/rules/*.md")],
+    ".claude/settings.json": [(".claude/settings.json", ".claude/settings*.json")],
+    ".claude/settings.local.json": [(".claude/settings.local.json", ".claude/settings*.json")],
+    ".claude/settings.example.json": [(".claude/settings.example.json", ".claude/settings*.json")],
+    ".claude/commands/*.md": [
+        (".claude/commands/x.md", ".claude/commands/*.md"),
+        (".claude/commands/a/x.md", ".claude/commands/**/*.md"),
+    ],
+    ".claude/commands/*/*.md": [
+        (".claude/commands/a/x.md", ".claude/commands/**/*.md"),
+        (".claude/commands/a/b/x.md", ".claude/commands/**/*.md"),
+    ],
+    ".claude/agents/*.md": [
+        (".claude/agents/x.md", ".claude/agents/*.md"),
+        (".claude/agents/a/x.md", ".claude/agents/**/*.md"),
+    ],
+    ".claude/agents/*/*.md": [
+        (".claude/agents/a/x.md", ".claude/agents/**/*.md"),
+        (".claude/agents/a/b/x.md", ".claude/agents/**/*.md"),
+    ],
+    "scripts/hooks/*.sh": [
+        ("scripts/hooks/x.sh", "scripts/hooks/**"),
+        ("scripts/hooks/a/x.sh", "scripts/hooks/**"),
+    ],
+    "bin/plangate": [("bin/plangate", "bin/plangate")],
+    "schemas/*.schema.json": [
+        ("schemas/x.schema.json", "schemas/**"),
+        ("schemas/a/x.schema.json", "schemas/**"),
+    ],
+    ".github/workflows/*.yml": [(".github/workflows/x.yml", ".github/workflows/*.yml")],
+    ".github/workflows/*.yaml": [(".github/workflows/x.yaml", ".github/workflows/*.yaml")],
+    "agents.md": [("AGENTS.md", "AGENTS.md")],
+    "claude.md": [("CLAUDE.md", "CLAUDE.md")],
+    ".codex/hooks.json": [(".codex/hooks.json", ".codex/hooks.json")],
+    ".cursor/hooks.json": [(".cursor/hooks.json", ".cursor/hooks.json")],
+    ".codex/hooks/*.sh": [
+        (".codex/hooks/eh-bridge.sh", ".codex/hooks/**/*.sh"),
+        (".codex/hooks/a/x.sh", ".codex/hooks/**/*.sh"),
+        (".codex/hooks/a/b/x.sh", ".codex/hooks/**/*.sh"),
+    ],
+    ".cursor/hooks/*.sh": [
+        (".cursor/hooks/plangate-eh1-plan.sh", ".cursor/hooks/**/*.sh"),
+        (".cursor/hooks/a/x.sh", ".cursor/hooks/**/*.sh"),
+        (".cursor/hooks/a/b/x.sh", ".cursor/hooks/**/*.sh"),
+    ],
+    "scripts/check-approval-token-write.sh": [
+        ("scripts/check-approval-token-write.sh", "scripts/check-approval-token-write.sh")
+    ],
+}
+
+#: Q-1 で V2 に送った深さの差（EH-3 キー, 具体パス）。arbiter で clean のままであること
+KNOWN_GAPS = frozenset(
+    {
+        (".claude/rules/*.md", ".claude/rules/a/x.md"),
+        (".github/workflows/*.yml", ".github/workflows/a/x.yml"),
+        (".github/workflows/*.yaml", ".github/workflows/a/x.yaml"),
+    }
+)
+
+#: literal 検査（大文字小文字まで一致）の例外。EH-3 は小文字化した _ho_key で判定する（K-2）
+_LITERAL_CASE_EXEMPT = frozenset({"agents.md", "claude.md"})
+
+_EH3_CASE_LINE = 'case "$_ho_key" in'
+_EH3_ARM_RE = re.compile(r"^(.*)\) _override=1 ;;$")
+_EH3_ALT_RE = re.compile(r"[a-z0-9_./*-]+")
+_PARITY_PATH_RE = re.compile(r"[A-Za-z0-9_./-]+")
+
+
+def _bad_segments(value):
+    return any(seg in ("", ".", "..") for seg in value.split("/"))
+
+
+def extract_eh3_ho_patterns(text):
+    """EH-3 の `_override=0` 直後の case から HO パターンを抜き出す。
+
+    戻り値: (パターン集合, 失敗リスト)。失敗は種別 `extract`。
+    """
+    failures = []
+    lines = text.splitlines()
+    starts = [
+        i
+        for i in range(1, len(lines))
+        if lines[i].strip() == _EH3_CASE_LINE and lines[i - 1].strip() == "_override=0"
+    ]
+    if len(starts) != 1:
+        return set(), [{"kind": "extract", "target": f"case 行が {len(starts)} 件（1 件であること）"}]
+    patterns = set()
+    end = None
+    for i in range(starts[0] + 1, len(lines)):
+        line = lines[i].strip()
+        if line == "esac":
+            end = i
+            break
+        if line == "" or line.startswith("#"):
+            continue
+        arm = _EH3_ARM_RE.match(line)
+        if not arm:
+            failures.append({"kind": "extract", "target": f"形の合わない行: {line}"})
+            continue
+        for alt in arm.group(1).split("|"):
+            if not _EH3_ALT_RE.fullmatch(alt) or _bad_segments(alt):
+                failures.append({"kind": "extract", "target": f"未対応の選択肢: {alt!r}（{line}）"})
+                continue
+            patterns.add(alt)
+    if end is None:
+        failures.append({"kind": "extract", "target": "esac が無い"})
+    if not patterns:
+        failures.append({"kind": "extract", "target": "抽出 0 件"})
+    return patterns, failures
+
+
+def _form_reasons(path, key):
+    reasons = set()
+    if not _PARITY_PATH_RE.fullmatch(path):
+        reasons.add("charset")
+    if _bad_segments(path):
+        reasons.add("segment")
+    if key not in _LITERAL_CASE_EXEMPT and not fnmatch.fnmatchcase(path, key):
+        reasons.add("literal")
+    return reasons
+
+
+def _in_eh3_range(path, key):
+    # 抽出文法で `?` / `[` を禁止済みのため、fnmatchcase の `*`（`/` をまたぐ）は
+    # シェルの case と同じ意味になる。EH-3 は小文字化したキーで照合する
+    return fnmatch.fnmatchcase(path.lower(), key)
+
+
+def _is_depth_representative(path, key):
+    parts = key.split("*")
+    if len(parts) < 2:
+        return False
+    regex = "(.*)".join(re.escape(part) for part in parts)
+    match = re.fullmatch(regex, path.lower(), flags=re.DOTALL)
+    return bool(match) and any("/" in group for group in match.groups())
+
+
+def _is_ho(path, ho_patterns):
+    boundary, matched = arbiter.boundary_check([path], ho_patterns)
+    return (
+        boundary == "touches-HO"
+        and bool(matched)
+        and not any(m["classification"].startswith("unsafe-path") for m in matched)
+    )
+
+
+def _is_clean(path, ho_patterns):
+    boundary, matched = arbiter.boundary_check([path], ho_patterns)
+    return boundary == "clean" and not matched
+
+
+def check_ho_paths_parity(ho_patterns, eh3_text, mapping, known_gaps):
+    """対応表モデルの検査 (i)(ii)(o)(p)(iii)(iv)(v)(vi)。失敗を種別付きで全件返す。"""
+    eh3_patterns, failures = extract_eh3_ho_patterns(eh3_text)
+    for key in sorted(eh3_patterns - set(mapping)):
+        failures.append({"kind": "keyset", "target": key, "reason": "対応表に無い EH-3 パターン"})
+    for key in sorted(set(mapping) - eh3_patterns):
+        failures.append({"kind": "keyset", "target": key, "reason": "EH-3 に無い対応表キー"})
+
+    table = {pattern for pattern, _classification in ho_patterns}
+    depth_ok = set()
+    for key, pairs in mapping.items():
+        if not 1 <= len(pairs) <= 3:
+            failures.append({"kind": "count", "target": key, "count": len(pairs)})
+        for path, ho_pattern in pairs:
+            reasons = _form_reasons(path, key)
+            if reasons:
+                failures.append({"kind": "form", "target": path, "key": key, "reasons": reasons})
+            checks = set()
+            if ho_pattern not in table:
+                checks.add("ii")
+            if not _in_eh3_range(path, key):
+                checks.add("iii")
+            if not arbiter._ho_pattern_to_regex(ho_pattern).match(path):
+                checks.add("iv-a")
+            if not _is_ho(path, ho_patterns):
+                checks.add("iv-b")
+            if checks:
+                failures.append(
+                    {"kind": "pair", "target": (key, path, ho_pattern), "checks": checks}
+                )
+            elif not reasons and _is_depth_representative(path, key):
+                depth_ok.add(key)
+
+    for key, path in sorted(known_gaps):
+        reasons = _form_reasons(path, key)
+        if reasons:
+            failures.append({"kind": "form", "target": path, "key": key, "reasons": reasons})
+        gap_reasons = set()
+        if not _in_eh3_range(path, key):
+            gap_reasons.add("EH-3 の範囲外")
+        if not _is_clean(path, ho_patterns):
+            gap_reasons.add("arbiter で clean でない（是正済みなら組を外す）")
+        if gap_reasons:
+            failures.append({"kind": "gap", "target": (key, path), "reasons": gap_reasons})
+        elif not reasons and _is_depth_representative(path, key):
+            depth_ok.add(key)
+
+    for key in sorted(k for k in eh3_patterns if "*" in k):
+        if key not in depth_ok:
+            failures.append({"kind": "depth", "target": key})
+    return failures
+
+
+def resolve_ho_parity_sources(root):
+    """checkout ルートから ho-paths.md と EH-3 正本を解決する（R-023 / R-027）。
+
+    戻り値: (ho_patterns, source, eh3_text or None, 失敗リスト)。EH-3 正本が無い
+    （plugin 同梱の写し等）ときは eh3_text=None を返し、呼び出し側が skip する。
+    """
+    root = pathlib.Path(os.path.realpath(root))
+    rel = ("docs", "ai", "ai-loop", "ho-paths.md")
+    current = root
+    for part in rel:
+        current = current / part
+        if os.path.islink(current):
+            return [], None, None, [{"kind": "resolve", "target": f"symlink: {current}"}]
+    eh3 = root / "scripts" / "hooks" / "check-plan-hash.sh"
+    if not eh3.is_file():
+        return [], None, None, []
+    ho_paths = str(root.joinpath(*rel))
+    patterns, source, _searched = arbiter.resolve_ho_patterns(ho_paths)
+    if source != ho_paths:
+        return [], source, None, [{"kind": "resolve", "target": f"解決元が一致しない: {source}"}]
+    return patterns, source, eh3.read_text(encoding="utf-8"), []
+
+
+def _synthetic_eh3_text(keys):
+    arms = "\n".join(f"  {key}) _override=1 ;;" for key in sorted(keys))
+    return f'_override=0\ncase "$_ho_key" in\n{arms}\nesac\n'
+
+
+def _kinds(failures):
+    return {f["kind"] for f in failures}
+
+
+class HoPathsParityTests(unittest.TestCase):
+    """#1722 AC-4（TC-09）: 上流 checkout の EH-3 正本と ho-paths.md の対応表照合。"""
+
+    def test_ac4_parity_against_eh3(self):
+        patterns, source, eh3_text, failures = resolve_ho_parity_sources(REPO_ROOT)
+        self.assertEqual(failures, [], failures)
+        if eh3_text is None:
+            self.skipTest("scripts/hooks/check-plan-hash.sh が無い（plugin 同梱の写し等）")
+        self.assertTrue(source)
+        result = check_ho_paths_parity(patterns, eh3_text, EH3_TO_HO_PATHS, KNOWN_GAPS)
+        self.assertEqual(result, [], result)
+
+
+class HoPathsParityMutationTests(unittest.TestCase):
+    """#1722 TC-10 / TC-10b / TC-10c / TC-10d / TC-17: 検査関数へ入力を直接渡す。"""
+
+    def setUp(self):
+        self.patterns, _source, _searched = arbiter.resolve_ho_patterns(str(HO_PATHS_MD))
+        self.eh3 = _synthetic_eh3_text(EH3_TO_HO_PATHS)
+        self.mapping = {k: list(v) for k, v in EH3_TO_HO_PATHS.items()}
+        self.gaps = set(KNOWN_GAPS)
+
+    def _check(self, eh3=None, patterns=None, mapping=None, gaps=None):
+        return check_ho_paths_parity(
+            self.patterns if patterns is None else patterns,
+            self.eh3 if eh3 is None else eh3,
+            self.mapping if mapping is None else mapping,
+            self.gaps if gaps is None else gaps,
+        )
+
+    def _has(self, failures, kind, target):
+        return any(f["kind"] == kind and f["target"] == target for f in failures)
+
+    def test_baseline_inputs_pass(self):
+        self.assertEqual(self._check(), [])
+
+    def test_a_unmapped_eh3_pattern(self):
+        eh3 = self.eh3.replace("esac", "  foo/bar.sh) _override=1 ;;\nesac")
+        self.assertTrue(self._has(self._check(eh3=eh3), "keyset", "foo/bar.sh"))
+
+    def test_b_arm_split_over_two_lines(self):
+        eh3 = self.eh3.replace(
+            "  bin/plangate) _override=1 ;;", "  bin/plangate|\nschemas/x.json) _override=1 ;;"
+        )
+        self.assertIn("extract", _kinds(self._check(eh3=eh3)))
+
+    def test_c_unsupported_syntax(self):
+        for bad in ["foo/[ab].sh", "a||b", "$x/y.sh", "a/../b"]:
+            with self.subTest(bad=bad):
+                eh3 = self.eh3.replace("esac", f"  {bad}) _override=1 ;;\nesac")
+                self.assertIn("extract", _kinds(self._check(eh3=eh3)))
+
+    def test_extract_structure_failures(self):
+        no_case = self.eh3.replace('case "$_ho_key" in', 'case "$_other" in')
+        twice = self.eh3 + self.eh3
+        no_esac = self.eh3.replace("esac", "")
+        empty = '_override=0\ncase "$_ho_key" in\nesac\n'
+        for name, eh3 in [("no_case", no_case), ("twice", twice), ("no_esac", no_esac), ("empty", empty)]:
+            with self.subTest(name=name):
+                self.assertIn("extract", _kinds(self._check(eh3=eh3)))
+
+    def test_d_stale_mapping_key(self):
+        eh3 = self.eh3.replace("  bin/plangate) _override=1 ;;\n", "")
+        self.assertTrue(self._has(self._check(eh3=eh3), "keyset", "bin/plangate"))
+
+    def test_e_mapping_target_missing_from_table(self):
+        self.mapping["bin/plangate"] = [("bin/plangate", "bin/plangate-x")]
+        failures = self._check()
+        pair = [f for f in failures if f["kind"] == "pair"]
+        self.assertEqual(len(pair), 1)
+        self.assertIn("ii", pair[0]["checks"])
+
+    def test_f_representative_outside_eh3(self):
+        self.mapping[".codex/hooks/*.sh"] = [(".codex/hooks/x.py", ".codex/hooks/**/*.sh")]
+        failures = self._check()
+        pair = [f for f in failures if f["kind"] == "pair"]
+        self.assertTrue(any("iii" in f["checks"] for f in pair), failures)
+
+    def test_g_known_gap_now_ho(self):
+        self.gaps.add((".claude/rules/*.md", ".claude/rules/x.md"))
+        self.assertTrue(self._has(self._check(), "gap", (".claude/rules/*.md", ".claude/rules/x.md")))
+
+    def test_h_known_gap_outside_eh3(self):
+        self.gaps.add((".claude/rules/*.md", "docs/x.md"))
+        self.assertTrue(self._has(self._check(), "gap", (".claude/rules/*.md", "docs/x.md")))
+
+    def test_i_empty_representatives(self):
+        self.mapping["bin/plangate"] = []
+        self.assertTrue(self._has(self._check(), "count", "bin/plangate"))
+
+    def test_j_depth_representative_removed_or_swapped(self):
+        removed = self.gaps - {(".claude/rules/*.md", ".claude/rules/a/x.md")}
+        self.assertTrue(self._has(self._check(gaps=removed), "depth", ".claude/rules/*.md"))
+        swapped = removed | {(".claude/rules/*.md", ".github/workflows/a/x.yml")}
+        self.assertTrue(self._has(self._check(gaps=swapped), "depth", ".claude/rules/*.md"))
+
+    def test_10b_reordered_table_still_passes(self):
+        reordered = [p for p in self.patterns if p[0] != ".claude/settings.local.json"]
+        idx = next(i for i, p in enumerate(reordered) if p[0] == ".claude/settings*.json")
+        reordered.insert(idx, (".claude/settings.local.json", "HO-settings"))
+        _, before = arbiter.boundary_check([".claude/settings.local.json"], self.patterns)
+        _, after = arbiter.boundary_check([".claude/settings.local.json"], reordered)
+        self.assertNotEqual(before[0]["pattern"], after[0]["pattern"])
+        self.assertEqual(self._check(patterns=reordered), [])
+
+    def _form_failure(self, failures, path):
+        return [f for f in failures if f["kind"] == "form" and f["target"] == path]
+
+    def test_10c_k_l_unsafe_paths(self):
+        for bad in ["scripts/hooks/../x.sh", "scripts/hooks/./x.sh"]:
+            with self.subTest(bad=bad):
+                self.mapping["scripts/hooks/*.sh"] = [
+                    ("scripts/hooks/x.sh", "scripts/hooks/**"),
+                    (bad, "scripts/hooks/**"),
+                ]
+                self.assertTrue(self._form_failure(self._check(), bad))
+
+    def test_10c_m_known_gap_case_variant(self):
+        gaps = self.gaps - {(".claude/rules/*.md", ".claude/rules/a/x.md")}
+        gaps.add((".claude/rules/*.md", ".CLAUDE/rules/a/x.md"))
+        failures = self._check(gaps=gaps)
+        self.assertTrue(
+            self._form_failure(failures, ".CLAUDE/rules/a/x.md")
+            or self._has(failures, "gap", (".claude/rules/*.md", ".CLAUDE/rules/a/x.md"))
+        )
+
+    def test_10c_n_control_and_space_chars(self):
+        for ch in ["\x00", " "]:
+            with self.subTest(where="representative", ch=repr(ch)):
+                bad = f".codex/hooks/a{ch}b/x.sh"
+                self.mapping[".codex/hooks/*.sh"] = [
+                    (".codex/hooks/eh-bridge.sh", ".codex/hooks/**/*.sh"),
+                    (bad, ".codex/hooks/**/*.sh"),
+                ]
+                form = self._form_failure(self._check(), bad)
+                self.assertTrue(form)
+                self.assertIn("charset", form[0]["reasons"])
+            with self.subTest(where="known_gap", ch=repr(ch)):
+                self.mapping = {k: list(v) for k, v in EH3_TO_HO_PATHS.items()}
+                bad = f".claude/rules/a{ch}b/x.md"
+                gaps = self.gaps - {(".claude/rules/*.md", ".claude/rules/a/x.md")}
+                gaps.add((".claude/rules/*.md", bad))
+                form = self._form_failure(self._check(gaps=gaps), bad)
+                self.assertTrue(form)
+                self.assertIn("charset", form[0]["reasons"])
+
+    def test_10c_o_target_exists_but_does_not_match(self):
+        self.mapping[".claude/settings.local.json"] = [
+            (".claude/settings.local.json", ".claude/settings.example.json")
+        ]
+        pair = [f for f in self._check() if f["kind"] == "pair"]
+        self.assertEqual(len(pair), 1)
+        self.assertEqual(pair[0]["checks"], {"iv-a"})
+
+    def test_10d_symlinked_ho_paths_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "docs" / "ai" / "ai-loop").mkdir(parents=True)
+            other = root / "other.md"
+            other.write_text(HO_PATHS_MD.read_text(encoding="utf-8"), encoding="utf-8")
+            (root / "docs" / "ai" / "ai-loop" / "ho-paths.md").symlink_to(other)
+            patterns, _source, _eh3, failures = resolve_ho_parity_sources(root)
+            self.assertEqual(patterns, [])
+            self.assertEqual(_kinds(failures), {"resolve"})
+
+    def test_17_shrunk_codex_hooks_pattern(self):
+        shrunk = [
+            (".codex/hooks/*.sh" if p == ".codex/hooks/**/*.sh" else p, c) for p, c in self.patterns
+        ]
+        self.mapping[".codex/hooks/*.sh"] = [
+            (path, ".codex/hooks/*.sh") for path, _hp in EH3_TO_HO_PATHS[".codex/hooks/*.sh"]
+        ]
+        failures = self._check(patterns=shrunk)
+        target = (".codex/hooks/*.sh", ".codex/hooks/a/x.sh", ".codex/hooks/*.sh")
+        pair = [f for f in failures if f["kind"] == "pair" and f["target"] == target]
+        self.assertEqual(len(pair), 1, failures)
+        self.assertEqual(pair[0]["checks"], {"iv-a", "iv-b"})
 
 
 if __name__ == "__main__":

@@ -86,13 +86,39 @@ for rel in sorted(line for line in proc.stdout.splitlines() if line):
     path = root / rel
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
-    except (OSError, SyntaxError) as exc:
+    except (OSError, SyntaxError, ValueError) as exc:
         print(f"PARSE_ERROR:{rel}:{type(exc).__name__}")
         continue
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "artifact_verdicts":
             print(f"{rel}:{node.lineno}:def artifact_verdicts")
 PY
+}
+
+# The owner seam is allowed only in decision_engine.py (#1393 DC-23). Another place, a parse
+# error, a failed scan or no definition at all is rejected.
+_t102_owner_seam_ok() {
+  _T102_OWNER_SEAM=$(_t102_owner_seam_refs "$1") || return 1
+  [ -n "$_T102_OWNER_SEAM" ] || return 1
+  ! printf '%s\n' "$_T102_OWNER_SEAM" |
+    grep -qv '^scripts/ai-loop-v2/decision_engine\.py:[0-9][0-9]*:def artifact_verdicts$'
+}
+
+# $1 = label, $2 = expected judgement (allowed | rejected)
+_t102_seam_case() {
+  git -C "$_T102_PROBE" add -A scripts/ai-loop-v2
+  _t102_seam_got=rejected
+  if _t102_owner_seam_ok "$_T102_PROBE"; then
+    _t102_seam_got=allowed
+  fi
+  if [ "$_t102_seam_got" = "$2" ]; then
+    printf '  [PASS] owner-seam judgement: %s is %s\n' "$1" "$2"
+    pass=$((pass + 1))
+  else
+    printf '  [FAIL] owner-seam judgement: %s is %s, expected %s:\n%s\n' \
+      "$1" "$_t102_seam_got" "$2" "$_T102_OWNER_SEAM" >&2
+    fail=$((fail + 1))
+  fi
 }
 
 _T102_PROBE=$(mktemp -d)
@@ -150,6 +176,19 @@ esac
 rm -f "$_T102_PROBE/scripts/ai-loop-v2/broken.py"
 git -C "$_T102_PROBE" rm --cached -q scripts/ai-loop-v2/broken.py
 
+_T102_PROBE_V2="$_T102_PROBE/scripts/ai-loop-v2"
+_t102_seam_case 'a definition only in another file' rejected
+cp "$_T102_PROBE_V2/owner.py" "$_T102_PROBE_V2/decision_engine.py"
+_t102_seam_case 'a definition in decision_engine.py and another file' rejected
+rm -f "$_T102_PROBE_V2/owner.py"
+_t102_seam_case 'a definition only in decision_engine.py' allowed
+printf 'def broken(:\n' >"$_T102_PROBE_V2/broken.py"
+_t102_seam_case 'a listed file with a syntax error' rejected
+printf '\377\n' >"$_T102_PROBE_V2/broken.py"
+_t102_seam_case 'a listed file that is not UTF-8' rejected
+rm -f "$_T102_PROBE_V2/broken.py" "$_T102_PROBE_V2/decision_engine.py"
+_t102_seam_case 'no definition' rejected
+
 if _t102_design_contract_ok "$_T102_PROBE"; then
   printf '  [PASS] design-contract detector positive control\n'
   pass=$((pass + 1))
@@ -193,20 +232,12 @@ else
   fail=$((fail + 1))
 fi
 
-_T102_OWNER_SEAM=$(_t102_owner_seam_refs "$_T102_ROOT")
-case "$_T102_OWNER_SEAM" in
-  *PARSE_ERROR:*)
-    printf '  [FAIL] owner-seam scan could not parse production Python; Mode A preflight is invalid:\n%s\n' "$_T102_OWNER_SEAM" >&2
-    fail=$((fail + 1))
-    ;;
-  '')
-    printf '  [PASS] owner artifact_verdicts seam still absent; Mode A preflight remains valid\n'
-    pass=$((pass + 1))
-    ;;
-  *)
-    printf '  [FAIL] owner artifact_verdicts seam detected; re-run #1460 preflight before keeping Mode A:\n%s\n' "$_T102_OWNER_SEAM" >&2
-    fail=$((fail + 1))
-    ;;
-esac
+if _t102_owner_seam_ok "$_T102_ROOT"; then
+  printf '  [PASS] owner artifact_verdicts seam is only in decision_engine.py; Mode A preflight remains valid\n'
+  pass=$((pass + 1))
+else
+  printf '  [FAIL] owner artifact_verdicts seam is not only in the tracked decision_engine.py; re-run #1460 preflight:\n%s\n' "$_T102_OWNER_SEAM" >&2
+  fail=$((fail + 1))
+fi
 
 pg_extra_contract_finalize

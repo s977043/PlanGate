@@ -1,6 +1,9 @@
 # Tool Policy — phase 別 allowed tools + Model Profile 射影
 
-> **Status**: v1（PBI-116-06 で初版確立、Phase 2 / PBI-116）
+> **種別**: 設計（PBI-116 時点の境界定義）
+> **効力**: 一部（規範層のみ。phase 別の tool 制限を強制する hook は未実装で、違反は検出されない / §5）
+> **対象読者**: 両方
+> **要約**: phase ごとに使ってよい tool を定め、Model Profile の `tool_policy` 値に応じた射影を示す。Status: v1（PBI-116-06 で初版確立、Phase 2 / PBI-116）。
 > 関連: [`responsibility-boundary.md`](./responsibility-boundary.md) / [`hook-enforcement.md`](./hook-enforcement.md) / [`model-profiles.md`](./model-profiles.md)
 > Interface preflight: [`docs/working/PBI-116/interface-preflight.md`](../working/PBI-116/interface-preflight.md)
 
@@ -22,7 +25,7 @@ Model Profile（[`model-profiles.md`](./model-profiles.md)）の `tool_policy` �
 | Phase | allowed tools | 禁止 tools |
 |-------|--------------|----------|
 | **classify** | read / search / web-search | edit / test / build / shell write |
-| **plan** | read / search / web-search / read-only shell | edit / test / build / write tools |
+| **plan** | read / search / web-search / read-only shell / write（`docs/working/TASK-*/` の計画成果物〔plan.md / todo.md / test-cases.md 等〕のみ） | 計画成果物以外への edit・write / test / build |
 | **approve-wait** | read / search のみ | **すべての write tool** |
 | **exec** | read / edit / write / test / build / shell（scope 内）| scope 外 file 編集 / 承認改竄 |
 | **review** | read / test / diff / search | edit / write / build |
@@ -30,7 +33,8 @@ Model Profile（[`model-profiles.md`](./model-profiles.md)）の `tool_policy` �
 
 ## 3. tool_policy 値ごとの射影
 
-Model Profile の `tool_policy` 値（[`model-profiles.md`](./model-profiles.md) § 7）に応じて allowed tools を変える:
+Model Profile の `tool_policy` 値（[`model-profiles.md`](./model-profiles.md) § 7）に応じて allowed tools を変える。
+どの射影でも、plan phase の成果物（`docs/working/TASK-*/` の plan.md / todo.md / test-cases.md 等）の書き込みは §2 のとおり許可される（plan phase の成功条件は [`core-contract.md`](./core-contract.md) §3）:
 
 ### `narrow`（gpt-5_mini）
 
@@ -72,8 +76,9 @@ Model Profile の `validation_bias` 値（[`model-profiles.md`](./model-profiles
 
 ## 5. 違反時の挙動（境界定義のみ、実装は別 PBI）
 
-- Tool Policy 違反は **Hook で runtime block**（[`hook-enforcement.md`](./hook-enforcement.md) の不変条件として実装、別 PBI）
-- ソフト警告（プロンプト内記述）と組み合わせて二重防御
+- 設計上は、Tool Policy 違反を **Hook で runtime block** する（[`hook-enforcement.md`](./hook-enforcement.md) の不変条件として実装、別 PBI）
+- **現状は未実装**: phase を判定して tool を制限する hook は無い（EH-* はいずれも phase を判定しない）。Tool Policy は規範層（プロンプト）だけで、違反は機械的には検出されない
+- ソフト警告（プロンプト内記述）と組み合わせて二重防御（hook 実装後）
 
 ## 6. 既存ガードレール（Plugin 配布版）との関係
 

@@ -12,6 +12,7 @@
 |----------|------|------|
 | `ta-14-codex-guarded.sh` | `codex-guarded.sh` | Codex CLI 用 guarded entrypoint 検証 (#343) |
 | `ta-15-codex-hook-bridge.sh` | `.codex/hooks/eh-bridge.sh` | Codex CLI 物理 hook parity 検証 (#347) |
+| `ta-125-ho-paths-parity.sh` | `scripts/ai-loop/test_arbiter.py` の AC-4 | ho-paths.md と EH-3 正本の対応表照合。skip を FAIL として扱う (#1722) |
 
 ## 規約
 

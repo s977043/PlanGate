@@ -1,5 +1,10 @@
 # Growth Harness（エージェント自律成長ループ）設計正本
 
+> **種別**: 設計
+> **効力**: 仕様のみ（未実装・未適用）。実装・HO 適用は後続 PBI
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: retro・seeds hygiene・dispatch テンプレート・ai-loop V2 Ratchet を途切れている箇所でつなぎ、run を重ねるごとに同型の失敗を減らすための配線設計。
+>
 > 本書は、エージェントが run を重ねるごとに**同型の失敗を減らしていく**ための
 > ハーネス設計である。新しい蓄積先・新しい承認経路は作らない。既存の
 > [`retro-phase.md`](./retro-phase.md)（WF-06 / improvement-seeds）・
@@ -95,8 +100,8 @@
 | 途切れ | 実測 | 根拠 |
 | --- | --- | --- |
 | reporting は seeds を読まない | `scripts/reporting.py` に `seed` の出現 0 件（大小区別なし）。`:313` は「次の harness improvement PBI 候補」の**見出し文字列**のみ | `scripts/reporting.py:313` |
-| …が、docs は入力源と書く | 06_retro は受け取り先を「#200 期間集計 CLI（improvement-seeds.md を入力源に吸い上げ）」、working-context は「#200 期間集計の入力源」と記述 | `docs/workflows/06_retro.md:47` / `.claude/rules/working-context.md:240` |
-| seeds の読み出し経路が未適用 | L0 への digest 配線は設計書のみ（「設計書のみ（実装・適用は含まない）」）。working-context の L0 行は `INDEX.md → current-state.md` のまま | `docs/working/_reports/1157-seeds-read-path-patch.md:4` / §6.2、`.claude/rules/working-context.md:116` |
+| …が、docs は入力源と書く | 06_retro は受け取り先を「#200 期間集計 CLI（improvement-seeds.md を入力源に吸い上げ）」、working-context は「#200 期間集計の入力源」と記述 | `docs/workflows/06_retro.md:47` / `.claude/rules/working-context.md`「improvement-seeds.md（WF-06 Retro / opt-in・append-only）」節 |
+| seeds の読み出し経路が未適用 | L0 への digest 配線は設計書のみ（「設計書のみ（実装・適用は含まない）」）。working-context の L0 行は `INDEX.md → current-state.md` のまま | `docs/working/_reports/1157-seeds-read-path-patch.md:4` / §6.2、`.claude/rules/working-context.md`「コンテキスト読み込みプロトコル」表の L0 行 |
 | digest は 1 回きり | digest は #754 / PR #761 で生成されたサンプル #001 のみ、以後更新 0 回。生成 skill / CLI も無い | `docs/working/_reports/1157-seeds-read-path-patch.md` §1.1–1.2 |
 | retro は既定 OFF | WF-06 は opt-in 既定 OFF。未 opt-in の run では seeds が書かれない | `docs/ai/retro-phase.md:6` |
 | L4 の検証への接続が無い | Ratchet 本体（`scripts/ai-loop-v2/ratchet.py`、#1488 / #1491）と予防主張の束縛（#1495、`34420151`）は main にあるが、昇格候補を検証にかける接続は無い | `scripts/ai-loop-v2/ratchet.py`、`docs/ai/ai-loop-v2/ratchet-traceability.md` |

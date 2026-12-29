@@ -1,5 +1,10 @@
 # 用語・ラベル改称 移行 grep チェックリスト（正本）
 
+> **種別**: 規範
+> **効力**: あり（リリース作業時のチェックリスト。機械チェックは無い）
+> **対象読者**: 両方
+> **要約**: 用語・ラベルを改称するリリースで、旧表記の残存を下流が 1 コマンドで検出できるよう、移行ノートに載せる grep パターンの型を定める。
+>
 > Issue: [#690](https://github.com/s977043/plangate/issues/690)
 > 関連: [#499](https://github.com/s977043/plangate/issues/499)（L-0 カスタム静的解析 false-positive canary）/
 > [#684](https://github.com/s977043/plangate/issues/684)（repo guard 標準提供、ドリフト系事故の再発防止という同系統の摩擦）/
@@ -63,7 +68,7 @@ rg -n '(最低|モード)[：:]?\s*high\b' --type md
 日本語は分かち書きされないため `\b` が機能しない。旧語が名詞・形容動詞・
 接尾辞付きでどう現れるかを列挙し、**前後の助詞・記号を含めたパターン**で
 拾う。誤検出を避けるため、コードブロック内の identifier（意図的な旧語
-言及）は後述 §4 の false-positive ガードで除外する。
+言及）は後述 §5 の false-positive ガードで除外する。
 
 ```sh
 # 日本語文中埋め込み（例: 「〜full〜」のような形で埋め込まれる場合）
@@ -78,8 +83,11 @@ rg -n 'full(化|済み|モード|表記)' --type md
 ```sh
 # migration note に記載されたコマンドをコピーして実行するだけ
 rg -n '\bfull\b|(最低|モード)[：:]?\s*high\b|full(化|済み|モード|表記)' \
-  --type md -- . ':(exclude)CHANGELOG.md'
+  --type md -g '!CHANGELOG.md' .
 ```
+
+`:(exclude)...` は git pathspec の記法で rg は解釈しない（存在しないパスとして
+exit 2 になる）。git pathspec で除外したい場合は `git grep -n -E '<pattern>' -- . ':(exclude)CHANGELOG.md'` を使う。
 
 ヒットした行を目視確認し、意図的な旧語言及（CHANGELOG の履歴、
 このチェックリスト自体のような説明目的の言及）を除外した上で、
@@ -99,7 +107,7 @@ false-positive canary 必須化）の考え方に準拠し、以下を検出対�
 除外判定に迷う場合は **誤検出として除外せず、いったん人間確認に回す**
 （安全側。見逃しの方が「同型ループの再発」という実害に直結するため）。
 
-## 6. 今セッションの実例
+## 6. 実例: `arbiter` → `ai-loop` 改称（#673）
 
 `arbiter` → `ai-loop` 改称（#673）の移行作業で、`docs/ai/*.md（arbiter/除く）`
 のような**除外注記自体に含まれる旧語**が 2 箇所取り残され、後続 PR で

@@ -1,5 +1,10 @@
 # AI-driven E2E Verification: 実行・証跡・判断の境界（#1430）
 
+> **種別**: ガイド（提案）
+> **効力**: 仕様のみ（非正本の採用ガイド。Runtime / CI / Gate の実装は追加していない）
+> **対象読者**: 両方
+> **要約**: AI による探索的なブラウザ操作と、再実行できる決定論的な E2E テストを区別し、既存の検証フローに接続するときの境界と受入観点。
+>
 > Status: **proposed adoption guide**（非正本、設計と受入観点のみ。Runtime / CI / Gate の実装を追加しない）。
 > 目的: AIによる探索的ブラウザ操作と、再実行できる決定論的なE2Eテストを区別し、既存のPlanGate検証フローへ安全に接続する。
 > Issue: [#1430](https://github.com/s977043/PlanGate/issues/1430)。参考: [lackeyjb/playwright-skill](https://github.com/lackeyjb/playwright-skill)、[ai-agent-template PR #155](https://github.com/s977043/ai-agent-template/pull/155)（設計思想のみ。外部コード・Runner・依存は導入しない）。

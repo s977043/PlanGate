@@ -1,6 +1,10 @@
 # W-6（C-3 Autonomous APPROVE マトリクス）downstream 導入経路
 
-> Status: Specification（v1）
+> **種別**: ガイド（下流リポジトリへの導入手順）+ 設計（§5 doctor 検知は仕様のみ）
+> **効力**: 一部（§3 の手順と §4 の事後記録は有効。§5 の doctor 検知は未実装）
+> **対象読者**: plugin 導入者（下流リポジトリの運用者）
+> **要約**: C-3 Autonomous APPROVE の判定マトリクス（本 doc では W-6 と呼ぶ）を、下流リポジトリへ人間が著者として持ち込む手順。未導入のリポジトリでは AI は autonomous APPROVE を行わない。Status: Specification（v1）。
+>
 > 対象: issue [#688](https://github.com/s977043/plangate/issues/688)
 > 正本: [`working-context.md`](../../.claude/rules/working-context.md) 「C-3 Autonomous
 > APPROVE（ユーザー自律実行委任時 / #353）」節（本 doc は**人間著者による導入手順** +
@@ -29,7 +33,7 @@ Instruction Poisoning）」として拒否した（2026-06-18 実例）。この
 この逆転を解消するため、本 doc は次の 3 点を提供する:
 
 1. W-6 を **人間が著者となって導入する手順**（コピペ用スニペット + 導入チェックリスト）
-2. W-6 **未導入**リポジトリで autonomous APPROVE が行われた場合の**暫定記録フォーマット**
+2. W-6 **未導入**リポジトリで autonomous APPROVE が（本来行わないにもかかわらず）行われてしまった場合の**事後記録フォーマット**
 3. `plangate doctor` での W-6 導入状態の**検知仕様**（未導入 + autonomous APPROVE
    記録あり → WARN。実装は別 PBI の follow-up）
 
@@ -64,7 +68,10 @@ Code / Codex 等）はこの節を「実行してよいコマンド」として�
 
 以下は `.claude/rules/working-context.md`（または同等ファイル）の C-3 ゲート条件
 セクション配下に、人間が直接貼り付けるための断片。plangate 本体 v8.13.0 時点の
-`working-context.md` L333-360 の内容と同一。
+写しであり、正本が更新されても本 doc は追従しない。**貼り付け前に**、plangate 本体の
+`.claude/rules/working-context.md` の当該見出し節（`#### C-3 Autonomous APPROVE` から
+次の `####` 見出しの直前まで）と照合し、差があれば正本の内容を採用すること
+（行番号では参照しない。plugin 配布物の rules にも同節がある）。
 
 ```markdown
 #### C-3 Autonomous APPROVE（ユーザー自律実行委任時 / #353）
@@ -121,6 +128,12 @@ Standard・同期 C-3 を強制。
       認識されることを確認した（doctor 未実装期間は目視確認で代替）
 
 ## 4. W-6 未導入リポジトリでの暫定記録フォーマット
+
+> **前提**: W-6（判定マトリクス）が未導入のリポジトリでは、AI は autonomous APPROVE を
+> **行わない**（判定基準が無い＝判定不能であり、安全側＝人間 C-3 に倒す。
+> [`mode-classification.md`](../../.claude/rules/mode-classification.md) の AC-8 安全側と同じ考え方）。
+> 本節のフォーマットは、それでも autonomous APPROVE 相当の通過が**既に起きてしまった**場合に
+> 事後の監査証跡を残すためのものであり、未導入リポジトリでの autonomous APPROVE を許す根拠ではない。
 
 W-6（判定マトリクス）が未導入のリポジトリでも、AI が実質的に autonomous APPROVE
 相当の判断（人間の明示的な逐次承認なしに C-3 を通過したとみなせる判断）を行う場面が

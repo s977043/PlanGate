@@ -1,5 +1,10 @@
 # バージョニング安定性ポリシー（正本）
 
+> **種別**: 規範
+> **効力**: あり
+> **対象読者**: 両方（CLI・hook の項目は上流リポジトリ利用者向け。plugin 配布物に CLI・hook は含まれない）
+> **要約**: 何が breaking change か、コンポーネント別の安定性レベル、CHANGELOG の影響度タグ、安定版の運用方針を定める。
+>
 > PlanGate のバージョニングと互換性の **正本**。導入側が「このバージョンに
 > 上げて安全か」を CHANGELOG だけで判断できることを目的とする。
 > 関連: [#225](https://github.com/s977043/plangate/issues/225) / TASK-0087 /
@@ -7,8 +12,8 @@
 
 ## 1. 目的と背景
 
-PlanGate は高頻度リリース（v8.1.0 -> v8.6.0 を 8 日間で 5 メジャー）を行う。
-20 個の JSON Schema・11 の enforcement hook・5 つの workflow mode が相互依存
+PlanGate は高頻度リリース（例: v8.1.0 -> v8.6.0 を短期間に 5 回の minor リリース）を行う。
+多数の JSON Schema・enforcement hook と 5 つの workflow mode が相互依存
 するため、1 変更の波及範囲が広い。本ポリシーは **何が breaking change か** を
 定義し、**コンポーネント別の安定性レベル** を宣言し、**CHANGELOG 影響度タグ**
 を標準化し、**安定版運用方針** を定める。
@@ -40,7 +45,7 @@ severity）に倒す**。
 
 | 変更 | severity | 理由 |
 |------|----------|------|
-| 既定挙動の変更（warning -> block、SKIP -> BLOCK 等） | **major** | 既存フローが停止し得る |
+| 既定挙動の変更（warning -> block、SKIP -> BLOCK 等）。「既定挙動」は [`hook-enforcement.md`](./hook-enforcement.md) §0.2 の「既定（env なし）」列を指す（hook ごとに warn / block が違う） | **major** | 既存フローが停止し得る |
 | 新規 hook の追加（既定 OFF / opt-in） | minor | 明示有効化まで影響なし |
 | 新規 hook の追加（既定 ON / 強制） | **major** | 既存フローが停止し得る |
 | block 条件の緩和（block -> warning） | minor | 既存フローは止まらなくなる |

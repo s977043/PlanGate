@@ -1,0 +1,64 @@
+# TASK-1732 改訂 3 Step 1 実測（2026-12-22、origin/main 取り込み後の 4b00ab1a+merge）
+# 実行: python3 -I -B <scratchpad>/v1732/rev3/measure.py <repo> <scratchpad>/v1732/rev3/out
+# v-b / viii は計画レビュー（R-026 / R-028）を受けて追加（全 12 区分）
+# 断りが無い行は repair-convergence.json。RC = repair-convergence / NP = no-progress-stop
+
+## 0 baseline repair-convergence
+rc=0
+last_decision=11 decision_made action=stop outcome=MERGE_READY stop=[]
+result==> outcome=MERGE_READY evidence_status=ready
+
+## i v3=unavailable
+rc=0
+last_decision=11 decision_made action=stop outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']
+result==> outcome=BLOCKED evidence_status=terminal_unready
+
+## ii-a RC drop decision_made/progress_assessed
+rc=0
+last_decision=11 decision_made action=stop outcome=MERGE_READY stop=[]
+result==> outcome=MERGE_READY evidence_status=ready
+
+## ii-b NP drop decision_made/progress_assessed
+rc=0
+last_decision=11 decision_made action=stop outcome=HUMAN_ESCALATED stop=['NO_PROGRESS']
+result==> outcome=HUMAN_ESCALATED evidence_status=terminal_unready
+
+## iii v3=unavailable + drop
+rc=0
+last_decision=11 decision_made action=stop outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']
+result==> outcome=BLOCKED evidence_status=terminal_unready
+
+## iv v1=unavailable + seq>=7 removed
+rc=0
+last_decision=7 decision_made action=stop outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']
+result==> outcome=BLOCKED evidence_status=terminal_unready
+
+## iv-ctrl v1=unavailable keep later events
+rc=1
+last_decision=-
+result=ERROR: repair-convergence: unconsumed input events after terminal decision: 3
+
+## v v3=inconclusive
+rc=0
+last_decision=11 decision_made action=stop outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']
+result==> outcome=BLOCKED evidence_status=terminal_unready
+
+## v-b v1=inconclusive + seq>=7 removed
+rc=0
+last_decision=7 decision_made action=stop outcome=BLOCKED stop=['VERIFIER_UNAVAILABLE']
+result==> outcome=BLOCKED evidence_status=terminal_unready
+
+## viii v3=fail
+rc=1
+last_decision=-
+result=ERROR: repair-convergence: runtime rejected the fixture: DecisionError: blocking failure lacks FailureRecord
+
+## vi pv1=unavailable
+rc=1
+last_decision=-
+result=ERROR: repair-convergence: runtime rejected the fixture: ValueError: plan verification failed
+
+## vii v2=unavailable
+rc=0
+last_decision=11 decision_made action=stop outcome=MERGE_READY stop=[]
+result==> outcome=MERGE_READY evidence_status=ready

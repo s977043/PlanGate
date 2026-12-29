@@ -1,5 +1,10 @@
 # Phase Contract: classify
 
+> **種別**: 規範
+> **効力**: あり（機械強制なし。JSON を出すときは CI の schema 検証）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: PBI を 5 段階の mode に分類する段の契約。判定基準の正本は mode-classification.md。
+>
 > [`prompt-assembly.md`](../prompt-assembly.md) の 4 層構造 / phase_contract / 7 phase の 1 つ
 
 ## Goal
@@ -19,7 +24,7 @@ PBI の規模 / リスク / 影響範囲から **PlanGate 5 mode**（ultra-light
 
 ## Output discipline
 
-- Markdown（plan.md の Mode 判定セクション）+ JSON（`mode-classification.json`、段階的に必須化、Issue #158）
+- Markdown（plan.md の Mode 判定セクション）+ JSON（`mode-classification.json`。現状は任意で、新規 PBI は併発行を推奨。移行方針は [`structured-outputs.md`](../structured-outputs.md) §8.3）
 - 根拠を簡潔に列挙（10 行以内）
 - JSON 出力時は [`schemas/mode-classification.schema.json`](../../../schemas/mode-classification.schema.json) 準拠、`schema-validate` CI で機械検証
 

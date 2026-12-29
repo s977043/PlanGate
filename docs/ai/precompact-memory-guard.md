@@ -1,7 +1,10 @@
 # PreCompact Memory Guard（正本 / TASK issue #742）
 
-> **Status**: 仕様 + ステージング済み hook 本体（非HO）。`.claude/settings.json` /
-> `scripts/hooks/` への実配線は Hardening Override (HO) 対象のため **Human 適用**。
+> **種別**: 仕様
+> **効力**: 未配線（hook 本体はステージング済み・非 HO。`.claude/settings.json` / `scripts/hooks/` への実配線は HO 対象のため Human 適用。2026-12-04 時点で `scripts/hooks/precompact-memory-guard.sh` は無く、`settings.example.json` に `PreCompact` の登録も無い）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: `/compact` の直前に `current-state.md` の鮮度を検査し、判断履歴を失ったまま compact されるのを防ぐ hook の仕様と適用手順。
+>
 > 関連 Issue: [#742](https://github.com/s977043/plangate/issues/742)
 
 ## 目的
@@ -133,6 +136,13 @@ bin/plangate doctor
 適用後、`.claude/settings.json` の `hooks.PreCompact` に
 `scripts/hooks/precompact-memory-guard.sh` が登録され、`PLANGATE_HOOK_TASK`
 が設定されたセッションで compact 直前に鮮度検査が発火する。
+
+> **既知の不整合（未解消）**: `apply-precompact-guard.sh --apply` は hook 本体を
+> `scripts/hooks/` へ**コピー**して配線する。EH-12 / EH-13 は「`scripts/hooks/` へ
+> 複製せず `scripts/` から直接参照する」単一ソース方針を採っている
+> （[`hook-enforcement.md`](./hook-enforcement.md) EH-12 の「単一ソース」）。
+> コピー方式では同一内容の tracked ファイルが 2 本並び、drift を検出する CI も無い。
+> apply を `scripts/` 直参照に改めるかは別 PBI で扱う。
 
 ## 関連
 

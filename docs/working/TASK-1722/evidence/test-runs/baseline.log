@@ -1,0 +1,30 @@
+# S-0 baseline / HEAD=968496249bb4788bebb6eb3a5adeac31c5d83db4 / 2026-12-17 14:05
+## python3 scripts/ai-loop/test_arbiter.py
+
+----------------------------------------------------------------------
+Ran 247 tests in 0.042s
+
+OK
+rc=0
+## RED-2 (Issue repro, ho-paths.md unchanged)
+[arbiter] decision=AUTO_APPROVED / priority 6: verdict=approve-approve（合意）
+  "boundary_check": "clean",
+  "decision": "AUTO_APPROVED",
+exit=0
+## sh tests/run-tests.sh
+      File "/Users/user/Documents/GitHub/plangate/.claude/worktrees/task-1722/scripts/ai-loop/test_runtime_evidence_codex_probe_candidate.py", line 304, in test_output_inside_repo_is_rejected
+        self.assertTrue(
+        ~~~~~~~~~~~~~~~^
+            any("outside repository" in e for e in ctx.exception.errors)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        )
+        ^
+    AssertionError: False is not true
+    
+    ----------------------------------------------------------------------
+    Ran 17 tests in 0.006s
+    
+    FAILED (failures=1, errors=1)
+  [PASS] proposal: Explorer lifecycle observation is candidate-only
+ERROR: output parent path must not traverse symlinks
+rc=2 elapsed_sec=27

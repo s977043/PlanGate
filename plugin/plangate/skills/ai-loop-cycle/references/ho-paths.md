@@ -42,6 +42,13 @@ Arbiter の flow → detect → escalate において、変更対象ファイル
 一致するものを含む場合は、W チェック（detect フェーズ）をスキップして即座に human escalate とする。
 これは Arbiter でも緩和しない**絶対条件**（iron law 相当）。
 
+**守らないもの（残存脅威 / #1722）**: Arbiter が判定するのは、入力の `changed_files` に正規の
+Git 相対パスとして載ったものだけである。次は検出しない — (a) 改名の旧パス（供給側が新パスしか
+渡さない場合、HO からの移動を見落とす）、(b) symlink の物理解決先（EH-3 は物理パスも照合するが、
+Arbiter は字句のみ）、(c) 大文字小文字の別表記（Arbiter は区別し、EH-3 は小文字化して照合する。
+例: `.CODEX/hooks.json` は Arbiter では clean）。これらの保証の主体は EH-3（編集時の物理判定）と
+C-4 の Human レビューであり、Arbiter は多層防御の 1 層である。
+
 ---
 
 ## HO パス一覧
@@ -69,6 +76,13 @@ Arbiter の flow → detect → escalate において、変更対象ファイル
 | `plugin/plangate/**/agents/*.yaml` | HO-plugin-dist | 配布 agent 設定。同期元が無く drift 検出不能 |
 | `plugin/plangate/.claude-plugin/**` | HO-plugin-dist | plugin manifest（version 行以外に同期元が無い） |
 | `docs/ai/ai-loop/ho-paths.md` | HO-contract | HO 境界定義そのもの（本ファイル）。Arbiter が自己の判定基準を自己改変しないための機械層（原則 1 参照） |
+| `.codex/hooks.json` | HO-settings | Codex の hook 配線。`.claude/settings*.json` の hooks と同じ役割（#1226） |
+| `.cursor/hooks.json` | HO-settings | Cursor の hook 配線。同上（#1226） |
+| `.codex/hooks/**/*.sh` | HO-hook | Codex の EH ブリッジ本体。サブディレクトリも対象（EH-3 の `*` は `/` をまたぐ / #1226） |
+| `.cursor/hooks/**/*.sh` | HO-hook | Cursor の EH hook 本体。同上（#1226） |
+| `scripts/check-approval-token-write.sh` | HO-hook | EH-13（承認トークン書き込みガード）本体。`scripts/hooks/` の外にある（#1226） |
+| `.claude/commands/**/*.md` | HO-rules | コマンド定義のサブディレクトリ。EH-3 の `.claude/commands/*/*.md` と揃える（#1722） |
+| `.claude/agents/**/*.md` | HO-rules | Agent 定義のサブディレクトリ。EH-3 の `.claude/agents/*/*.md` と揃える（#1722） |
 
 ---
 
@@ -121,6 +135,12 @@ docs/ai/core-contract.md    → HO-contract
 .github/workflows/ci.yml    → HO-ci
 docs/working/TASK-0123/approvals/c3.json → HO-approval
 plugin/plangate/scripts/install-plangate-skills.sh → HO-plugin-dist
+.codex/hooks.json           → HO-settings
+.codex/hooks/eh-bridge.sh   → HO-hook
+.cursor/hooks/a/b.sh        → HO-hook（サブディレクトリも対象）
+scripts/check-approval-token-write.sh → HO-hook
+.claude/commands/a/x.md     → HO-rules
+.codex/hooks/x.py           → clean（.sh 以外）
 plugin/plangate/skills/ai-loop-cycle/references/ho-paths.md → clean（派生成果物・PR drift check で担保）
 ```
 

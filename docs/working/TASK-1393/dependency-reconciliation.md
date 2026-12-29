@@ -29,6 +29,20 @@
 3. Confirm I3/I4 independent review placement and external protected-evaluator change review. An author I0 review, CI success or a quota-limited Copilot response are **not** independent review evidence.
 4. Keep #1383 unblock and #1381 AC-6 open until owner-backed run evidence is demonstrated.
 
+## Addendum 2026-12-25: per-slice conditions (choice 1393-5)
+
+The Human selected option A of 1393-5 (`decision-log.jsonl`). It is a selection, not a C-3 approval. **Until a Human issues the C-3 for plan Revision 2.11 and every ★ choice and reading is confirmed by name (`decision-log.jsonl`, R-141), the BLOCKED verdict above and the execution order and stop conditions below stay in force unchanged.** After that C-3, only these points change:
+
+| Text in this file | After that C-3 |
+|---|---|
+| Verdict BLOCKED for all execution | per slice: #1393 S1〜S4 start under plan "Preflight before the slice named in the table"; the delivery migration stays blocked until its own conditions are met |
+| Execution order 2 (close #1391 and #1392 first) | #1393 S1 re-checks the #1391 vocabulary (PF-2 / PF-3 / PF-7 / PF-8) at the exec base SHA; the #1392 input shape and transition contract are required before the delivery migration (#1395 S4), not before S1〜S4 |
+| Execution order 3 ("migrate all provisional callers" in #1393) | #1393 migrates Ratchet / TA-92 (S4); #1395 S4 migrates the delivery side (`X-DELIVERY` = A) |
+| Stop on an "unowned B-1–B-13 invariant" | does not stop S1〜S4; B-8 / B-13 stay not frozen, are never reported as PASS, and remain conditions of the first release |
+| AC-6 contract, "activation=influenced_decision proven by Decision input ref" | from #1393 S4 on, the ref in `inputs` is needed but not enough; the plan table "When evidence counts as `influenced_decision`" applies (R-171) |
+
+Everything else in this file, including the rest of the AC-6 contract and the stop on an absent or invalidated C-3, is unchanged.
+
 ## AC-6 non-vacuous execution contract
 
 This is an implementation-ready *acceptance handoff*, not a new owner runtime or authorization.

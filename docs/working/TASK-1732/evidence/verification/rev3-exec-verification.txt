@@ -1,0 +1,40 @@
+# TASK-1732 改訂 3 exec の検証（2026-12-24、JST）
+# スクリプトとログは repo の外（<scratchpad>/v1732/）。tc.py / measure.py は計画時のものを変更せずに複製
+# base: origin/main 36889bbf（merge で取り込み済み）
+
+## T-1b 変更前（origin/main 取り込み後・実装 commit 前）
+$ python3 -I -B <scratchpad>/v1732/tc.py --repo .
+rc=1
+TC-01 FAIL section != plan block (got 0 lines, want 7)
+TC-02 PASS rows=12 mismatch=[]
+TC-03 FAIL changed=[]
+
+## T-1b 陰性対照（使い捨て clone。正例と 3 版を origin/main の本文に当てて commit）
+$ python3 -I -B <scratchpad>/v1732/controls.py .
+rc=0
+positive: TC-01 PASS exact match (6 bullets)
+neg1-reversed（意味を逆にした版）: TC-01 FAIL section != plan block (got 7 lines, want 7)
+neg2-retracted（後ろで打ち消す版）: TC-01 FAIL section != plan block (got 7 lines, want 7)
+neg3-contradicting-7th（矛盾する 7 項目めを足した版）: TC-01 FAIL section != plan block (got 8 lines, want 7)
+
+## T-2 実測表 12 区分（TC-02 が兼ねる）
+rows=12 mismatch=[]。各区分の rc と最後の decision_made / ERROR 行は rev3-step1-measure.txt と同じ
+
+## T-5 実装 commit 43c2abe4
+$ python3 -I -B <scratchpad>/v1732/tc.py --repo .
+rc=0
+TC-01 PASS exact match (6 bullets)
+TC-02 PASS rows=12 mismatch=[]
+TC-03 PASS hunks=1
+
+$ env PG_EXTRAS_INCLUDE=ta-123-ai-loop-v2-preview-try.sh sh tests/run-tests.sh
+rc=0
+[extras] selection: include=ta-123-ai-loop-v2-preview-try.sh → 1 of 124 files
+Results: 40 passed, 0 failed
+
+## markdownlint
+対象外。.github/workflows/ci.yml の globs に docs/ai/** が無いことを再確認
+
+## settings タスクロック
+$ bin/plangate doctor --check-settings
+[check-settings] PASS: settings wiring 契約準拠(target=user)

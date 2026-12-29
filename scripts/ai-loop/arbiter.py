@@ -28,7 +28,7 @@ __doc__ = """arbiter.py — ai-loop L2 裁定エンジン PoC（決定論のみ�
 L2（本裁定器）は「決定論のみ」を担う。LLM 判断（W チェック: Model A/B/C/D）は
 L1（呼び出し側）が別途取得し、その verdict を本モジュールへ入力として渡す。
 
-入力（JSON、stdin または --input <file>）:
+入力（UTF-8 の JSON、stdin または --input <file>）:
     {
       "changed_files": [str, ...],
       "allowed_paths": [str, ...],
@@ -69,7 +69,14 @@ L1（呼び出し側）が別途取得し、その verdict を本モジュール
         "c1_evidence_ref": str,         #   snapshot 欠落は priority 1.65 で BLOCKED（fail-closed）。
         "c2_evidence_ref": str,         #   全裁定経路の provenance にそのまま刻まれる（AC-5）
         "reviewers": {"model_a": {...}, "model_b": {...}}
-      } | 省略可
+      } | 省略可,
+      "declarations": {                 # AUTO_APPROVED に必須（TASK-1733）。申告の根拠
+        "no_new_design":   {"reason": str, "source": str},   # reason / source は空白だけも不可
+        "follows_pattern": {"reason": str, "source": str},
+        "reversible":      {"reason": str, "source": str},
+        "c1":              {"reason": str, "source": str},
+        "sensitive_change": bool        #   本番の公開挙動・SEO・認証に触れるか。false 厳密
+      }                                 # 欠落・型不一致は入力エラーにせず HUMAN_ESCALATED にする
     }
 
 `allowed_paths` は LoopSpec `scope.allowed_paths`（既存必須フィールド）宣言を
@@ -100,6 +107,14 @@ arbiter は `changed_files` の実ファイル数と `SIZE_OK_MAX_FILES` を比�
 priority 1.9 で HUMAN_ESCALATED とする（申告と実測が一致するケース、および
 申告 `size_ok=false` のケースは既存裁定を維持する安全側変更）。POLICY_REF を
 `@v2` → `@v3` へ改版した理由（機械 size 検証の追加）。
+
+`declarations`（TASK-1733 追加）は、裁定が AUTO_APPROVED になるとき（priority 6 と
+priority 5 の C/D 合意）だけ最後に確認し、不備があれば HUMAN_ESCALATED にする。
+他の裁定と理由は変えない（POLICY_REF を `@v4` → `@v5` へ改版した理由）。
+守れないこと: 見るのは形だけで、中身の無い reason、実在しない source、虚偽の
+`sensitive_change: false`、Model A が確かめた申告と入力の申告の食い違いは検出できない。
+申告の中身は Model A と、record を読む人が確かめる。JSON に同じキーが 2 つあると後の値を
+使い、record にも後の値だけが残る。`gates.breakdown` の根拠は求めない。
 
 CLI:
     --input <file>      入力 JSON ファイル（省略時は stdin）
@@ -523,6 +538,31 @@ def plan_package_check(plan_package: Any, target_sha: str) -> tuple[bool, bool, 
 
 
 # ---------------------------------------------------------------------------
+# 申告の根拠: AUTO_APPROVED の最終条件（TASK-1733）
+# ---------------------------------------------------------------------------
+DECLARATION_ITEMS = ("no_new_design", "follows_pattern", "reversible", "c1")
+
+
+def declaration_problems(declarations: Any) -> list[str]:
+    """不備のある項目名を返す。空リストなら有効。"""
+    if not isinstance(declarations, dict):
+        return [*DECLARATION_ITEMS, "sensitive_change"]
+    problems = []
+    for item in DECLARATION_ITEMS:
+        entry = declarations.get(item)
+        if not isinstance(entry, dict):
+            problems.append(item)
+            continue
+        for field in ("reason", "source"):
+            value = entry.get(field)
+            if not isinstance(value, str) or not value.strip():
+                problems.append(f"{item}.{field}")
+    if declarations.get("sensitive_change") is not False:
+        problems.append("sensitive_change")
+    return problems
+
+
+# ---------------------------------------------------------------------------
 # severity 分類（priority 5 時のみ使用）
 # ---------------------------------------------------------------------------
 # 出典: docs/workflows/ai-loop/flow-detect.md §3.2.1 カテゴリマッピング表。
@@ -567,7 +607,7 @@ EXIT_CODES = {
 }
 
 ISSUED_BY = "arbiter-v0.1"
-POLICY_REF = "auto-approve-lite-clean@v4"
+POLICY_REF = "auto-approve-lite-clean@v5"
 
 
 class InputError(ValueError):
@@ -739,6 +779,8 @@ def build_provenance(
     run: dict[str, Any] | None = None,
     gates: Any = None,
     plan_package: dict[str, Any] | None = None,
+    declarations: Any = None,
+    changed_files: list[str] | None = None,
     timestamp: str | None = None,
 ) -> dict[str, Any]:
     """decision-table.md §5 準拠の provenance JSON を構築する。
@@ -775,6 +817,9 @@ def build_provenance(
     escalate した理由（gates 不備の具体的な値）を provenance から監査・集計
     できる（Trust Ledger 強化）。判定ロジック（plan_quality_check）・gate 挙動
     （POLICY_REF）は変えない純粋な additive provenance 拡張。
+
+    `declarations` / `changed_files`（TASK-1733）: 入力の値をそのまま刻む。None なら
+    キー自体を刻まない（`run` / `gates` と同じ規約）。
     """
     w_check: dict[str, Any] = {"model_a": model_a, "model_b": model_b}
     if severity is not None:
@@ -821,6 +866,10 @@ def build_provenance(
     # 観たことの record 確認）を成立させる。
     if plan_package is not None:
         provenance["plan_package"] = plan_package
+    if declarations is not None:
+        provenance["declarations"] = declarations
+    if changed_files is not None:
+        provenance["changed_files"] = changed_files
     return provenance
 
 
@@ -922,6 +971,7 @@ def arbitrate(
     # TASK-0872: Plan-first 正式入口の宣言（production）と検証済み Plan Package。
     production: bool = data.get("production") is True
     plan_package: dict[str, Any] | None = data.get("plan_package")
+    declarations: Any = data.get("declarations")
 
     ho_patterns, ho_source, ho_searched = resolve_ho_patterns(ho_paths_path)
     ho_pattern_count = len(ho_patterns)
@@ -945,9 +995,18 @@ def arbitrate(
             run=run,
             gates=gates_meta,
             plan_package=plan_package,
+            declarations=declarations,
+            changed_files=data["changed_files"],
             timestamp=timestamp,
             **kw,
         )
+
+    def _require_declarations(decision: str) -> tuple[str, str]:
+        """AUTO_APPROVED だけを対象に、(最終裁定, 理由への追記) を返す。"""
+        problems = declaration_problems(declarations) if decision == DECISION_AUTO_APPROVED else []
+        if not problems:
+            return decision, ""
+        return DECISION_HUMAN_ESCALATED, f"。declarations の不備: {', '.join(problems)}"
 
     # priority 0: ho-paths 未解決（fail-closed）は boundary=unresolved 固定で
     # signals（boundary/scope）を一切使わないため、_evaluate_signals を呼ぶ前に
@@ -1073,10 +1132,11 @@ def arbitrate(
 
     for _label, guard, decision, boundary_value, scope_check, reason_fn in priority_table:
         if guard:
+            decision, note = _require_declarations(decision)
             provenance = _mk(
                 lite_value=signals.lite_result, decision=decision, boundary=boundary_value, scope_check=scope_check
             )
-            return provenance, reason_fn()
+            return provenance, reason_fn() + note
 
     # priority 5: approve-reject → severity 分類 → C/D 裁定。
     # (verdict は入力バリデーションで approve/reject の 2 値に限定済みのため、
@@ -1122,6 +1182,7 @@ def arbitrate(
         decision = DECISION_BLOCKED
     else:
         decision = DECISION_HUMAN_ESCALATED
+    decision, note = _require_declarations(decision)
 
     provenance = _mk(
         lite_value=signals.lite_result,
@@ -1134,7 +1195,7 @@ def arbitrate(
     )
     return (
         provenance,
-        f"priority 5: severity={severity}, C/D 裁定={cd_verdict} → {decision}",
+        f"priority 5: severity={severity}, C/D 裁定={cd_verdict} → {decision}{note}",
     )
 
 
@@ -1170,9 +1231,11 @@ def main(argv: list[str] | None = None) -> int:
             with open(args.input_path, encoding="utf-8") as f:
                 raw = f.read()
         else:
+            if hasattr(sys.stdin, "reconfigure"):
+                sys.stdin.reconfigure(encoding="utf-8", errors="strict")
             raw = sys.stdin.read()
-    except OSError as exc:
-        print(f"[arbiter] 入力エラー: 入力ファイルを読み込めません: {exc}", file=sys.stderr)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"[arbiter] 入力エラー: 入力を読み込めません（UTF-8 の JSON が必要）: {exc}", file=sys.stderr)
         return 1
 
     try:
@@ -1192,6 +1255,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     decision = provenance["decision"]
 
+    # record には申告の文章やファイル名が入る。端末の文字コードで落ちないよう UTF-8 に固定する
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     print(json.dumps(provenance, ensure_ascii=False, indent=2, sort_keys=True))
     print(f"[arbiter] decision={decision} / {reason}", file=sys.stderr)
 

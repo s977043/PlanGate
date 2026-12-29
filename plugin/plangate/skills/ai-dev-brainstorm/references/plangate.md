@@ -1,11 +1,11 @@
 # PlanGate -- ゲート型AI駆動開発ガイド
 
-**PlanGate(プランゲート)** は、AIコーディングエージェント(Claude Code)を活用した開発ワークフローです。
+**AI駆動開発の品質を、計画からつくる。**
 
-PlanGateは **「計画の質が実装の質を方向づける」** ことを前提に、まず質の高い計画を作ることへ重心を置きます。その計画を **「承認しないとAIは1行もコードを書けない」** 関所モデルで守り、実装へ確実に着地させることで、AIの暴走を防ぎつつ開発速度を最大化します。
+PlanGate では、担当者と AI が実装前に目的と変更範囲を確認し、何をもって完了とするかを決めます。たとえば「保存ボタンの文言を変える」なら、保存処理は変更せず、表示と送信内容の両方を確かめると計画に書きます。
 
-> **一言で言うと**: 人間がPBIを書き、AIが計画を立て、人間が承認し、AIが実装する。この4ステップを3コマンドで回す仕組みです。**品質は計画段階で作り込み、承認・実装・検証はその品質を忠実に着地させる役割を担います。**
->
+AI は計画と ToDo を参照しながら作業します。ToDo に残すのは進捗です。完了の判断には、受入条件に対応する最新の検証結果を使います。着手前の人間承認（C-3）が必要な場合は、原則として承認権限を持つ担当者本人が判断し、権限が足りない場合は所定の承認者に委ねます。
+
 > **v7 ハイブリッドアーキテクチャ**: 本書の統制層を維持しつつ、実行層を Workflow / Skill / Agent 3 層で再構築したのが v7。詳細は `plangate-v7-hybrid.md` 参照。
 
 ## スクラムとの関係
@@ -168,7 +168,7 @@ execコマンド実行後、PR作成までに複数の自動検証ステップ�
 - **V-4(リリース前チェック)** -- PR作成前の最終品質ゲート(criticalモード)
 - **C-4(人間レビュー)** -- GitHub上での最終承認
 
-これにより、人間が触るのは**C-3(計画承認)** と**C-4(PRレビュー)** の2箇所だけで、その間の品質保証はすべて自動で回ります。
+承認付きの標準フローでは、**C-3（計画承認）** と **C-4（PRレビュー）** が人の主な判断点です。途中で停止条件に該当した場合は、その時点で判断を求めます。
 
 ---
 
@@ -205,9 +205,11 @@ execコマンド実行後、PR作成までに複数の自動検証ステップ�
 
 C-1/C-2の結果を参考にしながら、plan.md / todo.md / test-cases.mdを確認し、三値で判断します。
 
-- **APPROVE** → Step 4へ(指摘なし or 軽微な改善提案のみ)
-- **CONDITIONAL** → 指摘をplan.mdに反映+簡易C-1再実行 → Step 4へ(計画の骨格は有効だが修正が必要)
+- **APPROVE** → 承認記録を発行してStep 4へ(指摘なし or 軽微な改善提案のみ)
+- **CONDITIONAL** → 指摘をplan.mdに反映+簡易C-1再実行 → 確定後のplan.mdに対する`APPROVED`の承認記録を発行してStep 4へ(計画の骨格は有効だが修正が必要)
 - **REJECT** → Step 2に戻る(根本的な問題あり)
+
+承認記録は`docs/working/TASK-XXXX/approvals/`に置かれます。人間が対話TTYで`bin/plangate approve TASK-XXXX`を実行して発行します。`bin/plangate exec`は、承認記録が無い場合や`APPROVED`でない場合に実行を拒否します(`bin/plangate`はPlanGate本体のCLIで、Pluginには含まれません)。既に承認記録がある場合(`--conditional` / `--reject`で記録した後など)は、`bin/plangate approve TASK-XXXX --force`で発行し直します。手順は C-3 承認コマンド（`c3-approval-command.md`） と settings wiring 契約（`settings-wiring-contract.md`） の「C-3 Approval Mode 設定」節を参照。
 
 > レビュー時間の目標: 15分以内/PBI(C-1/C-2で事前フィルター済みのため)
 
@@ -234,7 +236,7 @@ autonomous APPROVE 時は `status.md` に `## C-3 Gate: AUTONOMOUS APPROVED` と
 /ai-dev-workflow TASK-XXXX exec
 ```
 
-workflow-conductor(司令塔エージェント)がtodo.mdにしたがってタスクを順次実行します。exec以降はすべて自動で進行し、人間が触るのは**C-4(PRレビュー、GitHub上)** だけです。
+workflow-conductor(司令塔エージェント)がtodo.mdにしたがってタスクを順次実行します。停止条件に該当しなければ、**C-4（GitHub 上の PR レビュー）** まで進みます。
 
 **exec以降の自動フロー:**
 
@@ -251,8 +253,9 @@ workflow-conductor(司令塔エージェント)がtodo.mdにしたがってタ�
 >
 > - **実例**: `design:drift` が issue 参照表記 `#373` を HEX カラーと誤検出 → lookbehind で修正し、さらに `#388` / JSDoc `* #406` 等の既知誤検出を集めた canary テストを追加して恒久回帰防止とした。
 > - **AI レビューと静的解析の責務分界**: canary が機械的に守る領域(構文的・パターン的に判定できる誤検出)は AI レビューで重複指摘しない。AI レビューは意味的整合性(設計・スコープ・受入基準の妥当性)に集中する。静的解析は「決定論的に守れるものを 100% 守る」、AI レビューは「決定論で守れない判断」を担う、という多層防御の役割分担を保つ。
-
+>
 > モードに応じてフェーズをスキップします。判定基準の正本: `.claude/rules/mode-classification.md`
+>
 > - **ultra-light**: plan/C-1〜C-3スキップ、直接実装 → L-0 → 簡易V-1 → PR → C-4
 > - **light**: 簡易plan → 簡易C-1 → TDD → L-0 → V-1 → PR → C-4
 > - **standard**: 標準plan → C-1(全25項目) → TDD → L-0 → V-1 → V-3 → PR → C-4
@@ -424,12 +427,12 @@ PlanGateが向いていないのは:
 
 ステージ・ゲート法(Robert Cooper, 1990年代)は、製品開発プロジェクト全体のライフサイクル(企画→開発→テスト→ローンチ)にゲートを置き、経営層やステークホルダーがGo/Kill判断をする手法です。スパンは週〜月単位。
 
-PlanGateのゲートは**PBI(チケット)1枚の中**に置きます。判断するのは開発者本人で、スパンは分〜時間単位。AIの「暴走」を防ぐためのゲートであり、ビジネス判断のゲートではありません。
+PlanGateのゲートは**PBI(チケット)1枚の中**に置きます。着手前の人間承認は原則として承認権限を持つ担当者本人が行い、必要に応じて所定の承認者に委ねます。スパンは分〜時間単位です。AIの「暴走」を防ぐためのゲートであり、ビジネス判断のゲートではありません。
 
 | 観点 | ステージ・ゲート法 | PlanGate |
 | --- | --- | --- |
 | スケール | プロジェクト全体 | PBI 1枚 |
-| 判断者 | 経営層・ステークホルダー | 開発者本人 |
+| 判断者 | 経営層・ステークホルダー | 承認権限を持つ担当者または所定の承認者 |
 | 判断内容 | このプロジェクトを続けるか | この計画でAIを走らせてよいか |
 | スパン | 週〜月 | 分〜時間 |
 | 目的 | ビジネスリスクの管理 | AIの暴走防止・実装品質の担保 |
@@ -474,7 +477,6 @@ PlanGateのゲートは**PBI(チケット)1枚の中**に置きます。判断�
 - 作業コンテキスト管理ルール（`working-context.md`） -- セッション管理
 - レビュー判定フレーム（`review-principles.md`） -- レビュー原則
 
-
 ## 関連環境変数
 
 ### plan フェーズ (`scripts/ai-dev-plan.sh`)
@@ -499,7 +501,6 @@ PlanGateのゲートは**PBI(チケット)1枚の中**に置きます。判断�
 
 skill 一覧は `.agents/skills/README.md` を参照。
 
-
 ## Codex CLI parity ~~(PR #347 達成済)~~ — **未達成（Codex 側 hook は 1 件も登録されていない）**
 
 > **是正（2026-08-13 / [#1078](https://github.com/s977043/plangate/issues/1078)）**: 本節は
@@ -518,7 +519,7 @@ Claude Code の `.claude/settings.json` hooks (EH-1〜EH-9) と等価な強制�
 - **`.codex/hooks.json`** + **`.codex/hooks/eh-bridge.sh`**: PreToolUse hook bridge。~~`apply_patch|Edit|Write` で EH-1/2/3/6、`Bash` で EH-9 が Codex session 中にも発火。~~ **← 実際には登録されておらず発火しない。** また `Edit` / `Write` は Codex に存在しないツール名で、matcher 中では死に文字列。
 - **`scripts/codex-guarded.sh --task TASK-XXXX exec --full-auto`**: Codex CLI の正規入口。pre-flight (validate + doctor) / post-flight (plan_hash drift 検知) を自動実行。
 
-OpenAI Codex CLI 公式 hook 仕様: https://developers.openai.com/codex/hooks
+OpenAI Codex CLI 公式 hook 仕様: <https://developers.openai.com/codex/hooks>
 
 ### 強制マトリクス
 

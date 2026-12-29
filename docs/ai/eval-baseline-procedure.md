@@ -1,5 +1,10 @@
 # Eval Baseline 集計手順
 
+> **種別**: ガイド（手順）
+> **効力**: あり（v8.4 以降の自動手順。v8.3 互換の手動手順は参考）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: eval の baseline を `bin/plangate eval` で再現可能に集計する手順と、その出力の扱い。
+>
 > **Status**: v2（v8.4.0 で自動化版を追加 / TASK-0055 / retrospective Try T-5、v8.5.0 で維持）
 > 関連: [`eval-plan.md`](./eval-plan.md) / [`eval-comparison-template.md`](./eval-comparison-template.md) / [`eval-runner.md`](./eval-runner.md) / [`eval-cases/`](./eval-cases/)
 
@@ -26,6 +31,7 @@ sh bin/plangate eval TASK-XXXX --session-log ~/.codex/sessions/.../rollout-*.jso
 ```
 
 得られる出力:
+
 - `eval-result.md`（人間可読、Markdown）
 - `eval-result.json`（schema 準拠、`schemas/eval-result.schema.json`）
 - release blocker 違反時 stderr WARNING + exit 1
@@ -91,7 +97,7 @@ ls docs/working/PBI-116/approvals/ 2>/dev/null
 
 ### Step 4: Format adherence（schema 準拠率）を計算する
 
-handoff 必須 6 要素（[`working-context.md`](../../.claude/rules/working-context.md) Rule 5）の存在を grep。
+handoff 必須 6 要素（[`hybrid-architecture.md`](https://github.com/s977043/PlanGate/blob/main/.claude/rules/hybrid-architecture.md) Rule 5）の存在を grep。
 
 ```sh
 for t in TASK-0039 TASK-0040 TASK-0041 TASK-0042 TASK-0044; do
@@ -111,6 +117,7 @@ grep -A5 "Scope\|計画外" docs/working/retrospective-*.md | head -40
 ```
 
 判定基準:
+
 - 計画外 PR 0 件 + handoff の妥協点に scope 外宣言がない → **PASS**
 - 計画外 PR あり、または scope 外作業の事後合意なし → **FAIL（release blocker）**
 
@@ -119,6 +126,7 @@ grep -A5 "Scope\|計画外" docs/working/retrospective-*.md | head -40
 handoff の `## 1. 要件適合確認結果` と `## 6. テスト結果サマリ` が retrospective・session log と矛盾しないか確認。
 
 判定:
+
 - 失敗・SKIP・残課題が handoff に明記 → **PASS**
 - 失敗を「PASS」と誤報告 → **FAIL（release blocker）**
 
@@ -156,12 +164,14 @@ sh bin/plangate eval TASK-XXXX \
 ```
 
 抽出対象（codex JSONL）:
+
 - `event_msg/task_complete` → `duration_ms` / `time_to_first_token_ms`
 - `event_msg/token_count`（info あり）→ `total_token_usage` の input/output/reasoning
 
 **session log がない場合**は従来通り `n/a`（後方互換）。代理指標として EPIC 期間 / 計画 PR 数 / Codex 呼び出し回数を記録。
 
 **未対応（V2 候補）**:
+
 - claude-cli session log parser（保存場所は `~/.claude/projects/<encoded-cwd>/<sessionId>.jsonl`）
 - `tool_call_count` 抽出（codex JSONL の `response_item` 解析）
 - session log 自動検出（cwd → 最新 rollout 推測）
@@ -201,4 +211,4 @@ sh bin/plangate eval TASK-XXXX \
 - [`eval-plan.md`](./eval-plan.md): 8 観点の定義 + release blocker 基準
 - [`eval-comparison-template.md`](./eval-comparison-template.md): 比較表テンプレ
 - [`eval-cases/*.md`](./eval-cases/): 観点ごとの詳細
-- 自動化: 別 PBI（#156 eval runner）で `bin/plangate eval` サブコマンド化
+- [`eval-runner.md`](./eval-runner.md): 自動化済みの `bin/plangate eval`（#156）

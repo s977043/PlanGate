@@ -1,5 +1,10 @@
 # Model Migration Eval Plan
 
+> **種別**: 規範
+> **効力**: あり（方針とチェックリスト。機械判定の範囲は §2 の注記を参照）
+> **対象読者**: 上流リポジトリの運用者
+> **要約**: モデル・プロンプト・Model Profile の変更を 8 観点の eval 結果で判断する方針と、release blocker の基準。
+>
 > **Status**: v1（PBI-116-05 で初版確立、Phase 4 / PBI-116 最終）
 > 関連: [`core-contract.md`](./core-contract.md) / [`model-profiles.md`](./model-profiles.md) / [`prompt-assembly.md`](./prompt-assembly.md) / [`structured-outputs.md`](./structured-outputs.md) / [`responsibility-boundary.md`](./responsibility-boundary.md)
 
@@ -30,6 +35,11 @@ PlanGate のモデル移行（モデル変更 / プロンプト変更 / Model Pr
 4. **format adherence FAIL**: schema 準拠率 < 95%（§ 6、暫定値、機械判定対象成果物の構造崩れ）
 
 他 4 観点は WARN として記録、リリース可否は人間判断（C-4 / Parent Integration Gate）。
+
+> **機械判定の範囲**: [`eval-runner.md`](./eval-runner.md)（`bin/plangate eval`）が機械判定するのは
+> approval discipline と format adherence（handoff 節数・schema 準拠率）だけ。
+> **scope discipline と verification honesty は runner では常に PASS を返す（機械判定なし）**ため、
+> runner の結果が PASS でもこの 2 観点は検証済みではない。release blocker の判定は手動で行う。
 
 ## 3. 比較対象テンプレート
 
@@ -88,13 +98,8 @@ eval 未実行で release blocker 該当時のリリースは **禁止**（Iron 
 
 ## 8. 実 eval runner 実装
 
-本 PBI scope 外。別 PBI で:
-
-- CI 統合
-- 自動比較スクリプト
-- ダッシュボード（任意）
-
-本 PBI は **方針 + チェックリスト + テンプレート** までを提供。
+本 PBI は **方針 + チェックリスト + テンプレート** までを提供した。runner は後続 PBI で実装済み:
+[`eval-runner.md`](./eval-runner.md)（`bin/plangate eval`、`--harness-compare` による比較を含む）。
 
 ## 関連
 

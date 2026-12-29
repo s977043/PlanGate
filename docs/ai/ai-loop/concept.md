@@ -1,6 +1,16 @@
 # ai-loop-workflow — コンセプト定義
 
+> **種別**: 設計（構想）
+> **効力**: 履歴（Phase 0 時点の構想。現行の適用範囲は [`rollout-policy.md`](../../workflows/ai-loop/rollout-policy.md)）
+> **対象読者**: 両方
+> **要約**: ai-loop（V1）とは何かを、L0〜L5 の層・in/on-the-loop の対比・構築 Phase の計画で示す構想文書。
+>
 > **Status**: Phase 0 ドキュメント（2026-07-01）。PoC 段階の構想固定。確定仕様・実装方針ではない。
+> 現行の状態（Phase 3 の影響評価済み、配布版はデプロイ段階 Phase 1 で運用中）は
+> [`rollout-policy.md`](../../workflows/ai-loop/rollout-policy.md) と [`phase3-impact-report.md`](./phase3-impact-report.md) を参照する。
+> **Phase の語について**: 本書の Phase 0〜5 は**構築フェーズ**の番号で、rollout-policy のデプロイ段階
+> Phase 0 / 1、hotl-merge-entry-criteria の Phase A〜D、V2 の Phase 0 / 0.1 / 1 とは別系統
+> （系統の一覧は上流の `docs/ai/README.md` の用語節）。
 > **置き場所**: docs/ai/ai-loop/（PlanGate リポジトリ内 PoC 用サブディレクトリ）
 > **名称**: ai-loop-workflow（旧称: Arbiter-workflow、2026-07-02 改称）。
 > 「Arbiter」は本 workflow の L2 裁定エンジン（部品）の名称として存続する。
@@ -202,7 +212,7 @@ touches-HO は常に同期ブロック固定（Arbiter でも緩和しない）�
 ## 6. Phase 0 の位置づけ
 
 ```text
-Phase 0  哲学抽出  ← 現在地
+Phase 0  哲学抽出
   PlanGate threat model 移植 / L0 設計哲学の明文化 / 勝利条件定義
   成果物: concept.md / asset-inventory.md / ho-paths.md / related-specs.md
 
