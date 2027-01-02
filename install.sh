@@ -321,23 +321,52 @@ elif operation == 'uninstall':
             fail('no ownership manifest (plangate-owned-v2.json); nothing was removed. '
                  'Legacy manifest found (plangate-manifest.json): ' + migration)
         fail('no ownership manifest (plangate-owned-v2.json); nothing was removed')
+    failed = 0
+    can_save = dry
     for rel, expected in sorted(records.items()):
         dest = root / rel
-        if no_symlinks(dest) and not os.path.lexists(dest):
+        # os.path.lexists() can report an inaccessible file as absent, so use lstat.
+        missing = False
+        try:
+            if no_symlinks(dest):
+                os.lstat(dest)
+        except (FileNotFoundError, NotADirectoryError):
+            missing = True
+        except OSError as exc:
+            print('[plangate] ERROR: could not check ' + rel + ': ' + str(exc), file=sys.stderr)
+            failed += 1
+            continue
+        if not missing and not matches(dest, expected):
+            print('[plangate] retained (modified or unsafe): ' + rel)
+            continue
+        if not can_save:
+            # Before the first removal, make sure ownership changes can be recorded.
+            try:
+                save(records)
+            except OSError as exc:
+                fail('cannot update the ownership manifest: ' + str(exc) + '; nothing was removed')
+            can_save = True
+        if missing:
             print('[plangate] missing; ownership expired: ' + rel)
             if not dry:
                 del records[rel]
                 save(records)
             continue
-        if not matches(dest, expected):
-            print('[plangate] retained (modified or unsafe): ' + rel)
+        if dry:
+            print('[dry-run] WOULD DELETE: ' + rel)
             continue
-        print(('[dry-run] WOULD DELETE: ' if dry else '[plangate] deleted: ') + rel)
-        if not dry:
-            # Forget ownership before unlinking; a failure leaves an unowned file.
-            del records[rel]
-            save(records)
+        # Forget ownership only after the unlink succeeded; a failed removal stays owned.
+        try:
             os.unlink(dest)
+        except OSError as exc:
+            print('[plangate] ERROR: could not remove ' + rel + ': ' + str(exc), file=sys.stderr)
+            failed += 1
+            continue
+        print('[plangate] deleted: ' + rel)
+        del records[rel]
+        save(records)
+    if failed:
+        fail('%d file(s) could not be checked or removed; their ownership records were kept. Fix the cause and rerun --uninstall' % failed)
     # Retain the manifest and directories, including records for modified files.
 else:
     fail('unknown operation')
