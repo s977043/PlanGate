@@ -45,33 +45,54 @@ else
   t15_fail "TC-04 hooks.json wires $_tc04_count/5 PlanGate hooks"
 fi
 
-# === TC-05: bridge が hook name 未指定で allow を返す (safety default) ===
-_tc05_out=$(echo '{}' | "$PG_T15_BRIDGE" 2>/dev/null || true)
-if printf '%s' "$_tc05_out" | grep -q '"permissionDecision":"allow"'; then
-  t15_pass "TC-05 bridge with missing hook name returns allow (safety default)"
-else
-  t15_fail "TC-05 bridge with missing hook name should return allow, got: $_tc05_out"
-fi
+# TC-05..08: use only synthetic children; leave the checkout untouched.
+if python3 -I - "$PG_T15_BRIDGE" <<'PY'
+import json, pathlib, shutil, subprocess, sys, tempfile
 
-# === TC-06: bridge が存在しない hook script 名で deny を返す ===
-_tc06_out=$(echo '{"tool_name":"Edit"}' | "$PG_T15_BRIDGE" check-nonexistent-xyz.sh 2>/dev/null || true)
-if printf '%s' "$_tc06_out" | grep -q '"permissionDecision":"deny"'; then
-  t15_pass "TC-06 bridge with nonexistent hook returns deny"
-else
-  t15_fail "TC-06 bridge with nonexistent hook should return deny, got: $_tc06_out"
-fi
+with tempfile.TemporaryDirectory(prefix="pg-ta15-") as tmp:
+    root = pathlib.Path(tmp)
+    bridge = root / ".codex/hooks/eh-bridge.sh"
+    bridge.parent.mkdir(parents=True)
+    shutil.copyfile(sys.argv[1], bridge)
+    stub = root / "scripts/hooks/check-plan-exists.sh"
+    stub.parent.mkdir(parents=True)
+    payload = json.dumps({"tool_name":"Edit","tool_input":{"file_path":"fixture.txt"}})
+    failures = []
+    def check(label, args, expected, reason=None):
+        result = subprocess.run(["sh", str(bridge), *args], cwd=root,
+            input=payload, capture_output=True, text=True, timeout=5)
+        try:
+            out = json.loads(result.stdout)["hookSpecificOutput"]
+            valid = (result.returncode == 0 and out["hookEventName"] == "PreToolUse"
+                     and out["permissionDecision"] == expected
+                     and out.get("permissionDecisionReason") == reason
+                     and "PRIVATE_FIXTURE" not in result.stdout + result.stderr)
+        except (ValueError, KeyError, TypeError):
+            valid = False
+        print(label, "OK" if valid else "FAIL")
+        if not valid:
+            failures.append(label)
 
-# === TC-07: bridge が JSON 出力するか (hookSpecificOutput 構造) ===
-_tc07_out=$(echo '{"tool_name":"Edit","tool_input":{"file_path":"/tmp/safe.txt"}}' | "$PG_T15_BRIDGE" check-plan-exists.sh 2>/dev/null || true)
-if printf '%s' "$_tc07_out" | python3 -c "
-import json, sys
-d = json.loads(sys.stdin.read())
-assert 'hookSpecificOutput' in d
-assert d['hookSpecificOutput']['hookEventName'] == 'PreToolUse'
-assert d['hookSpecificOutput']['permissionDecision'] in ('allow', 'deny')
-print('OK')
-" 2>/dev/null | grep -q OK; then
-  t15_pass "TC-07 bridge outputs valid Codex hookSpecificOutput JSON"
+    check("TC-05 missing", [], "deny", "eh-bridge: hook name missing")
+    check("TC-05 empty", [""], "deny", "eh-bridge: hook name missing")
+    check("TC-06 absent", ["missing.sh"], "deny", "eh-bridge: PlanGate hook not found")
+    check("TC-06 quote", ['missing"PRIVATE_FIXTURE.sh'], "deny", "eh-bridge: PlanGate hook not found")
+    for rc in (0, 1, 2, 3, 124, 126, 127, 137, 143, 255):
+        stub.write_text('test "$PLANGATE_HOOK_FILE" = fixture.txt || exit 99\n'
+                        'echo PRIVATE_FIXTURE\n'
+                        'echo PRIVATE_FIXTURE >&2\n'
+                        'exit %d\n' % rc)
+        check("TC-07 rc=%d" % rc, [stub.name], "allow" if rc == 0 else "deny",
+              None if rc == 0 else "PlanGate hook denied (rc=%d)" % rc)
+    for rc in (1, 2, 3):
+        stub.write_text("printf '%%s\\n' 'PRIVATE_FIXTURE\\q\"' >&2\nexit %d\n" % rc)
+        check("TC-08 diagnostic rc=%d" % rc, [stub.name], "deny",
+              "PlanGate hook denied (rc=%d)" % rc)
+    if failures:
+        sys.exit("failed: " + ", ".join(failures))
+PY
+then
+  t15_pass "TC-05..08 isolated decision matrix"
 else
-  t15_fail "TC-07 bridge output invalid: $_tc07_out"
+  t15_fail "TC-05..08 isolated decision matrix"
 fi
